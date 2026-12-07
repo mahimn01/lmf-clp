@@ -1,0 +1,213 @@
+"""Security, lattice-dominance, freshness, and compositional-gate invariant tests."""
+
+from __future__ import annotations
+
+import random
+import pytest
+
+from lmf_clp import (
+    ArtifactRegistry,
+    ArtifactSpec,
+    InMemoryAcl,
+    LmfStore,
+    Part,
+    Refused,
+    build_document_ledger,
+)
+from lmf_clp.acl import ManualClock
+from lmf_clp.ledger import MergedLedgerView, join_document_ledgers, select_working_window
+from lmf_clp.verify import CitationItem, ParsedModelAnswer, verify_compositional_answer
+
+
+def _ledger_spec() -> ArtifactRegistry:
+    return ArtifactRegistry(
+        [
+            ArtifactSpec(
+                kind="clp_ledger",
+                compute=lambda _k, d, v, txt: build_document_ledger(d, v, txt).to_bytes(),
+                join=join_document_ledgers,
+                version="1",
+            )
+        ]
+    )
+
+
+def test_proposition1_group_cover_never_exceeds_intersection() -> None:
+    rng = random.Random(20261206)
+    for trial in range(100):
+        acl = InMemoryAcl()
+        groups = [f"g{i}" for i in range(8)]
+        users = [f"u{i}" for i in range(40)]
+        for u in users:
+            chosen = rng.sample(groups, k=rng.randint(1, 4)) + [f"priv_{u}"]
+            acl.add_user(u, chosen)
+        docs = [f"d{j}.py" for j in range(12)]
+        for d in docs:
+            if rng.random() < 0.3:
+                owner = rng.choice(users)
+                acl.set_doc_acl(d, [f"priv_{owner}"])
+            else:
+                acl.set_doc_acl(d, rng.sample(groups, k=rng.randint(1, 3)))
+        subset = rng.sample(docs, k=rng.randint(2, 5))
+        meet = acl.intersection_audience(subset)
+        cover = acl.group_cover_audience(subset)
+        assert cover <= meet, f"trial {trial}: group cover violated soundness"
+
+
+def test_proposition2_pre_cache_non_interference_and_zero_lookup_on_refusal() -> None:
+    acl = InMemoryAcl()
+    acl.add_user("alice", {"all", "exec"})
+    acl.add_user("bob", {"all"})
+    acl.set_doc_acl("public.py", {"all"})
+    acl.set_doc_acl("secret.py", {"exec"})
+
+    store = LmfStore(acl=acl, registry=_ledger_spec(), lease_s=30.0)
+    store.put_document("public.py", "PUBLIC_LIMIT = 100\n", precompute=False)
+    store.put_document("secret.py", "EXEC_RESERVE_USD = 950000\n", precompute=False)
+
+    # Cold refusal for bob: zero cache lookups, zero computes
+    with pytest.raises(Refused) as e_cold:
+        store.query("bob", ["public.py", "secret.py"], kind="clp_ledger")
+    s0 = store.stats()
+    assert s0["cache_lookups"] == 0
+    assert s0["component_computes"] == 0
+
+    # Alice populates both component and composite caches
+    res_alice = store.query("alice", ["public.py", "secret.py"], kind="clp_ledger")
+    assert res_alice.source == "joined"
+    lookups_after_alice = store.stats()["cache_lookups"]
+
+    # Hot refusal for bob, plus unknown-doc refusal and deleted-doc refusal: identical error, zero new cache lookups
+    for bad_query in (["public.py", "secret.py"], ["public.py", "nonexistent.py"]):
+        with pytest.raises(Refused) as e_hot:
+            store.query("bob", bad_query, kind="clp_ledger")
+        assert str(e_hot.value) == str(e_cold.value) == "refused"
+    assert store.stats()["cache_lookups"] == lookups_after_alice
+
+
+def test_proposition2_push_vs_lost_push_lease_bound() -> None:
+    # 1. With push enabled: immediate revocation, zero recomputation for remaining team members
+    clock = ManualClock(1000.0)
+    acl = InMemoryAcl()
+    acl.add_user("alice", {"team"})
+    acl.add_user("carol", {"team"})
+    acl.set_doc_acl("spec.py", {"team"})
+    acl.set_doc_acl("limits.py", {"team"})
+
+    store_push = LmfStore(acl=acl, registry=_ledger_spec(), clock=clock, lease_s=30.0, push=True)
+    store_push.put_document("spec.py", "MAX_BURST = 420\n", precompute=False)
+    store_push.put_document("limits.py", "HARD_CAP = 500\n", precompute=False)
+
+    store_push.query("alice", ["spec.py", "limits.py"], kind="clp_ledger")
+    assert store_push.stats()["component_computes"] == 2
+
+    # Revoke alice; she is refused immediately even at t+0.001s, while carol hits existing composite!
+    acl.revoke_membership("alice", "team")
+    clock.advance(0.001)
+    with pytest.raises(Refused):
+        store_push.query("alice", ["spec.py", "limits.py"], kind="clp_ledger")
+    res_carol = store_push.query("carol", ["spec.py", "limits.py"], kind="clp_ledger")
+    assert res_carol.source == "join-cache"
+    assert store_push.stats()["component_computes"] == 2
+
+    # 2. With push lost (push=False): staleness strictly bounded by lease_s = 30.0s
+    clock2 = ManualClock(2000.0)
+    acl2 = InMemoryAcl()
+    acl2.add_user("dave", {"team"})
+    acl2.set_doc_acl("spec.py", {"team"})
+    store_nopush = LmfStore(acl=acl2, registry=_ledger_spec(), clock=clock2, lease_s=30.0, push=False)
+    store_nopush.put_document("spec.py", "MAX_BURST = 420\n", precompute=False)
+
+    store_nopush.query("dave", ["spec.py"], kind="clp_ledger")
+    acl2.revoke_membership("dave", "team")
+
+    clock2.advance(29.9)
+    # Within lease window when push is lost: still served from lease
+    store_nopush.query("dave", ["spec.py"], kind="clp_ledger")
+
+    clock2.advance(0.2)  # t = 30.1s > lease_s
+    with pytest.raises(Refused):
+        store_nopush.query("dave", ["spec.py"], kind="clp_ledger")
+
+
+def test_proposition3_version_purge_supersession_and_compositional_gate() -> None:
+    acl = InMemoryAcl()
+    acl.add_user("alice", {"eng"})
+    acl.set_doc_acl("gateway.py", {"eng"})
+    acl.set_doc_acl("retry.py", {"eng"})
+    acl.set_doc_acl("ops_log.md", {"eng"})
+
+    store = LmfStore(acl=acl, registry=_ledger_spec())
+    store.put_document("gateway.py", "GATEWAY_TIMEOUT_MS = 1450\nGATEWAY_JITTER_MS = 85\n", precompute=False)
+    store.put_document("retry.py", "MAX_RETRY_BACKOFF_MS = 920\n", precompute=False)
+    store.put_document(
+        "ops_log.md",
+        "[seq=1] service `ledger-api` quorum_mode = two_phase\n[seq=2] service `ledger-api` quorum_mode = raft_strict\n",
+        precompute=False,
+    )
+
+    res = store.query("alice", ["gateway.py", "retry.py", "ops_log.md"], kind="clp_ledger")
+    view = MergedLedgerView.from_bytes(res.payload)
+
+    # 1. Valid cross-document difference (1450 - 920 = 530) passes
+    q_diff = "By how many milliseconds does `gateway.GATEWAY_TIMEOUT_MS` exceed `retry.MAX_RETRY_BACKOFF_MS`?"
+    win_diff = select_working_window(view, q_diff)
+    sp_gw = next(s for s in view.spans if s.symbol_path == "gateway.GATEWAY_TIMEOUT_MS")
+    sp_rt = next(s for s in view.spans if s.symbol_path == "retry.MAX_RETRY_BACKOFF_MS")
+
+    good_ans = ParsedModelAnswer(
+        status="ANSWER",
+        answer="530",
+        op="diff",
+        citations=(
+            CitationItem(sp_gw.span_id, "gateway.GATEWAY_TIMEOUT_MS", "GATEWAY_TIMEOUT_MS = 1450", "1450"),
+            CitationItem(sp_rt.span_id, "retry.MAX_RETRY_BACKOFF_MS", "MAX_RETRY_BACKOFF_MS = 920", "920"),
+        ),
+        raw_text="",
+    )
+    v_good = verify_compositional_answer(good_ans, view, win_diff)
+    assert v_good.passed, v_good.reason
+
+    # 2. Wrong arithmetic (520 instead of 530) is refused!
+    bad_math = ParsedModelAnswer(
+        status="ANSWER",
+        answer="520",
+        op="diff",
+        citations=good_ans.citations,
+        raw_text="",
+    )
+    assert not verify_compositional_answer(bad_math, view, win_diff).passed
+
+    # 3. Near-miss confuser (`GATEWAY_JITTER_MS` cited when `GATEWAY_JITTER_MAX_MS` was asked) is refused!
+    q_miss = "What is the value of `gateway.GATEWAY_JITTER_MAX_MS`?"
+    win_miss = select_working_window(view, q_miss)
+    assert win_miss.near_misses
+    sp_jit = next(s for s in view.spans if s.symbol_path == "gateway.GATEWAY_JITTER_MS")
+    confuser_ans = ParsedModelAnswer(
+        status="ANSWER",
+        answer="85",
+        op="lookup",
+        citations=(CitationItem(sp_jit.span_id, "gateway.GATEWAY_JITTER_MS", "GATEWAY_JITTER_MS = 85", "85"),),
+        raw_text="",
+    )
+    v_conf = verify_compositional_answer(confuser_ans, view, win_miss)
+    assert not v_conf.passed and v_conf.reason == "target_not_witnessed"
+
+    # 4. Citing superseded [seq=1] span is refused as stale_superseded!
+    old_span = next(s for s in view.spans if "two_phase" in s.text)
+    q_ops = "What is the quorum_mode of `service.ledger-api.quorum_mode`?"
+    win_ops = select_working_window(view, q_ops)
+    stale_ans = ParsedModelAnswer(
+        status="ANSWER",
+        answer="two_phase",
+        op="lookup",
+        citations=(CitationItem(old_span.span_id, "service.ledger-api.quorum_mode", old_span.text, "two_phase"),),
+        raw_text="",
+    )
+    v_stale = verify_compositional_answer(stale_ans, view, win_ops)
+    assert not v_stale.passed and v_stale.reason == "stale_superseded"
+
+    # 5. Editing retry.py purges stale composite and updates live span cleanly
+    v2 = store.put_document("retry.py", "MAX_RETRY_BACKOFF_MS = 1100\n", precompute=False)
+    assert v2 == 2
+    assert store.stats()["stored_composites"] == 0

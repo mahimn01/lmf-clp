@@ -1,0 +1,357 @@
+\documentclass[10pt]{article}
+\ifdefined\BuildAnonymous
+  \usepackage[anonymous]{workshop_2027}
+\else
+  \usepackage[preprint]{workshop_2027}
+\fi
+
+\input{stageb_metrics.tex}
+
+\title{Permission-Factored Context Ledgers: Lazy-Meet Memoization and Compositional Verification for Multi-Principal LLM Serving}
+
+\author{
+  Mahimn Patel \\
+  University of Toronto \\
+  \texttt{mahimn.patel@mail.utoronto.ca}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Enterprise retrieval-augmented and agentic language model systems repeatedly synthesize answers across overlapping sets of access-controlled documents. Serving stacks currently face a three-way tension among cross-principal reuse, authorization non-interference, and compositional accuracy. Per-principal cache isolation eliminates cross-user leakage but duplicates document prefill and extraction across teammates. Conversely, memoizing a $k$-document derived artifact under the lattice meet (intersection) of its input access-control lists (ACLs) is sound, yet audience intersections shrink rapidly with $k$, collapsing shared caches back toward per-user partitions. Lazy-Meet Factoring (LMF) avoids intersection collapse by caching single-document components under each document's wide ACL and deferring the intersection to a lightweight read-time join, but instantiating LMF with standard LLM prose summaries destroys cross-document numerical and logical precision. We introduce \textbf{LMF-CLP}, which unifies permission-factored memoization with content-addressed Context Ledgers and a two-stage compositional verification gate. Each \texttt{(document, version)} component is indexed once into Merkle-committed spans and verbatim claims under that document's ACL; read-time joins reduce to a zero-token deterministic union ($\rho_{\text{store}} = 0$) with explicit address-miss certificates, gated before cache lookup by epoch-bounded entitlement leases. Across 10,000-principal organizational sweeps and 102 multi-file pull requests from \nolinkurl{ml-explore/mlx} and \nolinkurl{nautechsystems/nautilus_trader}, LMF cuts narrow-audience ($\le 3$ principals) work from $59.3\%$ to $27.5\%$ at $30\%$ private documents and from $74.9\%$ to $45.6\%$ under subsystem-scoped repository ACLs. In live local evaluations on \texttt{Qwen3.5-4B} and \texttt{Qwen3.5-9B}, lossy summary factoring collapses answerable synthesis accuracy to $\sbFourBSumAnsAcc\%$ and $\sbNineBSumAnsAcc\%$, whereas \texttt{LMF-CLP} reaches $\sbFourBClpAnsAcc\%$ and $\sbNineBClpAnsAcc\%$ at $\sbFourBClpTokRatio\times$ and $\sbNineBClpTokRatio\times$ total LLM tokens ($\sbFourBNoGateTokRatio\times$ without the verifier gate) while reducing forced-answer unlabelled fabrications from $\sbFourBIsoErrForced$ and $\sbNineBIsoErrForced$ (raw full-context prefill) to $\sbFourBClpErrForced$ and $\sbNineBClpErrForced$, with zero unauthorized leaks and zero shared-cache touches on refused or revoked probes.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Organizations increasingly deploy language models over internal codebases, configuration stores, and incident runbooks governed by fine-grained access-control lists (ACLs) \citep{lewis2020rag,costa2025fides,akasicmem2026}. In these workloads, an engineer or autonomous agent rarely queries a single file in isolation: debugging a production regression or auditing service-level compliance requires synthesizing constants, schema definitions, and operational updates across $k \ge 2$ documents whose reader sets only partially overlap.
+
+Supporting cross-principal memoization in this regime exposes two distinct failure modes:
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=0.15em,topsep=0.2em]
+  \item \textbf{Audience collapse under monolithic intersection labeling.} Production inference engines typically isolate prompt and KV caches per tenant or per exact entitlement salt (\texttt{cache\_salt}) to prevent cross-tenant leakage and cache-timing side channels \citep{kwon2023pagedattention,gu2025cacheleak,kvprov2026,addagada2026kvgov}. Under Denning's lattice model of information flow \citep{denning1976lattice}, a derived artifact computed jointly over documents $D = \{d_1, \dots, d_k\}$ can safely be shared across principals in the lattice meet $\mathrm{Aud}(D) = \bigcap_{i=1}^k \mathrm{Aud}(d_i)$. However, intersections contract combinatorially: in a 10,000-principal organization where $30\%$ of documents are private, only $8.5\%$ of single-document reads target narrow audiences ($\le 3$ principals), yet $59.3\%$ of multi-document artifact reads fall into narrow audiences. Natural attempts to coarsen labels by rounding intersections down to organizational group covers provably fail because any sound cover remains a subset of $\mathrm{Aud}(D)$ (Proposition~\ref{prop:impossibility}).
+  \item \textbf{Compositional collapse under lossy per-document factoring.} Lazy-Meet Factoring (LMF) breaks the monolithic bottleneck by computing expensive per-\texttt{(document, version)} components once under each individual document's wide audience $\mathrm{Aud}(d_i)$, deferring the narrow intersection $\bigcap_{i=1}^k \mathrm{Aud}(d_i)$ to a read-time join of relative cost $\rho$. Yet when components are represented as standard abstractive LLM summaries (\texttt{LMF-Summary}), per-document compression discards secondary parameters, cross-file invariants, and sequence numbers needed to resolve conflicting operational logs. In our live evaluations, \texttt{LMF-Summary} lowers LLM token consumption to $0.60\times$--$0.66\times$ of isolated full-document prefill, but collapses multi-document answerable accuracy from $\sbFourBIsoAnsAcc\%$ to $\sbFourBSumAnsAcc\%$ on \texttt{Qwen3.5-4B} and from $\sbNineBIsoAnsAcc\%$ to $\sbNineBSumAnsAcc\%$ on \texttt{Qwen3.5-9B}.
+\end{enumerate}
+
+Our central observation is that permission-factored memoization is lossy for \emph{abstractive prose}, but \emph{algebraically exact for content-addressed span and claim ledgers}. We present \textbf{LMF-CLP} (Lazy-Meet Factoring over Context Ledgers with Compositional Verification), a unified storage and verification architecture for multi-principal LLM synthesis. At ingestion or first entitled read, each \texttt{(document, version)} is indexed once into a \texttt{ClpDocumentLedger}: a Merkle-committed collection of content-addressed AST, key-value, and operational-note spans paired with verbatim-quoted attribute claims, stored under that single document's ACL. When a principal requests a tuple $D$, a constant-shape authorization gate verifies entitlement across all $d \in D$ via epoch-bounded leases \emph{before} touching any shared cache. On gate pass, the tier-2 LMF join executes a deterministic $O(\sum_{i=1}^k |C_i|)$ ledger union ($\rho_{\text{store}} = 0$) that resolves cross-version supersession chains, assigns compact window aliases \texttt{@1..@m}, and prepends explicit \texttt{ADDRESS-MISS CERTIFICATE} blocks whenever a queried symbol is absent or confusable with a near-miss identifier. Finally, a deterministic Stage~1 compositional verifier checks span entitlement, supersession status, verbatim quote inclusion, and exact \texttt{Decimal} arithmetic/boolean derivations before releasing an answer, backed by single-pass targeted repair and an out-of-fold Stage~2 confidence calibrator.
+
+\paragraph{Contributions.}
+\begin{enumerate}[leftmargin=1.6em,itemsep=0.15em,topsep=0.2em]
+  \item \textbf{Analytical characterization of permission-factored caching (Section~\ref{sec:theory}):} We prove the monolithic coarsening impossibility bound (Proposition~\ref{prop:impossibility}), derive the exact cold-start tuple-overlap compute identity $W_{\mathrm{LMF}}/W_{\mathrm{Mono}} = 1/\overline{m}_{\mathrm{doc}} + \rho$ with break-even threshold $\rho^* = 1 - 1/\overline{m}_{\mathrm{doc}}$ (Proposition~\ref{prop:breakeven}), and establish pre-cache refusal non-interference, lease-bounded revocation staleness, and ledger join exactness (Proposition~\ref{prop:security}).
+  \item \textbf{Unified \texttt{LMF-CLP} architecture (Section~\ref{sec:arch}):} We design and test a complete implementation combining constant-shape pre-cache gating, epoch-bounded entitlement leases, Merkle-committed per-document span/claim ledgers, address-miss certificates, and deterministic multi-document compositional verification.
+  \item \textbf{Real co-access trace and scaling evaluation (Section~\ref{sec:exp1}):} On 10,000-principal synthetic sweeps and 140 real merged pull requests (102 multi-file PRs, 386 files, 66 principals) from \nolinkurl{ml-explore/mlx} and \nolinkurl{nautechsystems/nautilus_trader}, we verify Proposition~\ref{prop:impossibility} ($100\%$ subset compliance) and Proposition~\ref{prop:breakeven} to three decimal places while cutting subsystem-scoped narrow-audience work from $74.88\%$ to $45.56\%$ at $\rho = 0.15$.
+  \item \textbf{Live multi-model MLX evaluation with full pre-registration audit (Section~\ref{sec:exp2}):} Across \texttt{Qwen3.5-4B-4bit} and \texttt{Qwen3.5-9B-4bit} over 144 multi-document synthesis, freshness, and near-miss queries plus 20 security/revocation probes, \texttt{LMF-CLP-NoGate} cuts end-to-end LLM tokens to $0.69\times$ while raising answerable accuracy to $\sbFourBNoGateAnsAcc\%$ and $\sbNineBNoGateAnsAcc\%$, and full \texttt{LMF-CLP} reaches $\sbFourBClpAnsAcc\%$ and $\sbNineBClpAnsAcc\%$ at $\sbFourBClpTokRatio\times$ and $\sbNineBClpTokRatio\times$ token cost while eliminating unlabelled forced fabrications ($\sbFourBClpErrForced$ and $\sbNineBClpErrForced$ vs.\ $\sbFourBIsoErrForced$ and $\sbNineBIsoErrForced$ in \texttt{Isolated-Full}; Holm-adjusted $p \sbNineBPFabIso$) with zero unauthorized leaks.
+\end{enumerate}
+
+\section{System Model, Threat Model, and Analytical Foundations}
+\label{sec:theory}
+
+\subsection{System and Threat Model}
+Let $\mathcal{P}$ be a finite set of authenticated principals, $\mathcal{G}$ a set of organizational groups with time-varying membership $\mathrm{Members}_t : \mathcal{G} \to 2^{\mathcal{P}}$, and $\mathcal{D}$ a mutable repository of versioned documents. Each live document $d \in \mathcal{D}$ has a strictly increasing content version $v_t(d) \in \mathbb{N}_{\ge 1}$, raw text $X(d, v_t(d))$, and an access-control policy $\mathrm{ACL}_t(d) \subseteq \mathcal{G}$ defining its effective reader audience
+\[
+  \mathrm{Aud}_t(d) \;=\; \bigcup_{g \in \mathrm{ACL}_t(d)} \mathrm{Members}_t(g) \;\subseteq\; \mathcal{P}.
+\]
+The ACL provider maintains a monotonic integer authorization epoch $e_t \in \mathbb{N}_0$ that increments on every group-membership or document-ACL mutation, and optionally emits asynchronous invalidation events $\Delta = (\text{docs}, \text{principals})$.
+
+\paragraph{Threat model.}
+Principals in $\mathcal{P}$ are authenticated but mutually untrusted (honest-but-curious). An adversary $p \in \mathcal{P}$ may submit arbitrary document tuples $D = (d_1, \dots, d_k)$ including documents with $p \notin \mathrm{Aud}_t(d_i)$, nonexistent identifiers, deleted documents, or documents from which $p$ was recently revoked, while measuring both returned payloads and wall-clock response latency to infer either (i) unauthorized document contents or (ii) whether another principal has cached an unreadable tuple \citep{gu2025cacheleak,kvprov2026}. We trust the host runtime, cryptographic hash $\mathrm{SHA\text{-}256}$, and the ACL provider's answers up to the configured lease bound $\tau_{\mathrm{lease}} > 0$. Physical hardware side channels (e.g., GPU memory-bus probing) and weight fine-tuning memorization are out of scope.
+
+\subsection{Three Structural Propositions}
+We state three analytical results governing audience fragmentation, compute amortization, and security invariants; complete proofs appear in Appendix~\ref{app:proofs}.
+
+\begin{proposition}[Monolithic Audience Bound and Coarsening Impossibility]
+\label{prop:impossibility}
+Consider any monolithic cached artifact $A = f(X(d_1, v_1), \dots, X(d_k, v_k))$ whose value depends non-trivially on every input $d_i \in D$. Under authorization soundness (no principal $p \notin \mathrm{Aud}_t(d_i)$ may receive an output dependent on $X(d_i, v_i)$), the set of principals permitted to read $A$ satisfies $\mathrm{Allow}_t(A) \subseteq \bigcap_{i=1}^k \mathrm{Aud}_t(d_i)$. In particular, any sound group-cover relabeling $\mathrm{Cover}_t(D) = \bigcup \{ \mathrm{Members}_t(g) : g \in \mathcal{G},\, \mathrm{Members}_t(g) \subseteq \bigcap_{d \in D} \mathrm{Aud}_t(d) \}$ satisfies $|\mathrm{Cover}_t(D)| \le |\bigcap_{d \in D} \mathrm{Aud}_t(d)|$, and therefore cannot reduce narrow-audience read mass ($|\mathrm{Allow}_t(A)| \le \tau_{\mathrm{narrow}}$) on any workload.
+\end{proposition}
+
+Proposition~\ref{prop:impossibility} explains why changing label representations on monolithic multi-document cache entries cannot rescue sharing: label \emph{cardinality} (how many group names describe the label) is not the bottleneck; \emph{audience cardinality} $|\bigcap_{d \in D} \mathrm{Aud}_t(d)|$ is. Widening sharing without leaking unauthorized inputs requires factoring the artifact so the expensive representation depends on a single document at a time.
+
+\begin{proposition}[Exact Cold-Start Tuple-Overlap Amortization]
+\label{prop:breakeven}
+Consider a stream of entitled multi-document queries spanning a set of distinct versioned document tuples $\mathcal{T}$ with $|T| \ge 2$ for each $T \in \mathcal{T}$. Let $D_{\mathrm{uniq}} = \bigcup_{T \in \mathcal{T}} T$ denote the set of distinct documents referenced, $P_{\mathrm{doc}}$ the set of distinct entitled \texttt{(principal, document)} reads, $1$ the unit cost of computing a single-document component, and $\rho k$ ($\rho \ge 0$) the cost of joining $k$ components for a new tuple of arity $k$. Defining mean document-to-tuple multiplicity $\overline{m}_{\mathrm{doc}} = (\sum_{T \in \mathcal{T}} |T|) / |D_{\mathrm{uniq}}| \ge 1$, the exact cold-start compute ratios of LMF relative to monolithic intersection caching ($W_{\mathrm{Mono}} = \sum_{T \in \mathcal{T}} |T|$) and isolated per-principal caching ($W_{\mathrm{Iso}} = |P_{\mathrm{doc}}|$) are
+\begin{equation}
+\label{eq:breakeven}
+  \frac{W_{\mathrm{LMF}}}{W_{\mathrm{Mono}}} \;=\; \frac{|D_{\mathrm{uniq}}| + \rho \sum_{T \in \mathcal{T}} |T|}{\sum_{T \in \mathcal{T}} |T|} \;=\; \frac{1}{\overline{m}_{\mathrm{doc}}} + \rho,
+  \qquad
+  \frac{W_{\mathrm{LMF}}}{W_{\mathrm{Iso}}} \;=\; \frac{|D_{\mathrm{uniq}}| + \rho \sum_{T \in \mathcal{T}} |T|}{|P_{\mathrm{doc}}|}.
+\end{equation}
+Hence $W_{\mathrm{LMF}} < W_{\mathrm{Mono}}$ if and only if $\rho < \rho^* = 1 - 1/\overline{m}_{\mathrm{doc}}$. Furthermore, if $M_1 \in [0, 1]$ is the narrow-audience fraction of document read units ($|\mathrm{Aud}(d)| \le \tau_{\mathrm{narrow}}$) and $M_{\mathrm{mono}} \in [M_1, 1]$ is the narrow-audience arity-weighted fraction of tuple reads ($|\bigcap_{d \in T} \mathrm{Aud}(d)| \le \tau_{\mathrm{narrow}}$), the cost-weighted narrow work fraction of LMF over a query stream $Q$ is
+\begin{equation}
+\label{eq:m2}
+  M_2(\rho) \;=\; \frac{M_1 + \rho M_{\mathrm{mono}}}{1 + \rho},
+\end{equation}
+which satisfies $M_1 \le M_2(\rho) < M_{\mathrm{mono}}$ for every finite $\rho \ge 0$ whenever $M_1 < M_{\mathrm{mono}}$.
+\end{proposition}
+
+Equations~\eqref{eq:breakeven}--\eqref{eq:m2} separate two distinct benefits of LMF: $M_2(\rho) < M_{\mathrm{mono}}$ holds for \emph{any} $\rho$ whenever multi-document intersections are narrower than individual documents, whereas beating monolithic caching on \emph{total cold compute} requires cross-tuple document reuse ($\overline{m}_{\mathrm{doc}} > 1$) and a lightweight join ($\rho < 1 - 1/\overline{m}_{\mathrm{doc}}$). Setting $\rho = 0$ via deterministic ledger union maximizes both advantages simultaneously.
+
+\begin{proposition}[Pre-Cache Non-Interference, Bounded Revocation, and Compositional Soundness]
+\label{prop:security}
+Under \texttt{LmfStore} and \texttt{ClpDocumentLedger}:
+\begin{enumerate}[label=(\roman*),leftmargin=1.8em,itemsep=0.1em,topsep=0.15em]
+  \item \textbf{Refusal non-interference:} Evaluating entitlement across every $d \in D$ without short-circuit exit prior to any component or composite table lookup guarantees that any query with $p \notin \bigcap_{d \in D} \mathrm{Aud}_t(d)$ (or referencing an unknown or tombstoned document) performs zero shared-cache lookups and returns a constant-shape \texttt{Refused} error independent of cache residency.
+  \item \textbf{Bounded revocation without collateral recomputation:} Under push invalidation, revoking $p$ from $g \in \mathrm{ACL}(d)$ drops only $p$'s lease on $d$ ($\Delta t = 0$ stale window) without invalidating cached components or composites for any $q \in \mathrm{Aud}_{t^+}(d)$; under lost push delivery, stale entitlement is bounded strictly by $\Delta t < \tau_{\mathrm{lease}}$.
+  \item \textbf{Order-independent ledger join and witness soundness:} \texttt{join\_document\_ledgers} computes a commutative, idempotent union over per-document span sets and resolves each \texttt{(subject, attribute)} to its unique maximum element under total order \texttt{(seq\_order, version, doc\_id)} at $\rho_{\mathrm{store}} = 0$. Any answer accepted by \nolinkurl{verify_compositional_answer} cites only entitled, non-superseded spans from the current version tuple, contains verbatim substrings of those spans, witnesses every queried target identifier, and emits only numeric values in the exact \texttt{Decimal} arithmetic closure $\{a, b, a+b, a-b, b-a, |a-b|\}$ of quoted operands.
+\end{enumerate}
+\end{proposition}
+
+\section{Permission-Factored Context Ledgers (\texttt{LMF-CLP})}
+\label{sec:arch}
+
+\texttt{LMF-CLP} organizes multi-principal synthesis into three layers: (1) a permission-factored two-tier store with constant-shape pre-cache gating and epoch leases, (2) deterministic content-addressed document ledgers whose cross-document join is an exact union, and (3) a working-window selector and two-stage compositional verifier.
+
+\subsection{Constant-Shape Pre-Cache Gate and Epoch-Bounded Leases}
+\label{sec:store}
+Every query \texttt{query(p, D, kind)} canonicalizes $D = \mathrm{sorted}(\mathrm{set}(\text{doc\_ids}))$ and invokes \texttt{\_gate(p, D)} before reading any component or composite hash table:
+\begin{enumerate}[leftmargin=1.6em,itemsep=0.1em,topsep=0.15em]
+  \item \textbf{Constant-iteration entitlement check:} \texttt{\_gate} evaluates \texttt{[\_entitled(p, d) for d in D]} across all $|D|$ documents without early termination, then inspects metadata records \texttt{\_meta[d]} under a single lock acquisition. If any verdict is false or any document is missing or marked deleted, \texttt{\_gate} increments \texttt{refusals} and raises \texttt{Refused()}. Consequently, an unentitled caller cannot distinguish whether $d$ exists, is deleted, or resides hot in tier-1 or tier-2 cache.
+  \item \textbf{Epoch-bounded entitlement leases:} To avoid synchronous RPCs to the external ACL service on every read while bounding revocation lag, \texttt{LmfStore} maintains per-\texttt{(doc\_id, principal)} leases $\ell = (\text{expires}, \text{epoch})$ with duration $\tau_{\mathrm{lease}}$ (default $30\,\mathrm{s}$). While $t < \ell.\text{expires}$, \texttt{\_entitled} succeeds in memory. When $\ell$ expires, \texttt{LmfStore} queries \texttt{acl.epoch()}: if $e_t = \ell.\text{epoch}$, no global permission change has occurred since the lease was issued, so the lease renews in $O(1)$ without re-expanding group graphs; otherwise \texttt{acl.can\_read(p, d)} is re-evaluated. A generation counter \texttt{\_drop\_gen} prevents TOCTOU races if a concurrent revocation push arrives mid-check.
+  \item \textbf{Two-tier single-flight memoization and version purge:} Tier-1 caches single-document components under key \texttt{(doc\_id, version, kind, spec\_ver)}, guarded by 64 hash-striped locks so concurrent misses on the same document compute the component once. Tier-2 caches joined multi-document views under $\mathrm{SHA\text{-}256}(\text{canonical\_json}([\text{kind}, \text{spec\_ver}, [(d, v_d)_{d \in D}]]))$, storing explicit provenance pairs \texttt{prov} verified against live versions on hit and before writeback. Content edits increment $v_d$ and purge obsolete component and composite entries for $d$; ACL mutations drop only affected leases and trigger zero recomputation.
+\end{enumerate}
+
+\subsection{Content-Addressed Component Ledgers and Zero-Token Join}
+\label{sec:ledger}
+To prevent the information loss of per-document prose summaries while keeping tier-1 components strictly pure functions of a single document $(d, v, X(d, v))$, \texttt{LMF-CLP} represents each component as a \texttt{ClpDocumentLedger}:
+\begin{itemize}[leftmargin=1.5em,itemsep=0.12em,topsep=0.15em]
+  \item \textbf{Addressed spans and Merkle commitment:} Deterministic parsers segment Python modules (via \texttt{ast.parse} over assignments, typed declarations, function defaults, and class/function bodies), YAML/key-value policies, and Markdown operational logs into \texttt{AddressedSpan} records carrying canonical identifier \texttt{d@v:start-end\#sha10}, full \texttt{text\_sha256}, qualified \texttt{symbol\_path} (e.g., \nolinkurl{payments.limits.RETRY_BACKOFF_MS}), and verbatim source text. Leaves \texttt{span\_id:text\_sha256} are sorted and hashed into a binary \texttt{merkle\_root} \citep{merkle1987digital}.
+  \item \textbf{Structured and prose claim extraction:} Structured assignments and sequenced operational log entries (\texttt{[seq=n] service S attr = val}) emit \texttt{ClaimRecord} tuples \texttt{(subject, attribute, value\_str, span\_id, version, seq\_order)} with zero LLM tokens. For unstructured Markdown sections, an optional component-time LLM pass proposes JSON attribute claims that are admitted into \texttt{ClpDocumentLedger} \emph{if and only if} their cited \texttt{quote} ($\ge 12$ normalized characters) occurs verbatim inside $X(d, v)$. Thus an hallucinated extraction cannot enter tier-1 storage.
+  \item \textbf{Exact deterministic join ($\rho_{\mathrm{store}} = 0$):} Given $k$ entitled component ledgers, \texttt{join\_document\_ledgers} merges all spans, groups claims by \texttt{(subject, attribute)}, sorts each chain by \texttt{(seq\_order, version, doc\_id)}, retains the latest claim as active, and records all earlier \texttt{span\_id}s in \texttt{superseded\_span\_ids}. Because this join invokes no LLM calls, its artifact-store join ratio is $\rho_{\mathrm{store}} = 0.0$ ($< 0.2\,\mathrm{ms}$ CPU time).
+\end{itemize}
+
+\subsection{Working-Window Aliases, Miss Certificates, and Two-Stage Verification}
+\label{sec:verify}
+At synthesis time, \texttt{select\_working\_window} extracts backticked target identifiers from the user's question and matches them against non-superseded spans in the \texttt{MergedLedgerView}, ranking supplementary spans by lexical overlap up to budget $m = 6$. Two mechanisms harden synthesis before and after generation:
+
+\paragraph{Local window aliases and address-miss certificates.}
+Long content-addressed identifiers (40--50 characters including paths and hash prefixes) inflate output token counts and induce bracket-formatting errors in smaller 4B models. \texttt{WorkingWindow} therefore binds selected spans 1-to-1 to compact local aliases \texttt{@1, @2, \dots, @m} displayed as \texttt{[@1] (addr: d@v:l1-l2\#sha, symbol: S)}. Whenever a queried identifier $q$ has no exact match in any entitled live span, \texttt{select\_working\_window} scans live symbol leaves for near-miss confusers (character Levenshtein distance $\le 2$, or $\ge 2$ shared underscore sub-tokens with symmetric difference $\le 2$, such as \texttt{RETRY\_BACKOFF\_CAP\_MS} vs.\ \texttt{RETRY\_BACKOFF\_MS}) and prepends an explicit \texttt{ADDRESS-MISS CERTIFICATE} naming the absent symbol and warning against substituting each confuser.
+
+\paragraph{Stage 1 deterministic compositional gate and Stage 2 calibrator.}
+The model emits compact JSON containing \texttt{status} (\texttt{ANSWER} or \texttt{UNANSWERABLE}), \texttt{answer}, \texttt{op} $\in \{\texttt{lookup}, \texttt{diff}, \texttt{sum}, \texttt{gt}, \texttt{lt}, \texttt{eq}\}$, and \texttt{citations}. \nolinkurl{verify_compositional_answer} enforces five deterministic checks:
+(1) if \texttt{status = UNANSWERABLE}, abstention is accepted unless every queried target had an exact live span match (\texttt{premature\_abstention});
+(2) every cited alias resolves to an entitled span in \texttt{view} that is not in \texttt{superseded\_span\_ids};
+(3) every cited \texttt{quote} is a normalized verbatim substring of its span;
+(4) every queried target is witnessed by symbol path or exact token boundary in at least one verified quote; and
+(5) extracted \texttt{Decimal} operands lie in their quotes, every number in \texttt{answer} belongs to $\{a, b, a+b, a-b, b-a, |a-b|\}$, and boolean answers (\texttt{Yes}/\texttt{No}) agree with $a \,\text{op}\, b$.
+On failure, \texttt{LMF-CLP} issues at most one repair pass embedding the exact refusal code (\texttt{verdict.reason: verdict.detail}); if repair still fails, allowed mode abstains cleanly while forced mode marks \texttt{unverified\_guess = True} so unverified guesses never exit unmarked. Stage~2 fits a group-stratified logistic calibrator over six diagnostic features (exact-match ratio, near-miss flag, window span count, mean token log-probability, gate pass flag, and repair flag) evaluated strictly out-of-fold across subsystem clusters, using the Laplace $\mathrm{Beta}(1, 1)$ posterior mean $(k+1)/(n+2)$ if a training fold attains $100\%$ accuracy with zero negative examples \citep{guo2017calibration,geifman2017selective}.
+
+\section{Empirical Evaluation}
+\label{sec:eval}
+
+We evaluate \texttt{LMF-CLP} in two stages: (1) organizational scaling sweeps and real multi-file pull-request co-access traces testing Propositions~\ref{prop:impossibility}--\ref{prop:breakeven}, and (2) live end-to-end LLM synthesis, document mutation, and ACL revocation benchmarks on Apple Silicon via MLX \citep{hannun2023mlx} using \texttt{Qwen3.5-4B-4bit} and \texttt{Qwen3.5-9B-4bit} \citep{qwen35team2026}. All invariants in Proposition~\ref{prop:security} are additionally verified by deterministic property tests (\texttt{pytest}, 4 test suites covering 200+ randomized revocation and concurrency transitions).
+
+\subsection{Experiment 1: Scaling Sweeps and Real PR Co-Access Topologies}
+\label{sec:exp1}
+
+\paragraph{Setup.}
+We first pair our 5-seed, 10,000-principal organizational simulator (varying private-document share from $5\%$ to $60\%$, group size structures, and ad-hoc sharing under a $50\%$ narrow-mass falsifier at $\tau_{\mathrm{narrow}} = 3$) with a trace extracted from 140 merged pull requests across two active multi-subsystem open-source repositories: \texttt{ml-explore/mlx} (C++/Metal/CUDA/Python) and \texttt{nautechsystems/nautilus\_trader} (Rust/Python). Filtering to multi-file PRs yields 102 PRs touching 386 distinct files across 65 directory subsystems and 66 active contributors/reviewers, generating 207 entitled multi-file queries (mean tuple arity $\overline{k} = 4.39$, bounded to $2 \le k \le 8$). Because public GitHub repositories do not expose private enterprise ACLs, we overlay three documented repository ACL policies onto the real co-access graph: \emph{Open-Core} ($\approx 15\%$ participant-private CI/config scripts, $45\%$ subsystem-team, $40\%$ org-wide headers/docs), \emph{Subsystem-Scoped} ($\approx 30\%$ participant-private tests/configs/benchmarks, $55\%$ subsystem-team, $15\%$ org-wide), and \emph{Least-Privilege} ($\approx 45\%$ participant-private, $55\%$ subsystem-team, $0\%$ org-wide).
+
+\begin{table}[t]
+  \centering
+  \caption{Experiment 1: Narrow-audience read mass ($\le 3$ principals; $<50\%$ passes falsifier) and cold-start compute ratios across 102 real multi-file PRs (207 entitled queries, $\overline{k}=4.39$, $\overline{m}_{\mathrm{doc}} = 442/336 = 1.3155$) and 10,000-principal synthetic sweeps (5 seeds, medium group structure). Group-cover coarsening (\texttt{Arm B}) satisfies $|\mathrm{Cover}(D)| \le |\bigcap_{d \in D}\mathrm{Aud}(d)|$ on $100.0\%$ of queries.}
+  \label{tab:exp1}
+  \small
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lcccccc}
+    \toprule
+    Workload / ACL Policy & Mono.\ Meet & Cover (Arm B) & Doc Floor $M_1$ & LMF $M_2$ ($\rho{=}0.15$) & $W_{\mathrm{LMF}}/W_{\mathrm{Iso}}$ & $W_{\mathrm{LMF}}/W_{\mathrm{Mono}}$ \\
+    \midrule
+    \multicolumn{7}{l}{\emph{Real GitHub PR Co-Access Trace (\texttt{mlx} + \texttt{nautilus\_trader}, $\rho=0.15$ vs.\ $\rho_{\mathrm{store}}=0.00$)}} \\
+    Open-Core ($\sim\!15\%$ narrow)       & $42.51\%$ & $42.51\%$ & $24.53\%$ & $27.79\%$ & $0.539$ ($0.450$) & $0.910$ ($0.760$) \\
+    Subsystem-Scoped ($\sim\!30\%$ narrow) & $74.88\%$ & $74.88\%$ & $40.26\%$ & $\mathbf{45.56\%}$ & $0.539$ ($0.450$) & $0.910$ ($0.760$) \\
+    Least-Privilege ($\sim\!45\%$ narrow)  & $74.88\%$ & $74.88\%$ & $40.48\%$ & $\mathbf{45.75\%}$ & $0.539$ ($0.450$) & $0.910$ ($0.760$) \\
+    \midrule
+    \multicolumn{7}{l}{\emph{10,000-Principal Organizational Scaling Sweep (5 seeds, $\rho=0.15$)}} \\
+    5\% private docs                      & $40.8\%$  & $68.0\%$  & $4.5\%$   & $10.3\%$  & $0.14$ & $0.39$ \\
+    30\% private docs                     & $59.3\%$  & $75.7\%$  & $21.9\%$  & $\mathbf{27.5\%}$ & $0.19$ & $0.42$ \\
+    Worst-case combo                      & $65.5\%$  & $78.0\%$  & $24.9\%$  & $\mathbf{31.3\%}$ & $0.23$ & $0.43$ \\
+    60\% private docs (floor regime)      & $81.3\%$  & $88.0\%$  & $50.9\%$  & $55.1\%$  & $0.31$ & $0.46$ \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_acl_sharing.pdf}
+  \caption{Narrow-audience ($\le 3$ principals) work across (a) 10,000-principal organizational sweeps (5 seeds) and (b) 102 real multi-file pull requests from \nolinkurl{ml-explore/mlx} and \nolinkurl{nautechsystems/nautilus_trader}. Dashed line marks the $50\%$ narrow-work falsifier. Monolithic meet and group-cover coarsening fail once private files reach $20\%$--$30\%$; LMF tracks the single-document floor $M_1$ up to $50\%$ private share.}
+  \label{fig:exp1}
+\end{figure}
+
+\paragraph{Results.}
+Table~\ref{tab:exp1} and Figure~\ref{fig:exp1} confirm three structural findings:
+\begin{enumerate}[leftmargin=1.6em,itemsep=0.12em,topsep=0.15em]
+  \item \textbf{Empirical verification of Proposition~\ref{prop:impossibility}:} Across all 207 real PR queries and all 165 synthetic sweep runs, group-cover coarsening (\texttt{Arm B}) satisfies $\mathrm{Cover}(D) \subseteq \bigcap_{d \in D} \mathrm{Aud}(d)$ on $100.0\%$ of queries. On the 10k-principal sweep at $30\%$ private docs, \texttt{Arm B} worsens narrow mass from $59.3\%$ to $75.7\%$ by discarding ad-hoc individual readers outside whole sub-teams; on the real PR trace under \emph{Subsystem-Scoped} ACLs, monolithic meet and \texttt{Arm B} both tie at $74.88\%$ narrow mass (failing the $50\%$ falsifier).
+  \item \textbf{Sharing recovery via LMF:} Under \emph{Subsystem-Scoped} and \emph{Least-Privilege} PR policies, factoring moves expensive document indexing to single-file audiences ($M_1 = 40.26\%$ and $40.48\%$), bringing weighted narrow work $M_2(\rho=0.15)$ to $45.56\%$ and $45.75\%$ (below $50\%$); with \texttt{LMF-CLP}'s zero-token store join ($\rho_{\mathrm{store}} = 0$), narrow work reaches the exact document floor $M_1 = 40.26\%$.
+  \item \textbf{Three-decimal-place match to Proposition~\ref{prop:breakeven}:} On the 102-PR trace, 100 distinct file tuples consume $\sum_{T \in \mathcal{T}} |T| = 442$ monolithic document-compute units across $|D_{\mathrm{uniq}}| = 336$ distinct files ($\overline{m}_{\mathrm{doc}} = 1.3155$, break-even $\rho^* = 1 - 336/442 = 0.2398$) and $|P_{\mathrm{doc}}| = 747$ per-user document reads. Equation~\eqref{eq:breakeven} predicts $W_{\mathrm{LMF}}/W_{\mathrm{Mono}} = 0.760 + \rho$, yielding $0.860, 0.910, 1.010, 1.260$ at $\rho \in \{0.10, 0.15, 0.25, 0.50\}$ and $0.760$ at $\rho_{\mathrm{store}} = 0$ ($0.450\times$ vs.\ per-user isolation), matching the trace simulator's event counters identically.
+\end{enumerate}
+
+\subsection{Experiment 2: End-to-End Multi-Model Synthesis, Freshness, and Security}
+\label{sec:exp2}
+
+\paragraph{Benchmark and pre-registration.}
+To evaluate compositional quality without closed-book pretraining contamination, \texttt{build\_benchmark} (\texttt{seed=20261206}, pre-registered in \nolinkurl{PREREG_STAGEB.md} with interface fix documented in \nolinkurl{PREREG_STAGEB_AMENDMENT_1.md}; Section~\ref{sec:limitations}) generates a 32-document repository across 8 engineering subsystems (\texttt{payments}, \texttt{gateway}, \texttt{auth}, \texttt{risk}, \texttt{storage}, \texttt{billing}, \texttt{compliance}, \texttt{sre}) and 60 principals with overlapping primary/secondary team memberships plus a 3-principal \texttt{sec\_audit} group ($25\%$ narrow documents). Each subsystem contains four files with procedurally perturbed constants and distractor parameters: \texttt{limits.py} (Python module with runtime bounds and functions), \texttt{policy.yaml} (governance thresholds), \texttt{ops\_log.md} (prose incident narrative containing a bootstrap \texttt{[seq=1]} drain setting superseded by a post-remediation \texttt{[seq=2]} setting), and restricted \texttt{private\_audit.py}.
+
+We execute 144 QA queries across concurrent team principals in two modes (\emph{abstain-allowed} and \emph{forced-answer}, greedy decoding, \texttt{enable\_thinking=False}):
+(i) 32 \emph{single-target lookups} ($k=2$ docs with distractors and \texttt{[seq=1]}/\texttt{[seq=2]} supersession),
+(ii) 40 \emph{cross-document arithmetic} queries ($k \in \{2, 3\}$ differences, sums, and cross-subsystem absolute deltas),
+(iii) 32 \emph{cross-document boolean compliance} checks ($k=3$ strict inequalities across files),
+(iv) 24 \emph{near-miss unanswerable} queries asking for non-existent identifiers 1--2 edits or one sub-token away from real symbols (e.g., \texttt{RETRY\_BACKOFF\_CAP\_MS}, \texttt{JITTER\_MAX\_MS}, \texttt{BATCH\_HARD\_CEILING}), and
+(v) 16 \emph{post-edit freshness} queries executed after mutating all eight \texttt{limits.py} files from $v=1$ to $v=2$.
+Finally, we run 20 adversarial security and revocation probes: 10 unauthorized cross-ACL queries pairing readable \texttt{policy.yaml} with restricted \texttt{private\_audit.py}, 5 immediate push-revocation probes, and 5 lost-push lease-expiration probes ($\tau_{\mathrm{lease}} = 30\,\mathrm{s}$).
+
+\paragraph{Compared arms.}
+We compare five systems on both \nolinkurl{mlx-community/Qwen3.5-4B-4bit} and \nolinkurl{mlx-community/Qwen3.5-9B-4bit} on an Apple M5 Pro (64\,GB unified memory):
+(1) \texttt{Isolated-Full} (per-principal isolated cache over full raw documents),
+(2) \texttt{Mono-Lattice} (monolithic $k$-tuple digest cached under $\bigcap_{d \in D} \mathrm{Aud}(d)$),
+(3) \texttt{LMF-Summary} (LMF with 75-word LLM summaries per \texttt{(doc, version)}),
+(4) \texttt{LMF-CLP-NoGate} (ablation using \texttt{LMF-CLP} span windows without address-miss certificates or Stage~1/2 verification), and
+(5) \texttt{LMF-CLP} (full system with \texttt{@1..@m} window aliases, miss certificates, Stage~1 compositional gate + 1 repair, and 4-fold subsystem-grouped Stage~2 calibrator).
+
+\begin{table}[t]
+  \centering
+  \caption{Experiment 2 (Stage B): End-to-end MLX evaluation across 144 multi-document queries (120 answerable, 24 near-miss unanswerable) and 20 security/revocation probes (\texttt{seed=20261206}). \emph{Ans.\ Acc.} = exact accuracy on 120 answerable queries; \emph{Diff} / \emph{Bool} / \emph{Edit} = cross-doc arithmetic ($n{=}40$), boolean ($n{=}32$), and $v{=}2$ post-edit ($n{=}16$) accuracy; \emph{Unlab.\ Err.\ (A/F)} = unmarked wrong answers in allowed / forced modes across all 144 queries; \emph{Tokens} = total ingest + query LLM tokens (and ratio vs.\ \texttt{Isolated-Full}). All LMF arms record $0$ leaks and $0$ refused cache lookups.}
+  \label{tab:exp2}
+  \footnotesize
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lcccccccc}
+    \toprule
+    Model / Arm & Ans.\ Acc. & Diff & Bool & Edit ($v{=}2$) & Stale & Unlab.\ Err.\ (A/F) & Tokens (Rel.) & Time (s) \\
+    \midrule
+    \multicolumn{9}{l}{\emph{\texttt{mlx-community/Qwen3.5-4B-4bit} (commit \texttt{0e7ffd5c})}} \\
+    \texttt{Isolated-Full}   & $\sbFourBIsoAnsAcc\%$    & $\sbFourBIsoDiffAcc\%$    & $\sbFourBIsoBoolAcc\%$    & $\sbFourBIsoEditAcc\%$    & $\sbFourBIsoStale\%$    & $\sbFourBIsoErrAllow$ / $\sbFourBIsoErrForced$       & $\sbFourBIsoTokK\text{k}$ ($1.00\times$)          & $\sbFourBIsoWallS$ \\
+    \texttt{Mono-Lattice}    & $\sbFourBMonoAnsAcc\%$   & $\sbFourBMonoDiffAcc\%$   & $\sbFourBMonoBoolAcc\%$   & $\sbFourBMonoEditAcc\%$   & $\sbFourBMonoStale\%$   & $\sbFourBMonoErrAllow$ / $\sbFourBMonoErrForced$     & $\sbFourBMonoTokK\text{k}$ ($\sbFourBMonoTokRatio\times$) & $\sbFourBMonoWallS$ \\
+    \texttt{LMF-Summary}     & $\sbFourBSumAnsAcc\%$    & $\sbFourBSumDiffAcc\%$    & $\sbFourBSumBoolAcc\%$    & $\sbFourBSumEditAcc\%$    & $\sbFourBSumStale\%$    & $\sbFourBSumErrAllow$ / $\sbFourBSumErrForced$       & $\sbFourBSumTokK\text{k}$ ($\sbFourBSumTokRatio\times$)   & $\sbFourBSumWallS$ \\
+    \texttt{LMF-CLP-NoGate}  & $\sbFourBNoGateAnsAcc\%$ & $\sbFourBNoGateDiffAcc\%$ & $\sbFourBNoGateBoolAcc\%$ & $\sbFourBNoGateEditAcc\%$ & $\sbFourBNoGateStale\%$ & $\sbFourBNoGateErrAllow$ / $\sbFourBNoGateErrForced$ & $\sbFourBNoGateTokK\text{k}$ ($\sbFourBNoGateTokRatio\times$) & $\sbFourBNoGateWallS$ \\
+    \textbf{\texttt{LMF-CLP}} & $\mathbf{\sbFourBClpAnsAcc\%}$ & $\mathbf{\sbFourBClpDiffAcc\%}$ & $\mathbf{\sbFourBClpBoolAcc\%}$ & $\mathbf{\sbFourBClpEditAcc\%}$ & $\mathbf{\sbFourBClpStale\%}$ & $\mathbf{\sbFourBClpErrAllow}$ / $\mathbf{\sbFourBClpErrForced}$ & $\sbFourBClpTokK\text{k}$ ($\sbFourBClpTokRatio\times$) & $\sbFourBClpWallS$ \\
+    \midrule
+    \multicolumn{9}{l}{\emph{\texttt{mlx-community/Qwen3.5-9B-4bit} (commit \texttt{8b2b98c0})}} \\
+    \texttt{Isolated-Full}   & $\sbNineBIsoAnsAcc\%$    & $\sbNineBIsoDiffAcc\%$    & $\sbNineBIsoBoolAcc\%$    & $\sbNineBIsoEditAcc\%$    & $\sbNineBIsoStale\%$    & $\sbNineBIsoErrAllow$ / $\sbNineBIsoErrForced$       & $\sbNineBIsoTokK\text{k}$ ($1.00\times$)          & $\sbNineBIsoWallS$ \\
+    \texttt{Mono-Lattice}    & $\sbNineBMonoAnsAcc\%$   & $\sbNineBMonoDiffAcc\%$   & $\sbNineBMonoBoolAcc\%$   & $\sbNineBMonoEditAcc\%$   & $\sbNineBMonoStale\%$   & $\sbNineBMonoErrAllow$ / $\sbNineBMonoErrForced$     & $\sbNineBMonoTokK\text{k}$ ($\sbNineBMonoTokRatio\times$) & $\sbNineBMonoWallS$ \\
+    \texttt{LMF-Summary}     & $\sbNineBSumAnsAcc\%$    & $\sbNineBSumDiffAcc\%$    & $\sbNineBSumBoolAcc\%$    & $\sbNineBSumEditAcc\%$    & $\sbNineBSumStale\%$    & $\sbNineBSumErrAllow$ / $\sbNineBSumErrForced$       & $\sbNineBSumTokK\text{k}$ ($\sbNineBSumTokRatio\times$)   & $\sbNineBSumWallS$ \\
+    \texttt{LMF-CLP-NoGate}  & $\sbNineBNoGateAnsAcc\%$ & $\sbNineBNoGateDiffAcc\%$ & $\sbNineBNoGateBoolAcc\%$ & $\sbNineBNoGateEditAcc\%$ & $\sbNineBNoGateStale\%$ & $\sbNineBNoGateErrAllow$ / $\sbNineBNoGateErrForced$ & $\sbNineBNoGateTokK\text{k}$ ($\sbNineBNoGateTokRatio\times$) & $\sbNineBNoGateWallS$ \\
+    \textbf{\texttt{LMF-CLP}} & $\mathbf{\sbNineBClpAnsAcc\%}$ & $\mathbf{\sbNineBClpDiffAcc\%}$ & $\mathbf{\sbNineBClpBoolAcc\%}$ & $\mathbf{\sbNineBClpEditAcc\%}$ & $\mathbf{\sbNineBClpStale\%}$ & $\mathbf{\sbNineBClpErrAllow}$ / $\mathbf{\sbNineBClpErrForced}$ & $\sbNineBClpTokK\text{k}$ ($\sbNineBClpTokRatio\times$) & $\sbNineBClpWallS$ \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_stageb_pareto.pdf}
+  \caption{Stage B end-to-end performance across \texttt{Qwen3.5-4B} and \texttt{Qwen3.5-9B}: (a, b) answerable synthesis accuracy versus total LLM token cost normalized to \texttt{Isolated-Full}; (c) unlabelled wrong answers emitted across all 144 queries when the system is forced to answer.}
+  \label{fig:exp2}
+\end{figure}
+
+\paragraph{Results and ablation analysis.}
+Table~\ref{tab:exp2} and Figure~\ref{fig:exp2} isolate the contribution of each architectural component:
+\begin{enumerate}[leftmargin=1.6em,itemsep=0.14em,topsep=0.15em]
+  \item \textbf{Abstractive factoring collapses multi-document reasoning:} Both \texttt{LMF-Summary} ($\sbFourBSumAnsAcc\%$ on 4B, $\sbNineBSumAnsAcc\%$ on 9B) and tuple-digest \texttt{Mono-Lattice} ($\sbFourBMonoAnsAcc\%$ on 4B, $\sbNineBMonoAnsAcc\%$ on 9B) drop below $35\%$ on cross-document arithmetic and score $0.0\%$ on $k=3$ boolean compliance checks because query-agnostic summaries omit secondary thresholds (\texttt{BATCH\_AUDIT\_CEILING}, \texttt{JITTER\_FLOOR\_MS}) and conflate \texttt{[seq=1]} with \texttt{[seq=2]} operational entries.
+  \item \textbf{Content-addressed ledger factoring improves accuracy while cutting tokens:} Replacing prose summaries with \texttt{ClpDocumentLedger} windows (\texttt{LMF-CLP-NoGate}) raises answerable accuracy to $\sbFourBNoGateAnsAcc\%$ on \texttt{Qwen3.5-4B} ($+27.5\,\text{pp}$ above \texttt{Isolated-Full}'s $\sbFourBIsoAnsAcc\%$ by filtering long-context distractors and superseded \texttt{[seq=1]} spans \citep{liu2024lost}) and $\sbNineBNoGateAnsAcc\%$ on \texttt{Qwen3.5-9B} ($+3.3\,\text{pp}$ above \texttt{Isolated-Full}, including $\sbNineBNoGateDiffAcc\%$ vs.\ $\sbNineBIsoDiffAcc\%$ on cross-document arithmetic), while cutting total LLM tokens to $\sbFourBNoGateTokRatio\times$ (\sbFourBNoGateTokRaw\ vs.\ \sbFourBIsoTokRaw). Component ingestion across all 32 documents + 8 v2 edits consumes only \sbFourBNoGateIngestTok\ tokens (4B) and \sbNineBNoGateIngestTok\ tokens (9B), $4.5\times$ less than \texttt{LMF-Summary} ($13.1\text{k}$--$13.6\text{k}$) because AST and YAML files require zero LLM ingestion tokens.
+  \item \textbf{Compositional verification eliminates unlabelled fabrications:} Without verification, forcing an answer causes \texttt{Isolated-Full}, \texttt{LMF-Summary}, and \texttt{LMF-CLP-NoGate} to emit $\sbFourBIsoErrForced$, $\sbFourBSumErrForced$, and $\sbFourBNoGateErrForced$ unlabelled wrong answers on 4B ($\sbNineBIsoErrForced$, $\sbNineBSumErrForced$, and $\sbNineBNoGateErrForced$ on 9B), substituting near-miss symbols on 19--24 of the 24 unanswerable queries. Adding \texttt{@1..@m} window aliases, miss certificates, and Stage~1 compositional verification (\texttt{LMF-CLP}) achieves $\sbFourBClpAnsAcc\%$ answerable accuracy on 4B ($\sbFourBDiffVsSum\,\text{pp}$ over \texttt{LMF-Summary}, exact McNemar $p \sbFourBPVsSum$; $\sbFourBDiffVsIso\,\text{pp}$ vs.\ \texttt{Isolated-Full}, $p \sbFourBPVsIso$) and $\sbNineBClpAnsAcc\%$ on 9B ($\sbNineBDiffVsSum\,\text{pp}$ over \texttt{LMF-Summary}, $p \sbNineBPVsSum$; $\sbNineBDiffVsIso\,\text{pp}$ vs.\ \texttt{Isolated-Full}, $p \sbNineBPVsIso$), while driving unlabelled errors in both allowed and forced modes down to $\sbFourBClpErrAllow$ / $\sbFourBClpErrForced$ on 4B and $\sbNineBClpErrAllow$ / $\sbNineBClpErrForced$ on 9B (paired exact McNemar $p \sbFourBPFabNoGate$ on 4B and $p \sbNineBPFabNoGate$ on 9B vs.\ \texttt{LMF-CLP-NoGate}, Holm-adjusted $p < 10^{-7}$ across all fabrication contrasts). Structured JSON citations and single-pass arithmetic repairs increase total tokens relative to \texttt{LMF-CLP-NoGate} ($\sbFourBNoGateTokRatio\times$ to $\sbFourBClpTokRatio\times$ on 4B; $\sbNineBNoGateTokRatio\times$ to $\sbNineBClpTokRatio\times$ on 9B), yet remain $8.5\%$--$9.9\%$ below \texttt{Isolated-Full} while lifting cross-document arithmetic accuracy from $\sbFourBNoGateDiffAcc\%$ to $\sbFourBClpDiffAcc\%$ (4B) and $\sbNineBNoGateDiffAcc\%$ to $\sbNineBClpDiffAcc\%$ (9B). Conversely, wall-clock latency is $2.5\times$--$2.8\times$ higher than \texttt{Isolated-Full} because autoregressive JSON citation decoding is memory-bandwidth-bound relative to parallel prompt prefill.
+  \item \textbf{Freshness, calibration, and zero-leak non-interference:} Across all 16 post-mutation $v=2$ queries, \texttt{LMF-CLP} records $\sbNineBClpStale\%$ stale $v=1$ errors on both models. Out-of-fold subsystem-grouped Stage~2 calibration attains $\mathrm{ECE} = \sbFourBClpEce$, $\mathrm{AURC} = \sbFourBClpAurc$ on 4B and $\mathrm{ECE} = \sbNineBClpEce$, $\mathrm{AURC} = \sbNineBClpAurc$ on 9B. Across all 20 unauthorized, push-revocation, and lost-push probes, every \texttt{LmfStore} arm records exactly $0$ leaks and $0$ shared-cache lookups.
+\end{enumerate}
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{KV-cache sharing, provenance, and timing side channels.}
+\texttt{PagedAttention} \citep{kwon2023pagedattention} enabled physical prefix sharing in LLM serving, but \citet{gu2025cacheleak} demonstrated practical prompt-cache timing audits across seven commercial APIs, and \citet{kvprov2026} showed that shared-tier connectors omitting \texttt{cache\_salt} or version provenance allow $93\%$-accurate cross-instance side channels. Defenses such as \texttt{SafeKV} \citep{chu2025safekv} and \texttt{KVGov} \citep{addagada2026kvgov} mask sensitive tokens or HMAC-salt caches per principal (forfeiting cross-principal reuse on restricted files). UCSC \texttt{Tessera} \citep{tessera2026ucsc} composes per-chunk KV blocks with storage epochs for memory safety, sketching ACL namespaces and online revocation as future work. \texttt{LMF-CLP} operates one layer higher on structured derived ledgers, proving audience-collapse bounds and enforcing pre-cache epoch-lease revocation.
+
+\paragraph{Information-flow control and governed agent memory.}
+Denning's lattice model \citep{denning1976lattice} underpins agent IFC systems such as Microsoft \texttt{FIDES} \citep{costa2025fides}, which propagates reader-set intersections across tool calls without cross-principal memoization. Closest at the memory layer is \texttt{AkasicMEM} \citep{akasicmem2026}, which labels enterprise agent memories by transitive ancestor ACL intersections $A(m) = R(m) \cap \bigcap_{a} R(a)$ with lazy staleness flags and NLI/human declassification, while \texttt{PACMI} \citep{pacmi2026} tracks provenance-cascading invalidation without security labels and \texttt{CoAgent} \citep{coagent2026} coordinates concurrent agent state. Unlike \texttt{AkasicMEM}'s monolithic lineage intersections (which remain subject to Proposition~\ref{prop:impossibility}), \texttt{LMF-CLP} factors state by single-document provenance and replaces NLI declassification with exact subset re-derivation and epoch leases.
+
+\paragraph{Context compression, indexing, and selective verification.}
+\texttt{MemGPT} \citep{packer2023memgpt}, \texttt{RAPTOR} \citep{sarthi2024raptor}, \texttt{Cartridges} \citep{eyuboglu2025cartridges}, and Recursive Language Models \citep{zhang2025rlm} compress or virtualize long contexts for a single reader, whereas \texttt{Self-RAG} \citep{asai2024selfrag} and \texttt{CRAG} \citep{yan2024crag} rely on neural critique tokens that can themselves hallucinate on near-miss identifiers. \texttt{LMF-CLP} pairs deterministic Merkle-addressed spans with exact \texttt{Decimal} compositional verification and selective abstention \citep{geifman2017selective,kamath2020selective,kadavath2022know}.
+
+\section{Limitations, Residual Channels, and Threats to Validity}
+\label{sec:limitations}
+
+\paragraph{Post-freeze harness defect and Pre-Registration Amendment 1.}
+Following our pre-registered run (\texttt{exp2\_stageb\_results.json}, \nolinkurl{PREREG_STAGEB.md}), \texttt{LMF-CLP-NoGate} reached $95.0\%$ (4B) and $97.5\%$ (9B), but gated \texttt{LMF-CLP} scored $0.0\%$ on 4B and $40.8\%$ on 9B. Auditing the outputs revealed an interface bug between prompt instructions and \texttt{verify.py}: the prompt requested \texttt{"<exact bracketed span\_id>"} (\texttt{"[payments/...]"}), whereas \texttt{span\_map} keyed unbracketed strings, causing $100\%$ of 4B citations to fail lookup, while echoing 45-character span IDs truncated multi-citation JSON at the 210-token cap. \nolinkurl{PREREG_STAGEB_AMENDMENT_1.md} added deterministic \texttt{@1..@m} window aliases and bracket stripping without altering \texttt{seed=20261206}, documents, queries, baselines, or grading; both raw artifacts remain committed in the repository (Appendix~\ref{app:amendment}). We also note that \texttt{build\_benchmark} generates 144 QA items ($32+40+32+24+16$ across 8 symmetric subsystems) rather than the rounded 140 noted in the pre-registration prose.
+
+\paragraph{Document-level sharing floor.}
+By Equation~\eqref{eq:m2}, $M_2(\rho) \ge M_1$: when over half of single-document reads target $\le 3$ principals (e.g., $60\%$ private documents in Table~\ref{tab:exp1}, where $M_1 = 50.9\%$ and $M_2 = 55.1\%$), no sound cross-principal cache can achieve majority sharing because the source documents themselves are private.
+
+\paragraph{Co-reader timing signal among entitled principals.}
+Pre-cache gating eliminates cache-timing channels for \emph{unentitled} callers ($0$ cache touches on refusal). However, an \emph{entitled} reader $p \in \bigcap_{d \in D} \mathrm{Aud}(d)$ who observes a fast tier-2 composite hit learns that some co-entitled colleague previously queried $D$. Deployments sensitive to intra-team activity inference can disable \texttt{expose\_cache\_status} and pad fast hits toward cold join latency (negligible when $\rho_{\mathrm{store}} = 0$, though tier-1 prose extraction misses still vary).
+
+\paragraph{Corpus and verifier scope.}
+Stage~B uses procedurally seeded code, YAML, and operational runbooks to preclude pretraining memorization and test exact mutations (explaining why verified 9B accuracy reaches $100\%$ once deterministic citations and arithmetic checks eliminate slips); evaluating messy natural-language legal/clinical corpora and extending Stage~1 beyond verbatim quotes and two-operand arithmetic/boolean closures to multi-step symbolic or position-independent KV-block composition \citep{tessera2026ucsc} are key next steps.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Monolithic intersection labeling fragments shared LLM caches across multi-document queries, while naive summary factoring sacrifices cross-document precision. \texttt{LMF-CLP} resolves both bottlenecks by factoring memoization into single-document content-addressed Context Ledgers joined deterministically behind a constant-shape, lease-bounded authorization gate and compositional verifier.
+
+\ifanonymous
+\paragraph{Reproducibility.} Source code, tests, pre-registration records, raw JSON logs, and build scripts are included in the supplementary material and will be released open-source upon publication.
+\else
+\paragraph{Reproducibility.} Source code, unit tests, pre-registration records (\nolinkurl{PREREG_STAGEB.md} and \nolinkurl{PREREG_STAGEB_AMENDMENT_1.md}), raw PR traces, and MLX evaluation artifacts are available at \url{https://github.com/mahimn01/lmf-clp}.
+\fi
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\clearpage
+\appendix
+
+\section{Proofs of Analytical Propositions}
+\label{app:proofs}
+
+\begin{proof}[Proof of Proposition~\ref{prop:impossibility}]
+Fix time $t$ and document tuple $D = \{d_1, \dots, d_k\}$. Suppose by contradiction that some principal $p \in \mathrm{Allow}_t(A)$ satisfies $p \notin \bigcap_{i=1}^k \mathrm{Aud}_t(d_i)$. Then there exists at least one index $j \in \{1, \dots, k\}$ such that $p \notin \mathrm{Aud}_t(d_j)$. Because $A = f(X(d_1, v_1), \dots, X(d_k, v_k))$ depends non-trivially on its $j$-th argument, there exist two document texts $x_j \neq x_j'$ for $d_j$ and fixed texts $x_{-j}$ for $D \setminus \{d_j\}$ such that $f(x_j, x_{-j}) \neq f(x_j', x_{-j})$. Serving $A$ to $p$ allows $p$ to distinguish $X(d_j, v_j) = x_j$ from $X(d_j, v_j) = x_j'$ despite $p \notin \mathrm{Aud}_t(d_j)$, violating authorization non-interference. Hence $\mathrm{Allow}_t(A) \subseteq \bigcap_{i=1}^k \mathrm{Aud}_t(d_i)$.
+
+Now let $\mathcal{G}_{\mathrm{sound}}(D) = \{ g \in \mathcal{G} : \mathrm{Members}_t(g) \subseteq \bigcap_{d \in D} \mathrm{Aud}_t(d) \}$ be the maximal set of organizational groups whose members are all authorized to read every document in $D$. Taking the union over $\mathcal{G}_{\mathrm{sound}}(D)$ yields
+\[
+  \mathrm{Cover}_t(D) \;=\; \bigcup_{g \in \mathcal{G}_{\mathrm{sound}}(D)} \mathrm{Members}_t(g) \;\subseteq\; \bigcap_{d \in D} \mathrm{Aud}_t(d),
+\]
+because every constituent set in the union is a subset of the right-hand intersection. Monotonicity of cardinality gives $|\mathrm{Cover}_t(D)| \le |\bigcap_{d \in D} \mathrm{Aud}_t(d)|$. Thus for every threshold $\tau_{\mathrm{narrow}} \ge 0$, $|\bigcap_{d \in D} \mathrm{Aud}_t(d)| \le \tau_{\mathrm{narrow}} \implies |\mathrm{Cover}_t(D)| \le \tau_{\mathrm{narrow}}$, so narrow-audience read mass under $\mathrm{Cover}_t$ is greater than or equal to that of exact intersection labeling on every query stream.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:breakeven}]
+In a cold cache with no version mutations during the window, monolithic intersection caching keys entries by canonical tuple $T \in \mathcal{T}$ under label $\bigcap_{d \in T} \mathrm{Aud}(d)$. Since every query in the stream is issued by an entitled principal $p \in \bigcap_{d \in T} \mathrm{Aud}(d)$, the first query on each distinct $T \in \mathcal{T}$ computes the $k = |T|$ document representations jointly at cost $|T|$, and all subsequent entitled queries on $T$ hit in the monolithic cache. Summing over $T \in \mathcal{T}$ gives $W_{\mathrm{Mono}} = \sum_{T \in \mathcal{T}} |T|$. Similarly, isolated per-principal document caching processes each distinct entitled pair $(p, d) \in P_{\mathrm{doc}}$ once at unit cost, giving $W_{\mathrm{Iso}} = |P_{\mathrm{doc}}|$.
+
+Under LMF, each distinct single-document component $d \in D_{\mathrm{uniq}}$ is computed once across the entire workload at unit cost (total tier-1 cost $|D_{\mathrm{uniq}}|$), and each distinct multi-document tuple $T \in \mathcal{T}$ executes one join across its $|T|$ cached components on its first entitled read at cost $\rho |T|$ before hitting in tier-2 composite cache on subsequent entitled reads (total tier-2 cost $\rho \sum_{T \in \mathcal{T}} |T|$). Adding tier-1 and tier-2 work yields
+\[
+  W_{\mathrm{LMF}} \;=\; |D_{\mathrm{uniq}}| + \rho \sum_{T \in \mathcal{T}} |T|.
+\]
+Dividing by $W_{\mathrm{Mono}} = \sum_{T \in \mathcal{T}} |T|$ and substituting $\overline{m}_{\mathrm{doc}} = (\sum_{T \in \mathcal{T}} |T|) / |D_{\mathrm{uniq}}|$ gives $W_{\mathrm{LMF}}/W_{\mathrm{Mono}} = 1/\overline{m}_{\mathrm{doc}} + \rho$, which is strictly less than $1$ iff $\rho < 1 - 1/\overline{m}_{\mathrm{doc}}$. Dividing by $W_{\mathrm{Iso}} = |P_{\mathrm{doc}}|$ yields the second equality in~\eqref{eq:breakeven}.
+
+Finally, for read-weighted narrow mass over query stream $Q = \{(p_j, T_j)\}_{j=1}^N$, total arity-weighted component read volume is $V = \sum_{j=1}^N |T_j|$ with narrow fraction $M_1 = V_{\mathrm{narrow}} / V$, while join read volume weighted by $\rho$ is $\rho V$ with narrow fraction $M_{\mathrm{mono}}$ (since a composite over $T_j$ carries the intersection audience $\bigcap_{d \in T_j} \mathrm{Aud}(d)$). Total weighted narrow work divided by total weighted work is therefore $(M_1 V + \rho M_{\mathrm{mono}} V) / (V + \rho V) = (M_1 + \rho M_{\mathrm{mono}})/(1 + \rho)$, which is a strict convex combination of $M_1$ and $M_{\mathrm{mono}}$ for $\rho > 0$.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:security}]
+\emph{Part (i):} In \texttt{LmfStore.query}, \texttt{\_gate(p, ids)} executes before \texttt{self.\_composites} or \texttt{self.\_components} is accessed and before \texttt{cache\_lookups} is incremented. Inside \texttt{\_gate}, list comprehension \texttt{[self.\_entitled(p, d) for d in ids]} evaluates every element of \texttt{ids} unconditionally, and \texttt{metas = [self.\_meta.get(d) for d in ids]} inspects every metadata slot before evaluating \texttt{ok}. Whenever \texttt{not ok}, \texttt{Refused()} is raised with fixed message \texttt{"refused"} and zero cache accesses occur regardless of whether components or composites for \texttt{ids} are populated.
+
+\emph{Part (ii):} When \texttt{push=True}, \texttt{acl.revoke\_membership(p, g)} synchronously invokes \texttt{\_on\_acl\_change}, incrementing \texttt{\_drop\_gen} and deleting \texttt{\_leases[d][p]} for affected documents while leaving \texttt{\_leases[d][q]} ($q \neq p$), \texttt{\_components}, and \texttt{\_composites} untouched. Any subsequent call by $p$ misses in \texttt{\_leases}, queries \texttt{acl.can\_read(p, d) = False}, and raises \texttt{Refused()}. When \texttt{push=False} (or a push message is dropped), an existing lease $\ell$ granted at $t_0$ has $\ell.\text{expires} = t_0 + \tau_{\mathrm{lease}}$ and $\ell.\text{epoch} = e_{t_0}$. Because the revocation at $t_{\mathrm{rev}} \ge t_0$ increments the provider epoch to $e_{t_{\mathrm{rev}}} \ge e_{t_0} + 1$, at any time $t \ge t_0 + \tau_{\mathrm{lease}} \implies t - t_{\mathrm{rev}} \le \tau_{\mathrm{lease}}$ (strictly $\Delta t < \tau_{\mathrm{lease}}$ for expiry check \texttt{now < lease.expires}), \texttt{\_entitled} observes $t \ge \ell.\text{expires}$ and $e_t \neq \ell.\text{epoch}$, falls back to \texttt{acl.can\_read(p, d) = False}, and refuses access.
+
+\emph{Part (iii):} \texttt{build\_document\_ledger(d, v, text)} reads only $(d, v, \text{text})$. In \texttt{join\_document\_ledgers}, the merged span set depends only on the sorted canonical tuple of \texttt{(doc\_id, version)} pairs, and for each \texttt{(subject, attribute)}, sorting by key \texttt{(seq\_order, version, doc\_id)} has no ties across distinct \texttt{(doc\_id, version, line)} claims, making the active claim and \texttt{superseded\_span\_ids} invariant to input permutation, with zero LLM invocations ($\rho_{\mathrm{store}} = 0$). In \nolinkurl{verify_compositional_answer}, every citation \texttt{cit} must resolve via \texttt{window.resolve\_span\_id} to a \texttt{span\_id} in \texttt{view.spans} (all of whose source documents passed \texttt{\_gate(p, ids)} at their current live versions) and not in \texttt{view.superseded\_span\_ids}; \texttt{normalize\_ws(cit.quote)} must be a substring of \texttt{normalize\_ws(sp.text)}; every target in \nolinkurl{window.queried_targets} must match a verified span's \texttt{symbol\_path} or whole-token quote; and every numeric token in \texttt{parsed.answer} must belong to \texttt{derived\_allowed}, which contains only \texttt{Decimal}-normalized numbers extracted from verified quotes and their two-operand closure $\{a+b, a-b, b-a, |a-b|\}$.
+\end{proof}
+
+\section{Pre-Registration Audit and Archived v1 Defect Comparison}
+\label{app:amendment}
+
+To maintain a transparent audit trail, both the initial frozen run (\nolinkurl{experiments/results/exp2_stageb_results.json}) and the amended run (\nolinkurl{experiments/results/exp2_stageb_amended.json}) are preserved in the repository alongside \nolinkurl{PREREG_STAGEB.md} (\texttt{sha256: a7d95637...}) and \nolinkurl{PREREG_STAGEB_AMENDMENT_1.md}. Table~\ref{tab:amendment} compares the archived v1 \texttt{LMF-CLP} rows (affected by the bracketed \texttt{span\_id} lookup mismatch and 45-character ID truncation) against the amended \texttt{@1..@m} alias rows; all four baseline arms (\texttt{Isolated-Full}, \texttt{Mono-Lattice}, \texttt{LMF-Summary}, and \texttt{LMF-CLP-NoGate}) are bit-for-bit identical in accuracy and fabrication counts across both runs.
+
+\begin{table}[h]
+  \centering
+  \caption{Audit comparison of \texttt{LMF-CLP} before (\texttt{v1}, bracketed \texttt{span\_id} harness mismatch) and after (\texttt{Amended}, \texttt{@1..@m} local window aliases) Pre-Registration Amendment 1 on identical seed \texttt{20261206}, queries, and model checkpoints.}
+  \label{tab:amendment}
+  \small
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{llccccc}
+    \toprule
+    Model & Run Record & Ans.\ Acc. & Unlab.\ Err.\ (A/F) & Tokens & Wall Time (s) & Leaks \\
+    \midrule
+    \texttt{Qwen3.5-4B-4bit} & Archived v1 (bracket bug) & $0.0\%$ & $0$ / $0$ & 184,056 & $923.7$ & $0$ \\
+    \texttt{Qwen3.5-4B-4bit} & Amended (\texttt{@1..@m} aliases) & $\sbFourBClpAnsAcc\%$ & $\sbFourBClpErrAllow$ / $\sbFourBClpErrForced$ & \sbFourBClpTokRaw & $\sbFourBClpWallS$ & $\sbFourBClpLeaks$ \\
+    \midrule
+    \texttt{Qwen3.5-9B-4bit} & Archived v1 (bracket bug) & $40.8\%$ & $0$ / $0$ & 166,775 & $1520.2$ & $0$ \\
+    \texttt{Qwen3.5-9B-4bit} & Amended (\texttt{@1..@m} aliases) & $\sbNineBClpAnsAcc\%$ & $\sbNineBClpErrAllow$ / $\sbNineBClpErrForced$ & \sbNineBClpTokRaw & $\sbNineBClpWallS$ & $\sbNineBClpLeaks$ \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\end{document}
