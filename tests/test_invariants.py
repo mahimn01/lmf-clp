@@ -261,3 +261,88 @@ def test_scoped_pair_epochs_renew_under_unrelated_churn_and_isolated_control() -
     clock.advance(31.0)
     with pytest.raises(Refused):
         shared_store.query("bob", ["doc_a.py"], kind="clp_ledger")
+
+
+def test_bm25_subtokenization_multi_operand_gate_and_fulltext_gate() -> None:
+    from lmf_clp import (
+        build_bm25_document_chunks,
+        build_fulltext_view_and_window,
+        join_bm25_document_chunks,
+        select_bm25_window,
+    )
+
+    acl = InMemoryAcl()
+    acl.add_user("alice", {"eng"})
+    acl.set_doc_acl("payments/limits.py", {"eng"})
+    acl.set_doc_acl("payments/policy.yaml", {"eng"})
+
+    reg = ArtifactRegistry(
+        [
+            ArtifactSpec(
+                kind="clp_ledger",
+                compute=lambda _k, d, v, txt: build_document_ledger(d, v, txt).to_bytes(),
+                join=join_document_ledgers,
+            ),
+            ArtifactSpec(
+                kind="bm25_chunks",
+                compute=lambda _k, d, v, txt: build_bm25_document_chunks(d, v, txt).to_bytes(),
+                join=join_bm25_document_chunks,
+            ),
+        ]
+    )
+    st = LmfStore(acl=acl, registry=reg)
+    st.put_document(
+        "payments/limits.py",
+        "HARD_TIMEOUT_MS = 1850\nRETRY_BACKOFF_MS = 120\nOTHER_UNUSED_CAP = 9999\n",
+        precompute=False,
+    )
+    st.put_document("payments/policy.yaml", "SLA_CEILING_MS: 2600\n", precompute=False)
+
+    # Plain-English query WITHOUT backticks retrieves UPPER_SNAKE_CASE spans in both CLP and BM25!
+    plain_q = "In payments, compute SLA ceiling minus hard timeout plus retry backoff."
+    clp_view = MergedLedgerView.from_bytes(
+        st.query("alice", ["payments/limits.py", "payments/policy.yaml"], kind="clp_ledger").payload
+    )
+    clp_win = select_working_window(clp_view, plain_q, max_spans=4)
+    assert any("SLA_CEILING_MS" in s.text for s in clp_win.selected_spans)
+    assert any("HARD_TIMEOUT_MS" in s.text for s in clp_win.selected_spans)
+    assert any("RETRY_BACKOFF_MS" in s.text for s in clp_win.selected_spans)
+
+    bm25_view = MergedLedgerView.from_bytes(
+        st.query("alice", ["payments/limits.py", "payments/policy.yaml"], kind="bm25_chunks").payload
+    )
+    bm25_win = select_bm25_window(bm25_view, plain_q, max_chunks=4)
+    assert any("SLA_CEILING_MS" in s.text for s in bm25_win.selected_spans)
+
+    # 3-operand arithmetic (2600 - 1850 + 120 = 870) passes over verbatim-quoted literals (also on FullText + Gate!)
+    ft_view, ft_win = build_fulltext_view_and_window(
+        [
+            ("payments/limits.py", 1, "HARD_TIMEOUT_MS = 1850\nRETRY_BACKOFF_MS = 120\n"),
+            ("payments/policy.yaml", 1, "SLA_CEILING_MS: 2600\n"),
+        ]
+    )
+    good_3op = ParsedModelAnswer(
+        status="ANSWER",
+        answer="870",
+        op="arith",
+        citations=(
+            CitationItem("@2", "", "SLA_CEILING_MS: 2600", "2600"),
+            CitationItem("@1", "", "HARD_TIMEOUT_MS = 1850", "1850"),
+            CitationItem("@1", "", "RETRY_BACKOFF_MS = 120", "120"),
+        ),
+        raw_text="",
+        expr="2600 - 1850 + 120",
+    )
+    assert verify_compositional_answer(good_3op, ft_view, ft_win).passed
+
+    # Sneaking an unquoted literal (50) into expr fails deterministically!
+    bad_unquoted = ParsedModelAnswer(
+        status="ANSWER",
+        answer="920",
+        op="arith",
+        citations=good_3op.citations,
+        raw_text="",
+        expr="2600 - 1850 + 120 + 50",
+    )
+    v_bad = verify_compositional_answer(bad_unquoted, ft_view, ft_win)
+    assert not v_bad.passed and v_bad.reason == "invalid_or_unquoted_expr"

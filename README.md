@@ -1,20 +1,18 @@
 # LMF-CLP: Permission-Factored Context Ledgers
 
-Studying how cross-user per-document caching (**Lazy-Meet Factoring**, LMF) separates from span-addressed multi-document verification (**Context Ledgers**, CLP) when teammates with different permissions query an internal codebase or runbook corpus.
+Avoiding multi-source audience collapse in governed multi-user agent memory, and comparing per-document representations (`LMF-Summary`, `LMF-BM25`, and `LMF-CLP` with/without deterministic quote-and-expression auditing) across structured engineering files and open-domain multi-hop prose.
 
-Working paper: **[`paper/main_preprint.pdf`](paper/main_preprint.pdf)** (*Permission-Factored Context Ledgers: Separating Cross-User Cache Sharing from Verified Multi-Document QA*).
+Working paper: **[`paper/main_preprint.pdf`](paper/main_preprint.pdf)** (*Permission-Factored Context Ledgers: Avoiding Audience Collapse in Multi-Document Agent Memory*).
 
-## What this repository tests
+## What this repository studies
 
-Standard enterprise RAG systems already chunk and embed each file once and filter results by user permissions at query time ("security trimming"), which works well whenever per-file indexing is cheap (such as local AST or YAML parsing). Cross-user caching only matters computationally when per-document preprocessing itself calls an LLM (such as extracting structured claims from prose logs or summaries) and must handle live revocations without timing leaks:
+Recent shared-memory frameworks for enterprise agents (`MAP-Graph`, `AkasicMEM`, `Collaborative Memory`) synthesize derived memories across multiple source files and restrict each derived entry to the **intersection** of its sources' access lists. We measure how much cross-user sharing survives under multi-source intersections on real multi-team repository graphs, and evaluate which per-document representations work best once cached artifacts are factored strictly per `(document, version)` (**Lazy-Meet Factoring**, LMF):
 
-1. **Multi-file intersection labels fragment reuse.** Any cached artifact computed jointly from $k$ files can safely be served only to users allowed to read *all* $k$ files (the ACL intersection). Under synthetic permission policies overlaid on 102 multi-file GitHub PRs, once 30% of files are participant-restricted, 74.9% of multi-file intersections shrink to $\le 3$ readers. Compressing intersection labels into unions of whole named groups cannot widen that audience because every valid cover is a subset of the intersection.
-2. **Short per-file prose summaries lose exact values.** Caching one 75-word LLM summary per file (`LMF-Summary`) preserves single-file sharing and cuts tokens (`0.59x`–`0.65x`), but drops secondary constants and older-vs.-newer log updates, lowering multi-file QA accuracy to `16.7%` on `Qwen3.5-4B` and `9.2%` on `Qwen3.5-9B`.
-
-**LMF-CLP** pairs two simple pieces so we can measure each one independently:
-
-- **Pre-cache permission check and scoped `(p, d)` epoch leases (`src/lmf_clp/acl.py`, `src/lmf_clp/store.py`):** Every read checks permissions across all requested files (without stopping early) before consulting any artifact table. Unauthorized, missing, deleted, and revoked reads return the same `Refused("refused")` error with `0` cache lookups. Leases (`30s` default) are keyed by `(user, doc_id)` and renew in $O(1)$ using scoped `(e_t(p), e_t(d))` version counters so unrelated permission edits elsewhere in a large organization do not invalidate unaffected leases.
-- **Span-addressed ledgers and deterministic quote-and-arithmetic checking (`src/lmf_clp/ledger.py`, `src/lmf_clp/verify.py`):** Python and YAML files are parsed deterministically into line-addressed spans and attribute claims; prose Markdown logs use a one-time LLM extraction pass that keeps a claim only if its cited quote appears verbatim in the file. Merging $k$ ledgers at read time is a zero-token set union (`< 0.2 ms` on CPU) with supersession ordering. A deterministic checker verifies verbatim quotes and simple two-operand decimal arithmetic (with at most one retry), abstaining or flagging an `unverified_guess` when checks fail.
+1. **Audience collapse on 480 real merged PRs + committed `CODEOWNERS` / `OWNERS` (`experiments/exp1_codeowners_trace.py`):** Replaying 120 merged multi-file pull requests per repository across `envoyproxy/envoy` (`CODEOWNERS`), `kubernetes/kubernetes` (`OWNERS` + `OWNERS_ALIASES`), `kubernetes-sigs/cluster-api` (`OWNERS` + `OWNERS_ALIASES`), and `knative/serving` (`OWNERS` + `OWNERS_ALIASES` single-team boundary control), multi-file intersections collapse median authorized audiences from `6–10` engineers per file down to `0–3` engineers in all three multi-team repositories (`64.9%`–`83.5%` arity-weighted narrow work $\le 3$ engineers, including `23.3%`–`34.2%` empty cross-file intersections in Kubernetes and Envoy), versus `0.0%` in single-team `knative/serving`. Factoring cached state per document behind Zanzibar-style scoped `(p, d)` consistency leases lowers narrow work in the multi-team repositories to `23.5%`–`36.4%` (`16.6%`–`29.4%` when read-time joins use zero LLM tokens).
+2. **Domain split across structured code/postmortems vs. external open-domain journalism (`experiments/exp2_full_overhaul_mlx.py`):** Under identical sub-tokenized Okapi BM25 ranking across 7 arms on `Qwen3.5-4B-4bit` and `Qwen3.5-9B-4bit`:
+   - **3-seed template-free code, YAML, and untagged superseding postmortems (75 queries across seeds `101, 102, 103`, zero backticks, zero `[seq=n]` tags, 3-step arithmetic):** Structured span ledgers (`LMF-CLP-NoGate`) lead at **`96.7%` [`91.7, 100.0`]** on 4B and **`91.7%` [`85.0, 98.3`]** on 9B (vs. `90.0%` and `70.0%` for `LMF-BM25`, which retains superseded postmortem paragraphs).
+   - **External `MultiHop-RAG` news benchmark (Tang & Yang, COLM 2024; 32 multi-article queries across 20 shared articles):** Overlapping permission-filtered BM25 chunks (`LMF-BM25`) lead compressed representations at **`62.5%` [`41.7, 79.2`]** on 4B and **`54.2%` [`33.3, 75.0`]** on 9B at `0.46x` tokens and `0` ingestion cost, outperforming abstractive summaries and non-overlapping paragraph ledgers.
+   - **Isolating the deterministic quote-and-expression audit gate (`Isolated-Full+Gate` and `LMF-CLP`):** Enabling `+Gate` eliminates forced-answer unmarked errors on structured engineering specs (`24 -> 0` and `25 -> 0` on 4B; `24 -> 1` and `24 -> 0` on 9B) at `~1.8x–2.1x` latency and lower recall, while over-abstaining on open-domain journalism where quantities are phrased verbally (e.g., `"$92.8 million"`).
 
 ## Quick start
 
@@ -28,105 +26,51 @@ pip install -e ".[dev]"
 pytest
 ```
 
-Minimal library example:
+## Results summary
 
-```python
-from lmf_clp import (
-    ArtifactRegistry,
-    ArtifactSpec,
-    InMemoryAcl,
-    LmfStore,
-    Refused,
-    build_document_ledger,
-)
-from lmf_clp.ledger import MergedLedgerView, join_document_ledgers, select_working_window
+### 1. Real `CODEOWNERS` & Kubernetes `OWNERS` trace (480 merged multi-file PRs)
 
-acl = InMemoryAcl()
-acl.add_user("alice", {"eng", "payments"})
-acl.add_user("bob", {"eng"})
-acl.set_doc_acl("payments/limits.py", {"payments"})
-acl.set_doc_acl("payments/policy.yaml", {"eng"})
+All narrow-work columns ($\le 3$ engineers) use identical arity weighting so $M_2(\rho) = (M_1 + \rho M_{\mathrm{mono}})/(1+\rho)$ holds identically:
 
-registry = ArtifactRegistry([
-    ArtifactSpec(
-        kind="clp_ledger",
-        compute=lambda _k, d, v, txt: build_document_ledger(d, v, txt).to_bytes(),
-        join=join_document_ledgers,
-    )
-])
-store = LmfStore(acl=acl, registry=registry, lease_s=30.0)
-store.put_document("payments/limits.py", "HARD_TIMEOUT_MS = 1850\nRETRY_BACKOFF_MS = 420\n", precompute=False)
-store.put_document("payments/policy.yaml", "SLA_CEILING_MS: 2600\n", precompute=False)
+| Repository (Committed Ownership Roster) | Files ($k \le 15$ / Raw) | Mean $k$ | Median Aud. (Doc $\to$ Meet) | Empty Meet | Mono. $M_{\mathrm{mono}}$ | Named-Team Cover | Doc Floor $M_1$ | LMF $M_2$ ($\rho=0.15$ / $0$) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `envoyproxy/envoy` (`CODEOWNERS`) | 661 / 835 | 8.66 | 6 $\to$ 2 | 34.2% | 83.5% | 94.9% | 29.4% | **36.4%** (29.4%) |
+| `kubernetes/kubernetes` (leaf `OWNERS`) | 393 / 556 | 5.88 | 10 $\to$ 0 | 23.3% | 69.4% | 76.5% | 16.6% | **23.5%** (16.6%) |
+| `kubernetes-sigs/cluster-api` (leaf `OWNERS`) | 352 / 457 | 6.70 | 10 $\to$ 3 | 5.8% | 64.9% | 64.9% | 18.3% | **24.4%** (18.3%) |
+| `knative/serving` (1-team boundary control) | 302 / 580 | 4.68 | 8 $\to$ 8 | 0.0% | 0.0% | 0.0% | 0.0% | **0.0%** (0.0%) |
+| `kubernetes/kubernetes` (inherited root admins) | 393 / 556 | 5.88 | 23 $\to$ 9 | 0.8% | 3.5% | 45.9% | 0.1% | **0.6%** (0.1%) |
 
-# Alice is allowed to read both files: per-file ledgers are built once and joined with 0 LLM tokens
-res = store.query("alice", ["payments/limits.py", "payments/policy.yaml"], kind="clp_ledger")
-view = MergedLedgerView.from_bytes(res.payload)
-win = select_working_window(view, "What is `payments.policy.SLA_CEILING_MS` minus `payments.limits.HARD_TIMEOUT_MS`?")
-print(win.formatted_context)
+### 2. Seven-arm QA ablation (Suite A: 3 seeds `101, 102, 103`; Suite B: External `MultiHop-RAG`)
 
-# Bob is not in "payments": refused before any artifact-cache lookup
-try:
-    store.query("bob", ["payments/limits.py", "payments/policy.yaml"], kind="clp_ledger")
-except Refused as err:
-    print("bob:", err)  # bob: refused
+| Model | Arm | Suite A Acc. (95% CI) | Suite A Unmarked Err. (A/F) | Suite A Tok. / Time | `MultiHop-RAG` Acc. (95% CI) | `MultiHop-RAG` Tok. / Time |
+|---|---|---:|---:|---:|---:|---:|
+| `Qwen3.5-4B` | `Isolated-Full` | 85.0% [75.0, 93.3] | 9 / 24 | 1.00x / 1.00x | 70.8% [50.0, 87.5] | 1.00x / 1.00x |
+| `Qwen3.5-4B` | `Isolated-Full+Gate` | 78.3% [66.7, 88.3] | 4 / 0 | 1.71x / 1.84x | 12.5% [0.0, 25.0] | 1.70x / 2.85x |
+| `Qwen3.5-4B` | `Mono-Lattice` | 85.0% [75.0, 93.3] | 15 / 33 | 1.41x / 2.32x | 20.8% [4.2, 37.5] | 0.28x / 0.93x |
+| `Qwen3.5-4B` | `LMF-Summary` | 70.0% [58.3, 81.7] | 20 / 36 | 1.11x / 1.45x | 29.2% [12.5, 50.0] | 0.21x / 0.50x |
+| `Qwen3.5-4B` | `LMF-BM25` | 90.0% [81.7, 96.7] | 8 / 38 | 1.26x / 1.25x | **62.5% [41.7, 79.2]** | **0.46x / 0.48x** |
+| `Qwen3.5-4B` | **`LMF-CLP-NoGate`** | **96.7% [91.7, 100.0]** | 2 / 25 | **1.34x / 1.17x** | 29.2% [12.5, 50.0] | 0.24x / 0.31x |
+| `Qwen3.5-4B` | **`LMF-CLP`** | 86.7% [78.3, 95.0] | **4 / 0** | 2.05x / 2.00x | 0.0% [0.0, 0.0] | 0.38x / 0.92x |
+| `Qwen3.5-9B` | `Isolated-Full` | 83.3% [73.3, 91.7] | 11 / 24 | 1.00x / 1.00x | 58.3% [37.5, 79.2] | 1.00x / 1.00x |
+| `Qwen3.5-9B` | `Isolated-Full+Gate` | 83.3% [73.3, 91.7] | 2 / 1 | 1.69x / 2.00x | 16.7% [4.2, 33.3] | 1.73x / 3.18x |
+| `Qwen3.5-9B` | `Mono-Lattice` | 80.0% [70.0, 90.0] | 19 / 22 | 1.50x / 2.66x | 8.3% [0.0, 20.8] | 0.28x / 0.94x |
+| `Qwen3.5-9B` | `LMF-Summary` | 76.7% [65.0, 86.7] | 19 / 32 | 1.26x / 1.74x | 0.0% [0.0, 0.0] | 0.22x / 0.52x |
+| `Qwen3.5-9B` | `LMF-BM25` | 70.0% [58.3, 81.7] | 18 / 25 | 1.23x / 1.06x | **54.2% [33.3, 75.0]** | **0.46x / 0.46x** |
+| `Qwen3.5-9B` | **`LMF-CLP-NoGate`** | **91.7% [85.0, 98.3]** | 5 / 24 | **1.32x / 0.98x** | 4.2% [0.0, 12.5] | 0.24x / 0.31x |
+| `Qwen3.5-9B` | **`LMF-CLP`** | 85.0% [75.0, 93.3] | **0 / 0** | 2.02x / 2.08x | 0.0% [0.0, 0.0] | 0.40x / 1.23x |
 
-# Revoking Alice drops only her lease; shared components remain cached for remaining readers
-acl.revoke_membership("alice", "payments")
-```
-
-## Summary of findings (and where the prototype breaks)
-
-### 1. Overlaid PR traces, scoped-epoch churn, and refusal timing (`experiments/exp1_real_acl_trace.py`)
-
-- **Audience fragmentation (102 multi-file PRs from `ml-explore/mlx` and `nautechsystems/nautilus_trader` + overlaid synthetic ACL policies, plus 165 synthetic 10,000-user runs across 5 seeds):** Under `Subsystem-Scoped` (~30% participant-restricted test/config files), multi-file ACL intersections fall to $\le 3$ readers on `74.88%` of queries; per-file factoring lowers narrow-audience work to `45.56%` at $\rho = 0.15$ (`40.26%` at $\rho_{\text{store}} = 0$).
-- **Scoped vs. global epochs under 10,000-user churn:** After 200 user revocations and 50 document-ACL edits during a 30s lease window, a single global epoch renews `0.0%` of expired leases in $O(1)$, whereas scoped `(e_t(p), e_t(d))` counters renew `86.8%` of unaffected leases in $O(1)$ with `0` false grants.
-- **Measured refusal timing:** Across 3,000 interleaved refusal probes, refusing a hot cached restricted file (`1.394 us`) vs. a cold uncached restricted file (`1.387 us`) differs by `6 ns` (Welch's $t = 0.89, p = 0.37$, `0.011` bits MI), avoiding >100 ms cache-hit timing signals. Refusing a nonexistent file ID averages `1.466 us` (`79 ns` slower due to Python dictionary miss paths).
-
-### 2. Confirmatory multi-model evaluation (`seed=20261208`, Apple M5 Pro)
-
-To separate cross-user caching from structured span selection and verification, we compare `LMF-CLP` against **`Isolated-CLP`** (each user builds and keeps private CLP ledgers with no cross-user sharing) on a fresh out-of-sample confirmatory seed (`seed=20261208`, 144 multi-file queries + 20 security probes):
-
-| Model | Arm | Ans. Acc. | Coverage (Allowed) | Unmarked Wrong (Allowed / Forced) | Labelled Guesses (Forced) | Ingest / Total LLM Tokens | Wall Time (Rel.) |
-|---|---|---:|---:|---:|---:|---:|---:|
-| `Qwen3.5-4B-4bit` | `Isolated-Full` | 76.7% | 73.6% | 14 / 47 | 0 | 0 / 105.2k (1.00x) | 263.4s (1.00x) |
-| `Qwen3.5-4B-4bit` | `Mono-Lattice` | 21.7% | 19.4% | 2 / 90 | 0 | 0 / 95.0k (0.90x) | 350.2s (1.33x) |
-| `Qwen3.5-4B-4bit` | `LMF-Summary` | 16.7% | 15.3% | 2 / 105 | 0 | 13.0k / 62.2k (0.59x) | 224.4s (0.85x) |
-| `Qwen3.5-4B-4bit` | `LMF-CLP-NoGate` | 97.5% | 83.3% | 3 / 28 | 0 | 2.9k / 72.2k (0.69x) | 145.0s (0.55x) |
-| `Qwen3.5-4B-4bit` | `Isolated-CLP` | 92.5% | 77.8% | 1 / 1 | 29 | 16.5k / 114.1k (1.08x) | 837.1s (3.18x) |
-| `Qwen3.5-4B-4bit` | **`LMF-CLP`** | **92.5%** | **77.8%** | **1 / 1** | **29** | **2.9k / 100.6k (0.96x)** | **680.0s (2.58x)** |
-| `Qwen3.5-9B-4bit` | `Isolated-Full` | 85.8% | 83.3% | 17 / 41 | 0 | 0 / 105.2k (1.00x) | 312.4s (1.00x) |
-| `Qwen3.5-9B-4bit` | `Mono-Lattice` | 16.7% | 16.7% | 4 / 57 | 0 | 0 / 95.0k (0.90x) | 592.9s (1.90x) |
-| `Qwen3.5-9B-4bit` | `LMF-Summary` | 9.2% | 14.6% | 10 / 116 | 0 | 13.6k / 68.4k (0.65x) | 240.0s (0.77x) |
-| `Qwen3.5-9B-4bit` | `LMF-CLP-NoGate` | 99.2% | 83.3% | 1 / 26 | 0 | 3.0k / 72.2k (0.69x) | 179.6s (0.58x) |
-| `Qwen3.5-9B-4bit` | `Isolated-CLP` | 100.0% | 83.3% | 0 / 0 | 24 | 16.8k / 109.3k (1.04x) | 638.2s (2.04x) |
-| `Qwen3.5-9B-4bit` | **`LMF-CLP`** | **100.0%** | **83.3%** | **0 / 0** | **24** | **3.0k / 95.4k (0.91x)** | **539.5s (1.73x)** |
-
-Key takeaways:
-- **Accuracy comes from CLP; prose-ingestion savings come from LMF:** `Isolated-CLP` and `LMF-CLP` achieve identical accuracy (`0.0 pp` difference). Cross-user caching reduces LLM prose-ingestion tokens by `5.6x` (`16.5k -> 2.9k` on 4B; `16.8k -> 3.0k` on 9B), trimming total end-to-end tokens by `12%`–`13%`.
-- **Latency and abstention tradeoffs:** Requiring JSON citations and up to one retry increases query wall time to `1.73x` (9B) and `2.58x` (4B) relative to `Isolated-Full`, and causes `6.7%` abstention on answerable 4B queries (`92.5%` vs. `97.5%` for `LMF-CLP-NoGate`) in exchange for flagging unverified forced responses.
-
-### 3. Out-of-template 60-query stress suite (`seed=20261208`, untuned)
-
-Evaluating the untouched system outside the core benchmark templates shows both where multi-reader prose sharing helps and where the prototype breaks:
-- **Untagged multi-paragraph English prose (`n = 24`, zero `[seq=n]` or `key = val` lines, 6 teammates/subsystem):** `100.0%` accuracy on both 4B and 9B (vs. `83.3%` and `75.0%` for `Isolated-Full`), with `6.0x` fewer prose-ingestion tokens (`10.5k -> 1.8k`).
-- **Plain-English queries over `UPPER_SNAKE_CASE` code without backticks (`n = 12`):** `0.0%` on `LMF-CLP` (vs. `66.7%` `Isolated-Full`) because regex word splitting leaves underscore-joined identifiers unsplit and retrieves unrelated spans, leading to abstention.
-- **Three-operand arithmetic (`n = 12`, `a - b + c`):** `0.0%` on `LMF-CLP` (vs. `58.3%` on 9B `LMF-CLP-NoGate`) because the two-operand `{a, b, a+b, a-b}` checker rejects three-operand results.
-- **Out-of-heuristic missing settings (`n = 12`, edit distance $\ge 6$, zero warning certificates):** `100.0%` abstention in allowed mode; `4` (4B) and `8` (9B) unmarked forced guesses when no backticked target list is present (vs. `32` and `30` in `Isolated-Full`).
-
-## Audit trail and reproducing everything
-
-All historical and confirmatory artifacts—[`experiments/PREREG_STAGEB.md`](experiments/PREREG_STAGEB.md), [`experiments/PREREG_STAGEB_AMENDMENT_1.md`](experiments/PREREG_STAGEB_AMENDMENT_1.md), `exp2_stageb_results.json` (archived v1 bracket-lookup bug), `exp2_stageb_amended.json` (`seed=20261206`), and `exp2_confirmatory_s20261208.json` (fresh confirmatory `seed=20261208` + `Isolated-CLP` + `Stress-60`)—are committed in `experiments/results/`.
+## Reproducing everything
 
 ```bash
 pip install -e ".[dev,mlx]"
 
-# 1. Run Experiment 1 (overlaid PR trace + 10k-user scoped-epoch churn + 3,000 refusal-timing probes)
-python experiments/exp1_real_acl_trace.py
+# 1. Evaluate 480 merged PRs + committed CODEOWNERS/OWNERS + lease churn & 3,000 refusal-timing probes
+python experiments/exp1_codeowners_trace.py
 
-# 2. Run Experiment 2 confirmatory benchmark + 60-query stress suite on Qwen3.5-4B and Qwen3.5-9B
-python experiments/exp2_confirmatory_and_stress.py --seed 20261208 --out experiments/results/exp2_confirmatory_s20261208.json
+# 2. Download MultiHop-RAG (ODC-BY) and run 3-seed Suite A + MultiHop-RAG across Qwen3.5-4B & 9B
+python experiments/exp2_full_overhaul_mlx.py --seeds 101 102 103 --out experiments/results/exp2_overhaul_results.json
 
-# 3. Export verified LaTeX macros, regenerate vector figures, and compile preprint + anonymous PDFs
+# 3. Export verified LaTeX macros, generate vector figures, and compile PDFs
 ./paper/build_paper.sh
 ```
 

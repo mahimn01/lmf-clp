@@ -1,16 +1,19 @@
-"""Two-stage verification gate: deterministic CLP compositional check + calibrated confidence."""
+"""Deterministic compositional quote-and-expression verification gate."""
 
 from __future__ import annotations
 
+import ast
+import itertools
 import json
 import re
 from dataclasses import dataclass
-from decimal import MAX_EMAX, MIN_EMIN, Context, Decimal
+from decimal import MAX_EMAX, MIN_EMIN, Context, Decimal, InvalidOperation
 from typing import Sequence
 
 from .ledger import AddressedSpan, MergedLedgerView, WorkingWindow, normalize_ws
 
 _NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_.])([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![A-Za-z0-9_.])")
+_TRIM_ELLIPSIS_RE = re.compile(r"^(?:\.{2,}|…)+\s*|\s*(?:\.{2,}|…)+$")
 
 
 def canonical_decimal(token: str) -> Decimal:
@@ -24,9 +27,77 @@ def extract_numbers(text: str) -> list[Decimal]:
     for m in _NUMBER_RE.finditer(text):
         try:
             out.append(canonical_decimal(m.group(1)))
-        except Exception:
+        except (InvalidOperation, ValueError):
             continue
     return out
+
+
+def safe_eval_decimal_expr(
+    expr_text: str,
+    allowed_literals: set[Decimal],
+) -> tuple[bool, Decimal | bool | None]:
+    """Safely evaluate an arithmetic or single comparison expression over quoted Decimal literals."""
+    expr_clean = expr_text.strip()
+    if not expr_clean or len(expr_clean) > 160:
+        return False, None
+    try:
+        tree = ast.parse(expr_clean, mode="eval")
+    except SyntaxError:
+        return False, None
+
+    def _eval_num(node: ast.AST) -> Decimal:
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+            val = canonical_decimal(str(node.value))
+            if val not in allowed_literals:
+                raise ValueError(f"unquoted_literal:{val}")
+            return val
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            inner = _eval_num(node.operand)
+            return inner if isinstance(node.op, ast.UAdd) else (-inner).normalize()
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div)):
+            left = _eval_num(node.left)
+            right = _eval_num(node.right)
+            if isinstance(node.op, ast.Add):
+                return (left + right).normalize()
+            if isinstance(node.op, ast.Sub):
+                return (left - right).normalize()
+            if isinstance(node.op, ast.Mult):
+                return (left * right).normalize()
+            if right == 0:
+                raise ZeroDivisionError
+            return (left / right).normalize()
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "abs"
+            and len(node.args) == 1
+            and not node.keywords
+        ):
+            return abs(_eval_num(node.args[0])).normalize()
+        raise ValueError("unsupported_ast_node")
+
+    try:
+        body = tree.body
+        if isinstance(body, ast.Compare) and len(body.ops) == 1 and len(body.comparators) == 1:
+            lhs = _eval_num(body.left)
+            rhs = _eval_num(body.comparators[0])
+            op = body.ops[0]
+            if isinstance(op, ast.Gt):
+                return True, lhs > rhs
+            if isinstance(op, ast.GtE):
+                return True, lhs >= rhs
+            if isinstance(op, ast.Lt):
+                return True, lhs < rhs
+            if isinstance(op, ast.LtE):
+                return True, lhs <= rhs
+            if isinstance(op, ast.Eq):
+                return True, lhs == rhs
+            if isinstance(op, ast.NotEq):
+                return True, lhs != rhs
+            return False, None
+        return True, _eval_num(body)
+    except (ValueError, ZeroDivisionError, InvalidOperation):
+        return False, None
 
 
 @dataclass(frozen=True)
@@ -41,9 +112,10 @@ class CitationItem:
 class ParsedModelAnswer:
     status: str  # "ANSWER" or "UNANSWERABLE"
     answer: str
-    op: str  # "lookup", "diff", "sum", "gt", "lt", "eq"
+    op: str  # "lookup", "arith", "diff", "sum", "gt", "lt", "eq"
     citations: tuple[CitationItem, ...]
     raw_text: str
+    expr: str = ""
 
 
 @dataclass(frozen=True)
@@ -65,9 +137,10 @@ def parse_structured_response(raw_text: str) -> ParsedModelAnswer:
             obj = json.loads(snippet)
             status = str(obj.get("status", "ANSWER")).upper().strip()
             ans = str(obj.get("answer", "")).strip()
-            if status == "UNANSWERABLE" or ans.upper() == "UNANSWERABLE":
+            if status == "UNANSWERABLE" or ans.upper() in {"UNANSWERABLE", "INSUFFICIENT INFORMATION", "INSUFFICIENT INFORMATION."}:
                 return ParsedModelAnswer("UNANSWERABLE", "UNANSWERABLE", "lookup", (), raw_text)
             op = str(obj.get("op", "lookup")).lower().strip()
+            expr = str(obj.get("expr", "") or "").strip()
             cits = []
             for c in obj.get("citations", []) or []:
                 if isinstance(c, dict):
@@ -79,10 +152,11 @@ def parse_structured_response(raw_text: str) -> ParsedModelAnswer:
                             value=str(c["value"]).strip() if c.get("value") is not None else None,
                         )
                     )
-            return ParsedModelAnswer("ANSWER", ans, op, tuple(cits), raw_text)
+            return ParsedModelAnswer("ANSWER", ans, op, tuple(cits), raw_text, expr=expr)
         except Exception:
             pass
-    if "UNANSWERABLE" in text.upper():
+    up = text.upper()
+    if "UNANSWERABLE" in up or "INSUFFICIENT INFORMATION" in up:
         return ParsedModelAnswer("UNANSWERABLE", "UNANSWERABLE", "lookup", (), raw_text)
     return ParsedModelAnswer("ANSWER", text.splitlines()[0][:200] if text else "", "lookup", (), raw_text)
 
@@ -92,9 +166,8 @@ def verify_compositional_answer(
     view: MergedLedgerView,
     window: WorkingWindow,
 ) -> GateVerdict:
-    """Stage 1 deterministic CLP gate extended to multi-document compositional witnesses."""
+    """Deterministic verbatim-quote and arbitrary multi-operand Decimal verification gate."""
     if parsed.status == "UNANSWERABLE":
-        # Refuse lazy abstention if every queried target had an exact live hit in the window
         if window.queried_targets and len(window.exact_hits) == len(window.queried_targets):
             return GateVerdict(False, "premature_abstention_with_exact_target")
         return GateVerdict(True, "verified_abstention")
@@ -108,7 +181,7 @@ def verify_compositional_answer(
     if not parsed.citations:
         return GateVerdict(False, "no_citations")
 
-    passing_cits: list[tuple[CitationItem, AddressedSpan]] = []
+    passing_cits: list[tuple[CitationItem, AddressedSpan, str]] = []
     operand_decimals: list[Decimal] = []
 
     for cit in parsed.citations:
@@ -119,26 +192,27 @@ def verify_compositional_answer(
         if resolved_id in superseded:
             return GateVerdict(False, "stale_superseded", detail=resolved_id)
         norm_span = normalize_ws(sp.text)
-        norm_quote = normalize_ws(cit.quote)
+        trimmed_q = _TRIM_ELLIPSIS_RE.sub("", cit.quote.strip()).strip().strip('"')
+        norm_quote = normalize_ws(trimmed_q)
         min_len = min(8, len(norm_span))
         if len(norm_quote) < min_len or norm_quote not in norm_span:
             return GateVerdict(False, "quote_not_verbatim_in_span", detail=cit.span_id)
-        passing_cits.append((cit, sp))
-        if cit.value is not None:
-            nums = extract_numbers(cit.value)
-            QuoteNums = set(extract_numbers(norm_quote))
+        passing_cits.append((cit, sp, norm_quote))
+        if cit.value is not None and str(cit.value).strip():
+            nums = extract_numbers(str(cit.value))
+            quote_nums_here = set(extract_numbers(norm_quote))
             for n in nums:
-                if n not in QuoteNums:
+                if n not in quote_nums_here:
                     return GateVerdict(False, "operand_not_in_quote", detail=str(n))
                 operand_decimals.append(n)
         else:
             operand_decimals.extend(extract_numbers(norm_quote))
 
-    # Every queried backticked target must be witnessed by at least one passing citation
+    # If the question explicitly enclosed target identifiers in backticks, require each to be witnessed
     for q_target in window.queried_targets:
         q_leaf = q_target.rsplit(".", 1)[-1]
         witnessed = False
-        for cit, sp in passing_cits:
+        for _cit, sp, norm_quote in passing_cits:
             if (
                 sp.symbol_path == q_target
                 or sp.symbol_path.endswith("." + q_target)
@@ -146,52 +220,75 @@ def verify_compositional_answer(
             ):
                 witnessed = True
                 break
-            # Check exact whole-token match in quote
-            if re.search(rf"(?<![A-Za-z0-9_.-]){re.escape(q_leaf)}(?![A-Za-z0-9_.-])", cit.quote):
+            if re.search(rf"(?<![A-Za-z0-9_.-]){re.escape(q_leaf)}(?![A-Za-z0-9_.-])", norm_quote):
                 witnessed = True
                 break
         if not witnessed:
             return GateVerdict(False, "target_not_witnessed", detail=q_target)
 
-    # Check numeric values in final answer: either directly in quotes OR exact compositional op
     ans_nums = extract_numbers(parsed.answer)
-    all_quote_text = " ".join(normalize_ws(c.quote) for c, _ in passing_cits)
+    all_quote_text = " ".join(nq for _, _, nq in passing_cits)
     quoted_nums = set(extract_numbers(all_quote_text))
 
     derived_allowed: set[Decimal] = set(quoted_nums)
-    if len(operand_decimals) >= 2:
-        a, b = operand_decimals[0], operand_decimals[1]
-        derived_allowed.add((a - b).normalize())
-        derived_allowed.add((b - a).normalize())
-        derived_allowed.add(abs(a - b).normalize())
-        derived_allowed.add((a + b).normalize())
+    expr_bool_result: bool | None = None
+    has_digit_expr = bool(parsed.expr and re.search(r"\d", parsed.expr))
+    needs_derivation = any(n not in quoted_nums for n in ans_nums) or (
+        parsed.answer.strip().lower().rstrip(".") in {"yes", "no"} and parsed.op in {"gt", "lt", "eq"}
+    )
+    if has_digit_expr:
+        ok_expr, val_expr = safe_eval_decimal_expr(parsed.expr, quoted_nums)
+        if not ok_expr:
+            if needs_derivation or any(
+                n not in quoted_nums for n in extract_numbers(parsed.expr)
+            ):
+                return GateVerdict(False, "invalid_or_unquoted_expr", detail=parsed.expr)
+        elif isinstance(val_expr, bool):
+            expr_bool_result = val_expr
+        elif isinstance(val_expr, Decimal):
+            derived_allowed.add(val_expr.normalize())
+            derived_allowed.add(abs(val_expr).normalize())
+
+    # Also include exact linear combinations (+/-) over up to 4 quoted operands when expr is omitted
+    uniq_ops = list(dict.fromkeys(operand_decimals))[:4]
+    for r in range(2, len(uniq_ops) + 1):
+        for comb in itertools.combinations(uniq_ops, r):
+            for signs in itertools.product((1, -1), repeat=r):
+                val = sum((Decimal(sgn) * x for sgn, x in zip(signs, comb)), Decimal(0)).normalize()
+                derived_allowed.add(val)
+                derived_allowed.add(abs(val).normalize())
 
     for n in ans_nums:
         if n not in derived_allowed:
             return GateVerdict(False, "value_not_witnessed_or_derived", detail=str(n))
 
-    # If non-numeric answer, check whole-token lexical support unless boolean yes/no from comparison
-    ans_low = parsed.answer.strip().lower()
+    ans_low = parsed.answer.strip().lower().rstrip(".")
     if not ans_nums and ans_low not in {"yes", "no", "true", "false"}:
-        tokens = re.findall(r"[A-Za-z0-9_.-]{2,}", parsed.answer)
+        tokens = [
+            t
+            for t in re.findall(r"[A-Za-z0-9_.-]{2,}", parsed.answer)
+            if t.lower() not in {"the", "and", "for", "with", "from"}
+        ]
         if tokens and not any(
             re.search(rf"(?<![A-Za-z0-9_]){re.escape(tok)}(?![A-Za-z0-9_])", all_quote_text, re.IGNORECASE)
             for tok in tokens
         ):
             return GateVerdict(False, "answer_token_not_in_quotes", detail=parsed.answer)
 
-    # If boolean comparison op with two operands, check consistency of yes/no with operands
-    if ans_low in {"yes", "no"} and len(operand_decimals) >= 2 and parsed.op in {"gt", "lt", "eq"}:
-        a, b = operand_decimals[0], operand_decimals[1]
-        expected = {"gt": a > b, "lt": a < b, "eq": a == b}[parsed.op]
+    if ans_low in {"yes", "no"}:
         stated = ans_low == "yes"
-        if expected != stated:
-            return GateVerdict(False, "boolean_derivation_contradicts_operands", detail=f"{a} {parsed.op} {b}")
+        if expr_bool_result is not None and expr_bool_result != stated:
+            return GateVerdict(False, "boolean_expr_contradicts_answer", detail=parsed.expr)
+        if len(operand_decimals) >= 2 and parsed.op in {"gt", "lt", "eq"}:
+            a, b = operand_decimals[0], operand_decimals[1]
+            expected = {"gt": a > b, "lt": a < b, "eq": a == b}[parsed.op]
+            if expected != stated:
+                return GateVerdict(False, "boolean_derivation_contradicts_operands", detail=f"{a} {parsed.op} {b}")
 
     return GateVerdict(
         True,
         "verified",
-        witnessed_spans=tuple(dict.fromkeys(sp.span_id for _, sp in passing_cits)),
+        witnessed_spans=tuple(dict.fromkeys(sp.span_id for _, sp, _ in passing_cits)),
     )
 
 

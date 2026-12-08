@@ -225,11 +225,53 @@ def build_document_ledger(doc_id: str, version: int, text: str) -> ClpDocumentLe
                     )
                 )
 
-    # Fallback whole-paragraph spans if document had only free-form prose
+    # Fallback paragraph/sentence spans if document had only free-form prose
     if not spans and lines:
-        c_sha = sha256_text(text)
-        sid = f"{doc_id}@{version}:1-{len(lines)}#{c_sha[:10]}"
-        spans.append(AddressedSpan(sid, doc_id, version, 1, len(lines), c_sha, mod, text))
+        norm_lines: list[tuple[int, str]] = []
+        for idx_l, raw_ln in enumerate(lines, start=1):
+            s = raw_ln.strip()
+            if not s:
+                norm_lines.append((idx_l, ""))
+            elif len(s) <= 420:
+                norm_lines.append((idx_l, s))
+            else:
+                buf_s = ""
+                for sent in re.split(r"(?<=[.!?])\s+", s):
+                    if not buf_s:
+                        buf_s = sent
+                    elif len(buf_s) + 1 + len(sent) <= 420:
+                        buf_s = f"{buf_s} {sent}"
+                    else:
+                        norm_lines.append((idx_l, buf_s))
+                        buf_s = sent
+                if buf_s:
+                    norm_lines.append((idx_l, buf_s))
+
+        paragraphs: list[tuple[int, int, str]] = []
+        buf: list[str] = []
+        p_start = 1
+        p_end = 1
+        for orig_ln, seg in norm_lines:
+            if not seg:
+                if buf:
+                    paragraphs.append((p_start, p_end, "\n".join(buf)))
+                    buf = []
+            else:
+                if not buf:
+                    p_start = orig_ln
+                p_end = orig_ln
+                buf.append(seg)
+                if sum(len(x) for x in buf) >= 1050:
+                    paragraphs.append((p_start, p_end, "\n".join(buf)))
+                    buf = []
+        if buf:
+            paragraphs.append((p_start, p_end, "\n".join(buf)))
+        if not paragraphs:
+            paragraphs = [(1, len(lines), text)]
+        for s_ln, e_ln, p_txt in paragraphs:
+            c_sha = sha256_text(p_txt)
+            sid = f"{doc_id}@{version}:{s_ln}-{e_ln}#{c_sha[:10]}"
+            spans.append(AddressedSpan(sid, doc_id, version, s_ln, e_ln, c_sha, mod, p_txt))
         block_start = len(lines) + 1
     _ = block_start
 
@@ -376,8 +418,11 @@ def select_working_window(
     view: MergedLedgerView,
     question_text: str,
     max_spans: int = 8,
+    include_certificates: bool = True,
 ) -> WorkingWindow:
-    """Resolve backticked targets against the merged ledger, issuing explicit miss certificates."""
+    """Select live spans using shared sub-tokenized Okapi BM25 plus optional backticked target checks."""
+    from .bm25 import bm25_rank_indices
+
     targets = tuple(dict.fromkeys(_BACKTICK_IDENT.findall(question_text)))
     superseded = set(view.superseded_span_ids)
     live_spans = [s for s in view.spans if s.span_id not in superseded]
@@ -394,7 +439,7 @@ def select_working_window(
             for s in live_spans
             if s.symbol_path == t
             or s.symbol_path.endswith("." + t)
-            or ( "." not in t and s.symbol_path.rsplit(".", 1)[-1] == t_leaf)
+            or ("." not in t and s.symbol_path.rsplit(".", 1)[-1] == t_leaf)
         ]
         if matched:
             exact_hits.append(t)
@@ -403,29 +448,29 @@ def select_working_window(
                     chosen_ids.add(s.span_id)
                     chosen.append(s)
         else:
-            # Check character edit-distance <= 2 or sub-token near-miss confusers
             for s in live_spans:
                 s_leaf = s.symbol_path.rsplit(".", 1)[-1]
                 if _is_near_miss_symbol(t_leaf, s_leaf):
                     near_misses.append((t, s.symbol_path))
 
-    # Rank remaining live spans by lexical overlap with question words
-    q_words = {w.lower() for w in _WORDS.findall(question_text)}
-    scored = []
-    for s in live_spans:
-        if s.span_id in chosen_ids:
-            continue
-        s_words = {w.lower() for w in _WORDS.findall(s.symbol_path + " " + s.text)}
-        overlap = len(q_words & s_words)
-        if overlap > 0:
-            scored.append((overlap, s))
-    scored.sort(key=lambda pair: (-pair[0], pair[1].span_id))
-    for _, s in scored[: max(0, max_spans - len(chosen))]:
-        chosen_ids.add(s.span_id)
-        chosen.append(s)
+    # Rank remaining live spans with the exact same sub-tokenized Okapi BM25 scorer as LMF-BM25
+    rem_spans = [s for s in live_spans if s.span_id not in chosen_ids]
+    need = max(0, max_spans - len(chosen))
+    if rem_spans and need > 0:
+        ranked = bm25_rank_indices(
+            question_text,
+            [f"{s.doc_id} {s.symbol_path} {s.text}" for s in rem_spans],
+            top_k=need,
+        )
+        for score, idx in ranked:
+            if score <= 0.0 and chosen:
+                break
+            sp = rem_spans[idx]
+            chosen_ids.add(sp.span_id)
+            chosen.append(sp)
 
     blocks: list[str] = []
-    if near_misses or (targets and len(exact_hits) < len(targets)):
+    if include_certificates and (near_misses or (targets and len(exact_hits) < len(targets))):
         missing_t = [t for t in targets if t not in exact_hits]
         cert_lines = [f"ADDRESS-MISS CERTIFICATE: No entitled span defines `{m}`." for m in missing_t]
         for asked, confuser in near_misses[:4]:

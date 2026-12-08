@@ -12,3 +12,4 @@ paper/*.blg
 paper/*.log
 paper/*.out
 paper/main_anonymous.pdf
+experiments/data/multihop_rag/

@@ -1,6 +1,15 @@
 """LMF-CLP: Lazy-Meet Factoring over Content-Addressed Ledgers."""
 
 from .acl import AclChange, AclProvider, InMemoryAcl
+from .bm25 import (
+    Bm25DocumentChunks,
+    bm25_rank_indices,
+    build_bm25_document_chunks,
+    build_fulltext_view_and_window,
+    join_bm25_document_chunks,
+    select_bm25_window,
+    tokenize_terms,
+)
 from .ledger import AddressedSpan, ClaimRecord, ClpDocumentLedger, build_document_ledger
 from .store import (
     ArtifactRegistry,
@@ -12,7 +21,7 @@ from .store import (
     Refused,
     Result,
 )
-from .verify import GateVerdict, verify_and_score
+from .verify import GateVerdict, safe_eval_decimal_expr, verify_and_score
 
 __all__ = [
     "AclChange",
@@ -20,6 +29,7 @@ __all__ = [
     "AddressedSpan",
     "ArtifactRegistry",
     "ArtifactSpec",
+    "Bm25DocumentChunks",
     "ClaimRecord",
     "ClpDocumentLedger",
     "GateVerdict",
@@ -30,6 +40,13 @@ __all__ = [
     "Part",
     "Refused",
     "Result",
+    "bm25_rank_indices",
+    "build_bm25_document_chunks",
     "build_document_ledger",
+    "build_fulltext_view_and_window",
+    "join_bm25_document_chunks",
+    "safe_eval_decimal_expr",
+    "select_bm25_window",
+    "tokenize_terms",
     "verify_and_score",
 ]
