@@ -16,12 +16,12 @@ if [[ ! -x "${TECTONIC}" ]]; then
   fi
 fi
 
-EXP2_JSON="${ROOT}/experiments/results/exp2_stageb_amended.json"
+EXP2_JSON="${ROOT}/experiments/results/exp2_confirmatory_s20261208.json"
 if [[ ! -f "${EXP2_JSON}" ]]; then
-  EXP2_JSON="${ROOT}/experiments/results/exp2_stageb_results.json"
+  EXP2_JSON="${ROOT}/experiments/results/exp2_stageb_amended.json"
 fi
 
-"${PY}" "${ROOT}/experiments/export_stageb_macros.py" "${EXP2_JSON}" "${ROOT}/paper/stageb_metrics.tex"
+"${PY}" "${ROOT}/experiments/export_confirmatory_macros.py" "${EXP2_JSON}" "${ROOT}/paper/stageb_metrics.tex"
 "${PY}" "${ROOT}/experiments/make_figures.py" "${EXP2_JSON}" "${ROOT}/paper/figures"
 
 cd "${ROOT}/paper"

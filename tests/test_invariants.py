@@ -10,7 +10,6 @@ from lmf_clp import (
     ArtifactSpec,
     InMemoryAcl,
     LmfStore,
-    Part,
     Refused,
     build_document_ledger,
 )
@@ -211,3 +210,54 @@ def test_proposition3_version_purge_supersession_and_compositional_gate() -> Non
     v2 = store.put_document("retry.py", "MAX_RETRY_BACKOFF_MS = 1100\n", precompute=False)
     assert v2 == 2
     assert store.stats()["stored_composites"] == 0
+
+
+def test_scoped_pair_epochs_renew_under_unrelated_churn_and_isolated_control() -> None:
+    clock = ManualClock(5000.0)
+    acl = InMemoryAcl()
+    acl.add_user("alice", {"team_a"})
+    acl.add_user("bob", {"team_a"})
+    for i in range(50):
+        acl.add_user(f"other_{i}", {"team_b"})
+    acl.set_doc_acl("doc_a.py", {"team_a"})
+    acl.set_doc_acl("doc_b.py", {"team_b"})
+
+    shared_store = LmfStore(acl=acl, registry=_ledger_spec(), clock=clock, lease_s=30.0, push=False)
+    iso_store = LmfStore(
+        acl=acl,
+        registry=_ledger_spec(),
+        clock=clock,
+        lease_s=30.0,
+        push=False,
+        per_principal_isolation=True,
+    )
+    for st in (shared_store, iso_store):
+        st.put_document("doc_a.py", "LIMIT_A = 42\n", precompute=False)
+        st.put_document("doc_b.py", "LIMIT_B = 99\n", precompute=False)
+
+    # Alice and Bob both read doc_a.py: shared_store computes 1 component, iso_store computes 2!
+    shared_store.query("alice", ["doc_a.py"], kind="clp_ledger")
+    shared_store.query("bob", ["doc_a.py"], kind="clp_ledger")
+    iso_store.query("alice", ["doc_a.py"], kind="clp_ledger")
+    iso_store.query("bob", ["doc_a.py"], kind="clp_ledger")
+    assert shared_store.stats()["component_computes"] == 1
+    assert iso_store.stats()["component_computes"] == 2
+
+    # Trigger 50 unrelated ACL changes in team_b / doc_b.py while Alice's 30s lease expires!
+    for i in range(50):
+        acl.revoke_membership(f"other_{i}", "team_b")
+    acl.set_doc_acl("doc_b.py", {"team_b", "extra_group"})
+    clock.advance(31.0)
+
+    # Alice's expired lease on doc_a.py STILL renews in O(1) via pair_epoch without full provider_checks!
+    before_renewals = int(shared_store.stats()["lease_renewals"] or 0)
+    before_checks = int(shared_store.stats()["provider_checks"] or 0)
+    shared_store.query("alice", ["doc_a.py"], kind="clp_ledger")
+    assert int(shared_store.stats()["lease_renewals"] or 0) == before_renewals + 1
+    assert int(shared_store.stats()["provider_checks"] or 0) == before_checks
+
+    # Now revoke Bob from team_a: after his lease expires, pair_epoch changes and refuses Bob!
+    acl.revoke_membership("bob", "team_a")
+    clock.advance(31.0)
+    with pytest.raises(Refused):
+        shared_store.query("bob", ["doc_a.py"], kind="clp_ledger")

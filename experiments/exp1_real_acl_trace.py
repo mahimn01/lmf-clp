@@ -9,10 +9,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import random
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from lmf_clp.acl import InMemoryAcl
+from lmf_clp.acl import InMemoryAcl, ManualClock
+from lmf_clp.ledger import build_document_ledger, join_document_ledgers
+from lmf_clp.store import ArtifactRegistry, ArtifactSpec, LmfStore, Refused
 
 
 def _subsystem_of(repo: str, path: str) -> str:
@@ -196,6 +201,190 @@ def evaluate_policy_on_prs(prs: list[dict], policy: str) -> dict:
     }
 
 
+def measure_refusal_timing_and_epoch_scaling(seed: int = 20261208) -> dict:
+    """Measure refusal latency across (missing, cold, hot-cached) docs and 10k-user scoped-epoch renewal."""
+    rng = random.Random(seed)
+    acl = InMemoryAcl()
+    acl.add_user("victim", {"all_eng", "sec_restricted"})
+    acl.add_user("attacker", {"all_eng"})
+    acl.set_doc_acl("open_doc.py", {"all_eng"})
+    acl.set_doc_acl("sec_cold_01.py", {"sec_restricted"})
+    acl.set_doc_acl("sec_warm_01.py", {"sec_restricted"})
+
+    reg = ArtifactRegistry(
+        [
+            ArtifactSpec(
+                "clp_ledger",
+                lambda _k, d, v, txt: build_document_ledger(d, v, txt).to_bytes(),
+                join_document_ledgers,
+                "1",
+            )
+        ]
+    )
+    store = LmfStore(acl=acl, registry=reg, lease_s=30.0)
+    store.put_document("open_doc.py", "OPEN_TIMEOUT_MS = 500\n", precompute=False)
+    store.put_document("sec_cold_01.py", "COLD_SECRET_KEY_LIMIT = 9000\n", precompute=False)
+    store.put_document("sec_warm_01.py", "WARM_SECRET_KEY_LIMIT = 9000\n", precompute=False)
+
+    # Victim populates open_doc.py + sec_warm_01.py into both Tier-1 and Tier-2 and holds active leases;
+    # Attacker reads open_doc.py once so open_doc.py has an active attacker lease across all probes.
+    store.query("victim", ["open_doc.py", "sec_warm_01.py"], kind="clp_ledger")
+    store.query("attacker", ["open_doc.py"], kind="clp_ledger")
+
+    # Warm-up loop
+    for _ in range(50):
+        for target in ("sec_miss_01.py", "sec_cold_01.py", "sec_warm_01.py"):
+            try:
+                store.query("attacker", ["open_doc.py", target], kind="clp_ledger")
+            except Refused:
+                pass
+
+    samples_us: dict[str, list[float]] = {"missing": [], "cold": [], "hot": []}
+    labels = ["missing", "cold", "hot"]
+    for _ in range(1000):
+        order = list(labels)
+        rng.shuffle(order)
+        for kind_lbl in order:
+            target = (
+                "sec_miss_01.py"
+                if kind_lbl == "missing"
+                else ("sec_cold_01.py" if kind_lbl == "cold" else "sec_warm_01.py")
+            )
+            t0 = time.perf_counter_ns()
+            try:
+                store.query("attacker", ["open_doc.py", target], kind="clp_ledger")
+                raise AssertionError("Attacker must be refused")
+            except Refused:
+                dt_us = (time.perf_counter_ns() - t0) / 1000.0
+            samples_us[kind_lbl].append(dt_us)
+
+    def _stats(xs: list[float]) -> dict:
+        s = sorted(xs)
+        n = len(s)
+        mean = sum(s) / n
+        var = sum((x - mean) ** 2 for x in s) / max(n - 1, 1)
+        return {
+            "n": n,
+            "mean_us": round(mean, 3),
+            "median_us": round(s[n // 2], 3),
+            "iqr_us": round(s[(3 * n) // 4] - s[n // 4], 3),
+            "std_us": round(math.sqrt(var), 3),
+        }
+
+    def _welch(a: list[float], b: list[float]) -> dict:
+        ma, mb = sum(a) / len(a), sum(b) / len(b)
+        va = sum((x - ma) ** 2 for x in a) / (len(a) - 1)
+        vb = sum((x - mb) ** 2 for x in b) / (len(b) - 1)
+        se = math.sqrt(va / len(a) + vb / len(b))
+        t_val = (ma - mb) / se if se > 1e-12 else 0.0
+        p_val = math.erfc(abs(t_val) / math.sqrt(2.0))
+        return {"diff_mean_us": round(ma - mb, 3), "welch_t": round(t_val, 3), "p_value": round(p_val, 4)}
+
+    # Empirical value-threshold 10-bin mutual information I(Latency; Hot vs Cold)
+    # Use value cutoffs (so identical 24 MHz timer ticks land in the SAME bin rather than splitting by list order!)
+    hc_lat = samples_us["hot"] + samples_us["cold"]
+    hc_lbl = [1] * 1000 + [0] * 1000
+    n_hc = len(hc_lat)
+    sorted_vals = sorted(hc_lat)
+    cutoffs = sorted(set(sorted_vals[min(n_hc - 1, (k * n_hc) // 10)] for k in range(1, 10)))
+
+    def _val_bin(v: float) -> int:
+        b = 0
+        for c_val in cutoffs:
+            if v > c_val:
+                b += 1
+            else:
+                break
+        return b
+
+    n_bins = len(cutoffs) + 1
+    joint = [[0, 0] for _ in range(n_bins)]
+    cb = [0] * n_bins
+    for val, y_i in zip(hc_lat, hc_lbl):
+        b_i = _val_bin(val)
+        joint[b_i][y_i] += 1
+        cb[b_i] += 1
+    mi_bits = 0.0
+    for b_i in range(n_bins):
+        for y_i in (0, 1):
+            c = joint[b_i][y_i]
+            if c > 0:
+                mi_bits += (c / n_hc) * math.log2((c / n_hc) / ((cb[b_i] / n_hc) * 0.5))
+
+    # 10,000-principal org churn: compare global epoch vs scoped pair_epoch lease renewals
+    class _GlobalOnlyAcl(InMemoryAcl):
+        def pair_epoch(self, principal: str, doc_id: str) -> tuple[int, int]:
+            _ = (principal, doc_id)
+            return (self.epoch(), 0)
+
+    def _run_churn(use_scoped: bool) -> dict:
+        c_rng = random.Random(seed)
+        clk = ManualClock(1000.0)
+        org_acl = InMemoryAcl() if use_scoped else _GlobalOnlyAcl()
+        for uid in range(10_000):
+            org_acl.add_user(f"u{uid:04d}", {f"team_{uid % 100}"})
+        for did in range(500):
+            org_acl.set_doc_acl(f"doc_{did:03d}.py", {f"team_{did % 100}"})
+        st = LmfStore(acl=org_acl, registry=reg, clock=clk, lease_s=30.0, push=False)
+        for did in range(100):
+            st.put_document(f"doc_{did:03d}.py", f"VAL = {did}\n", precompute=False)
+        active_pairs = [(f"u{i:04d}", f"doc_{i % 100:03d}.py") for i in range(1000)]
+        for u_id, d_id in active_pairs:
+            st.query(u_id, [d_id], kind="clp_ledger")
+
+        # 200 random user revocations + 50 document ACL expansions across the 10,000-user org during 30s window
+        revoked_users: set[str] = set()
+        for _ in range(200):
+            uid = c_rng.randrange(10_000)
+            u_str = f"u{uid:04d}"
+            org_acl.revoke_membership(u_str, f"team_{uid % 100}")
+            revoked_users.add(u_str)
+        for _ in range(50):
+            did = c_rng.randrange(500)
+            org_acl.set_doc_acl(f"doc_{did:03d}.py", {f"team_{did % 100}", "audit_ro"})
+
+        clk.advance(31.0)
+        before_ren = int(st.stats()["lease_renewals"] or 0)
+        before_chk = int(st.stats()["provider_checks"] or 0)
+        false_grants = 0
+        still_entitled = 0
+        for u_id, d_id in active_pairs:
+            if u_id in revoked_users:
+                try:
+                    st.query(u_id, [d_id], kind="clp_ledger")
+                    false_grants += 1
+                except Refused:
+                    pass
+            else:
+                still_entitled += 1
+                st.query(u_id, [d_id], kind="clp_ledger")
+        renewals = int(st.stats()["lease_renewals"] or 0) - before_ren
+        full_checks = int(st.stats()["provider_checks"] or 0) - before_chk
+        return {
+            "active_leases_tested": len(active_pairs),
+            "still_entitled_readers": still_entitled,
+            "o1_epoch_renewals": renewals,
+            "full_provider_rechecks": full_checks,
+            "o1_renewal_rate_pct": round(100.0 * renewals / max(still_entitled, 1), 2),
+            "revoked_false_grants": false_grants,
+        }
+
+    return {
+        "refusal_timing_3000_probes": {
+            "missing_doc": _stats(samples_us["missing"]),
+            "existing_cold_doc": _stats(samples_us["cold"]),
+            "existing_hot_cached_doc": _stats(samples_us["hot"]),
+            "hot_vs_cold": _welch(samples_us["hot"], samples_us["cold"]),
+            "missing_vs_cold": _welch(samples_us["missing"], samples_us["cold"]),
+            "hot_vs_cold_mi_plugin_bits": round(mi_bits, 5),
+        },
+        "org_10k_churn_250_mutations": {
+            "global_epoch_baseline": _run_churn(use_scoped=False),
+            "scoped_pair_epoch": _run_churn(use_scoped=True),
+        },
+    }
+
+
 def main() -> None:
     import sys
 
@@ -220,6 +409,7 @@ def main() -> None:
             evaluate_policy_on_prs(prs, "subsystem_scoped"),
             evaluate_policy_on_prs(prs, "least_privilege"),
         ],
+        "security_and_scaling_microbenchmarks": measure_refusal_timing_and_epoch_scaling(),
     }
 
     out_path.parent.mkdir(parents=True, exist_ok=True)

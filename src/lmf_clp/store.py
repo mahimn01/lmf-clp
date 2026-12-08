@@ -108,7 +108,7 @@ class _DocMeta:
 @dataclass
 class _Lease:
     expires: float
-    epoch: int
+    pair_epoch: tuple[int, int]
 
 
 @dataclass
@@ -140,6 +140,7 @@ class LmfStore:
         push: bool = True,
         eager_kinds: Iterable[str] = (),
         expose_cache_status: bool = True,
+        per_principal_isolation: bool = False,
     ) -> None:
         if lease_s <= 0:
             raise ValueError("lease_s must be positive")
@@ -149,6 +150,7 @@ class LmfStore:
         self.lease_s = float(lease_s)
         self.push = push
         self.expose_cache_status = expose_cache_status
+        self.per_principal_isolation = per_principal_isolation
         self.eager_kinds = tuple(eager_kinds)
         for k in self.eager_kinds:
             self.registry.get(k)
@@ -158,9 +160,9 @@ class LmfStore:
         self._join_stripes = [threading.Lock() for _ in range(_STRIPES)]
         self._meta: dict[str, _DocMeta] = {}
         self._docs: dict[tuple[str, int], str] = {}
-        self._components: dict[tuple[str, int, str, str], bytes] = {}
+        self._components: dict[tuple[str, str, int, str, str], bytes] = {}
         self._composites: dict[str, _CompositeRow] = {}
-        self._leases: dict[str, dict[str, _Lease]] = {}
+        self._leases: dict[tuple[str, str], _Lease] = {}
         self._drop_gen = 0
         self._served: set[tuple[str, str, int, str]] = set()
         self._stats: dict[str, float | int] = dict(
@@ -202,9 +204,9 @@ class LmfStore:
             self._meta[doc_id] = _DocMeta(version=version, deleted=False, sha=sha)
             if m is not None:
                 self._purge_artifacts_locked(doc_id, keep_version=version)
-        if precompute:
+        if precompute and not self.per_principal_isolation:
             for kind in self.eager_kinds:
-                self._component(doc_id, version, self.registry.get(kind))
+                self._component("", doc_id, version, self.registry.get(kind))
         return version
 
     def delete_document(self, doc_id: str) -> bool:
@@ -218,7 +220,7 @@ class LmfStore:
             return True
 
     def _purge_artifacts_locked(self, doc_id: str, keep_version: int | None) -> None:
-        for k in [k for k in self._components if k[0] == doc_id and k[1] != keep_version]:
+        for k in [k for k in self._components if k[1] == doc_id and k[2] != keep_version]:
             del self._components[k]
         for ck, row in list(self._composites.items()):
             if any(d == doc_id and v != keep_version for d, v in row.prov):
@@ -230,42 +232,39 @@ class LmfStore:
 
     def _drop_leases_locked(self, docs: frozenset[str] | None, principals: frozenset[str] | None) -> None:
         self._drop_gen += 1
-        targets = list(self._leases) if docs is None else [d for d in docs if d in self._leases]
-        for d in targets:
-            per = self._leases[d]
-            if principals is None:
-                self._stats["leases_dropped"] = int(self._stats["leases_dropped"]) + len(per)
-                per.clear()
-            else:
-                for p in principals:
-                    if per.pop(p, None) is not None:
-                        self._stats["leases_dropped"] = int(self._stats["leases_dropped"]) + 1
-            if not per:
-                del self._leases[d]
+        to_del = [
+            k
+            for k in self._leases
+            if (docs is None or k[1] in docs) and (principals is None or k[0] in principals)
+        ]
+        for k in to_del:
+            del self._leases[k]
+        self._stats["leases_dropped"] = int(self._stats["leases_dropped"]) + len(to_del)
 
     def _entitled(self, principal: str, doc_id: str) -> bool:
         now = self.clock.now()
+        lkey = (principal, doc_id)
         with self._mu:
-            lease = self._leases.get(doc_id, {}).get(principal)
+            lease = self._leases.get(lkey)
             if lease is not None and now < lease.expires:
                 self._stats["lease_hits"] = int(self._stats["lease_hits"]) + 1
                 return True
             gen = self._drop_gen
             if lease is not None:
-                del self._leases[doc_id][principal]
+                del self._leases[lkey]
         try:
-            epoch = self.acl.epoch()
-            if lease is not None and lease.epoch == epoch:
+            pair_ep = self.acl.pair_epoch(principal, doc_id)
+            if lease is not None and lease.pair_epoch == pair_ep:
                 allowed, renewed = True, True
             else:
                 allowed, renewed = bool(self.acl.can_read(principal, doc_id)), False
         except Exception:
-            epoch, allowed, renewed = -1, False, False
+            pair_ep, allowed, renewed = (-1, -1), False, False
         with self._mu:
             key = "lease_renewals" if renewed else "provider_checks"
             self._stats[key] = int(self._stats[key]) + 1
             if allowed and gen == self._drop_gen:
-                self._leases.setdefault(doc_id, {})[principal] = _Lease(now + self.lease_s, epoch)
+                self._leases[lkey] = _Lease(now + self.lease_s, pair_ep)
                 self._stats["lease_grants"] = int(self._stats["lease_grants"]) + 1
         return allowed
 
@@ -301,12 +300,13 @@ class LmfStore:
             for d, v in pairs:
                 self._served.add((principal, d, v, kind))
 
+        scope = principal if self.per_principal_isolation else ""
         if len(ids) == 1:
-            payload, computed = self._component(ids[0], pairs[0][1], spec)
+            payload, computed = self._component(scope, ids[0], pairs[0][1], spec)
             src = SOURCE_COMPUTED if computed else SOURCE_COMPONENT_HIT
             return Result(payload, kind, pairs, src if self.expose_cache_status else None)
 
-        ck = composite_key(kind, spec.version, pairs)
+        ck = composite_key(f"{scope}:{kind}" if scope else kind, spec.version, pairs)
         with self._mu:
             self._stats["cache_lookups"] = int(self._stats["cache_lookups"]) + 1
             row = self._composites.get(ck)
@@ -320,7 +320,7 @@ class LmfStore:
                 if row is not None and row.prov == pairs:
                     self._stats["join_hits"] = int(self._stats["join_hits"]) + 1
                     return Result(row.payload, kind, pairs, SOURCE_JOIN_HIT if self.expose_cache_status else None)
-            parts = [Part(d, v, self._component(d, v, spec)[0]) for d, v in pairs]
+            parts = [Part(d, v, self._component(scope, d, v, spec)[0]) for d, v in pairs]
             payload, cost = _unpack_out(spec.join(kind, parts))
             with self._mu:
                 self._stats["join_computes"] = int(self._stats["join_computes"]) + 1
@@ -335,15 +335,15 @@ class LmfStore:
     def _all_current_locked(self, pairs: Sequence[tuple[str, int]]) -> bool:
         return all((m := self._meta.get(d)) is not None and not m.deleted and m.version == v for d, v in pairs)
 
-    def _component(self, doc_id: str, version: int, spec: ArtifactSpec) -> tuple[bytes, bool]:
-        comp_key = (doc_id, version, spec.kind, spec.version)
+    def _component(self, scope: str, doc_id: str, version: int, spec: ArtifactSpec) -> tuple[bytes, bool]:
+        comp_key = (scope, doc_id, version, spec.kind, spec.version)
         with self._mu:
             self._stats["cache_lookups"] = int(self._stats["cache_lookups"]) + 1
             cached = self._components.get(comp_key)
             if cached is not None:
                 self._stats["component_hits"] = int(self._stats["component_hits"]) + 1
                 return cached, False
-        stripe_idx = int(hashlib.sha256(f"{doc_id}\x00{version}\x00{spec.kind}".encode()).hexdigest()[:8], 16) % _STRIPES
+        stripe_idx = int(hashlib.sha256(f"{scope}\x00{doc_id}\x00{version}\x00{spec.kind}".encode()).hexdigest()[:8], 16) % _STRIPES
         with self._stripes[stripe_idx]:
             with self._mu:
                 cached = self._components.get(comp_key)

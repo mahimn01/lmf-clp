@@ -129,5 +129,59 @@
         }
       }
     }
-  ]
+  ],
+  "security_and_scaling_microbenchmarks": {
+    "refusal_timing_3000_probes": {
+      "missing_doc": {
+        "n": 1000,
+        "mean_us": 1.466,
+        "median_us": 1.417,
+        "iqr_us": 0.042,
+        "std_us": 0.799
+      },
+      "existing_cold_doc": {
+        "n": 1000,
+        "mean_us": 1.387,
+        "median_us": 1.375,
+        "iqr_us": 0.082,
+        "std_us": 0.146
+      },
+      "existing_hot_cached_doc": {
+        "n": 1000,
+        "mean_us": 1.394,
+        "median_us": 1.375,
+        "iqr_us": 0.041,
+        "std_us": 0.172
+      },
+      "hot_vs_cold": {
+        "diff_mean_us": 0.006,
+        "welch_t": 0.887,
+        "p_value": 0.3748
+      },
+      "missing_vs_cold": {
+        "diff_mean_us": 0.079,
+        "welch_t": 3.067,
+        "p_value": 0.0022
+      },
+      "hot_vs_cold_mi_plugin_bits": 0.01063
+    },
+    "org_10k_churn_250_mutations": {
+      "global_epoch_baseline": {
+        "active_leases_tested": 1000,
+        "still_entitled_readers": 980,
+        "o1_epoch_renewals": 0,
+        "full_provider_rechecks": 1000,
+        "o1_renewal_rate_pct": 0.0,
+        "revoked_false_grants": 0
+      },
+      "scoped_pair_epoch": {
+        "active_leases_tested": 1000,
+        "still_entitled_readers": 980,
+        "o1_epoch_renewals": 851,
+        "full_provider_rechecks": 149,
+        "o1_renewal_rate_pct": 86.84,
+        "revoked_false_grants": 0
+      }
+    }
+  }
 }

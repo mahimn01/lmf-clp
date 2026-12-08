@@ -57,27 +57,43 @@ class AclProvider(ABC):
     def epoch(self) -> int:
         """Monotonically non-decreasing ACL version counter."""
 
+    def pair_epoch(self, principal: str, doc_id: str) -> tuple[int, int]:
+        """Scoped version pair for (principal, doc_id); falls back to global epoch."""
+        _ = (principal, doc_id)
+        return (self.epoch(), 0)
+
     def subscribe(self, callback: ChangeCallback) -> Callable[[], None]:
         return lambda: None
 
 
+_EMPTY_GROUPS: frozenset[str] = frozenset()
+
+
 class InMemoryAcl(AclProvider):
-    """Thread-safe group-based ACL provider with monotonic epochs and push callbacks."""
+    """Thread-safe group-based ACL provider with scoped and global epochs plus push callbacks."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._members: dict[str, set[str]] = {}
         self._doc_acl: dict[str, set[str]] = {}
         self._epoch = 0
+        self._principal_epoch: dict[str, int] = {}
+        self._doc_epoch: dict[str, int] = {}
         self._listeners: list[ChangeCallback] = []
 
     def can_read(self, principal: str, doc_id: str) -> bool:
         with self._lock:
-            return bool(self._members.get(principal, set()) & self._doc_acl.get(doc_id, set()))
+            p_grps = self._members.get(principal, _EMPTY_GROUPS)
+            d_grps = self._doc_acl.get(doc_id, _EMPTY_GROUPS)
+            return bool(p_grps & d_grps)
 
     def epoch(self) -> int:
         with self._lock:
             return self._epoch
+
+    def pair_epoch(self, principal: str, doc_id: str) -> tuple[int, int]:
+        with self._lock:
+            return (self._principal_epoch.get(principal, 0), self._doc_epoch.get(doc_id, 0))
 
     def users(self) -> list[str]:
         with self._lock:
@@ -160,6 +176,15 @@ class InMemoryAcl(AclProvider):
 
     def _bump(self, docs: frozenset[str] | None, principals: frozenset[str] | None) -> AclChange:
         self._epoch += 1
+        if principals is not None:
+            for p in principals:
+                self._principal_epoch[p] = self._principal_epoch.get(p, 0) + 1
+        if docs is not None:
+            # Only bump doc_epoch when the document's own ACL changes (principals is None),
+            # since principal revocations already bump _principal_epoch[p].
+            if principals is None:
+                for d in docs:
+                    self._doc_epoch[d] = self._doc_epoch.get(d, 0) + 1
         return AclChange(docs=docs, principals=principals, epoch=self._epoch)
 
     def _notify(self, change: AclChange) -> None:
