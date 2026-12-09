@@ -116,6 +116,9 @@ def build_document_ledger(doc_id: str, version: int, text: str) -> ClpDocumentLe
     spans: list[AddressedSpan] = []
     claims: list[ClaimRecord] = []
 
+    covered_lines: set[int] = set()
+    is_config_doc = doc_id.endswith((".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf"))
+
     if doc_id.endswith(".py"):
         try:
             tree = ast.parse(text)
@@ -131,6 +134,7 @@ def build_document_ledger(doc_id: str, version: int, text: str) -> ClpDocumentLe
                     target_node = node.targets[0] if isinstance(node, ast.Assign) else node.target
                     val_node = node.value
                     if isinstance(target_node, ast.Name) and val_node is not None:
+                        covered_lines.update(range(s_line, e_line + 1))
                         sym = f"{mod}.{target_node.id}"
                         sid = f"{doc_id}@{version}:{s_line}-{e_line}#{c_sha[:10]}"
                         spans.append(AddressedSpan(sid, doc_id, version, s_line, e_line, c_sha, sym, chunk))
@@ -151,6 +155,7 @@ def build_document_ledger(doc_id: str, version: int, text: str) -> ClpDocumentLe
                 elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                     s_line = node.lineno
                     e_line = getattr(node, "end_lineno", s_line) or s_line
+                    covered_lines.update(range(s_line, e_line + 1))
                     chunk = "\n".join(lines[s_line - 1 : e_line])
                     c_sha = sha256_text(chunk)
                     sym = f"{mod}.{node.name}"
@@ -175,11 +180,13 @@ def build_document_ledger(doc_id: str, version: int, text: str) -> ClpDocumentLe
                                     )
                                 )
 
-    # Parse structured paragraphs / key-value rules / operational notes for non-AST or mixed docs
-    block_start = 1
+    # Parse structured key-value rules / operational notes for config and mixed docs
     for idx, line in enumerate(lines, start=1):
+        if idx in covered_lines:
+            continue
         m_note = _NOTE_UPDATE.search(line)
         if m_note:
+            covered_lines.add(idx)
             seq_num = int(m_note.group(1))
             svc = m_note.group(2).strip()
             attr = normalize_ws(m_note.group(3).lower())
@@ -206,29 +213,36 @@ def build_document_ledger(doc_id: str, version: int, text: str) -> ClpDocumentLe
             m_kv = _KV_LINE.match(line)
             if m_kv:
                 key_name = m_kv.group(1).strip()
-                val = m_kv.group(2).strip()
-                c_sha = sha256_text(line)
-                sid = f"{doc_id}@{version}:{idx}-{idx}#{c_sha[:10]}"
-                sym = f"{mod}.{key_name}" if "." not in key_name else key_name
-                spans.append(AddressedSpan(sid, doc_id, version, idx, idx, c_sha, sym, line))
-                claims.append(
-                    ClaimRecord(
-                        subject=sym,
-                        attribute="setting",
-                        value_str=val.strip("'\""),
-                        span_id=sid,
-                        doc_id=doc_id,
-                        version=version,
-                        span_sha256=c_sha,
-                        quote=normalize_ws(line),
-                        seq_order=version * 1000 + idx,
+                # In prose (.md/.txt), only treat explicit snake_case / dotted / UPPER_CASE keys as KV settings,
+                # never English prose headers like "Title: ..." or "Source: ...".
+                if is_config_doc or "_" in key_name or "." in key_name or key_name.isupper():
+                    covered_lines.add(idx)
+                    val = m_kv.group(2).strip()
+                    c_sha = sha256_text(line)
+                    sid = f"{doc_id}@{version}:{idx}-{idx}#{c_sha[:10]}"
+                    sym = f"{mod}.{key_name}" if "." not in key_name else key_name
+                    spans.append(AddressedSpan(sid, doc_id, version, idx, idx, c_sha, sym, line))
+                    claims.append(
+                        ClaimRecord(
+                            subject=sym,
+                            attribute="setting",
+                            value_str=val.strip("'\""),
+                            span_id=sid,
+                            doc_id=doc_id,
+                            version=version,
+                            span_sha256=c_sha,
+                            quote=normalize_ws(line),
+                            seq_order=version * 1000 + idx,
+                        )
                     )
-                )
 
-    # Fallback paragraph/sentence spans if document had only free-form prose
-    if not spans and lines:
+    # Emit paragraph/sentence spans for all remaining uncovered prose lines (never dropping mixed prose!)
+    if not doc_id.endswith(".py") and not is_config_doc and lines:
         norm_lines: list[tuple[int, str]] = []
         for idx_l, raw_ln in enumerate(lines, start=1):
+            if idx_l in covered_lines:
+                norm_lines.append((idx_l, ""))
+                continue
             s = raw_ln.strip()
             if not s:
                 norm_lines.append((idx_l, ""))
@@ -266,14 +280,16 @@ def build_document_ledger(doc_id: str, version: int, text: str) -> ClpDocumentLe
                     buf = []
         if buf:
             paragraphs.append((p_start, p_end, "\n".join(buf)))
-        if not paragraphs:
+        if not paragraphs and not spans:
             paragraphs = [(1, len(lines), text)]
         for s_ln, e_ln, p_txt in paragraphs:
             c_sha = sha256_text(p_txt)
             sid = f"{doc_id}@{version}:{s_ln}-{e_ln}#{c_sha[:10]}"
             spans.append(AddressedSpan(sid, doc_id, version, s_ln, e_ln, c_sha, mod, p_txt))
-        block_start = len(lines) + 1
-    _ = block_start
+    elif not spans and lines:
+        c_sha = sha256_text(text)
+        sid = f"{doc_id}@{version}:1-{len(lines)}#{c_sha[:10]}"
+        spans.append(AddressedSpan(sid, doc_id, version, 1, len(lines), c_sha, mod, text))
 
     return ClpDocumentLedger(
         doc_id=doc_id,
@@ -419,8 +435,9 @@ def select_working_window(
     question_text: str,
     max_spans: int = 8,
     include_certificates: bool = True,
+    max_context_chars: int | None = None,
 ) -> WorkingWindow:
-    """Select live spans using shared sub-tokenized Okapi BM25 plus optional backticked target checks."""
+    """Select live spans using shared sub-tokenized Okapi BM25, optionally matched to a character budget."""
     from .bm25 import bm25_rank_indices
 
     targets = tuple(dict.fromkeys(_BACKTICK_IDENT.findall(question_text)))
@@ -430,7 +447,7 @@ def select_working_window(
     exact_hits: list[str] = []
     near_misses: list[tuple[str, str]] = []
     chosen_ids: set[str] = set()
-    chosen: list[AddressedSpan] = []
+    candidates: list[AddressedSpan] = []
 
     for t in targets:
         t_leaf = t.rsplit(".", 1)[-1]
@@ -446,7 +463,7 @@ def select_working_window(
             for s in matched:
                 if s.span_id not in chosen_ids:
                     chosen_ids.add(s.span_id)
-                    chosen.append(s)
+                    candidates.append(s)
         else:
             for s in live_spans:
                 s_leaf = s.symbol_path.rsplit(".", 1)[-1]
@@ -455,7 +472,7 @@ def select_working_window(
 
     # Rank remaining live spans with the exact same sub-tokenized Okapi BM25 scorer as LMF-BM25
     rem_spans = [s for s in live_spans if s.span_id not in chosen_ids]
-    need = max(0, max_spans - len(chosen))
+    need = len(rem_spans) if max_context_chars is not None else max(0, max_spans - len(candidates))
     if rem_spans and need > 0:
         ranked = bm25_rank_indices(
             question_text,
@@ -463,11 +480,11 @@ def select_working_window(
             top_k=need,
         )
         for score, idx in ranked:
-            if score <= 0.0 and chosen:
+            if max_context_chars is None and score <= 0.0 and candidates:
                 break
             sp = rem_spans[idx]
             chosen_ids.add(sp.span_id)
-            chosen.append(sp)
+            candidates.append(sp)
 
     blocks: list[str] = []
     if include_certificates and (near_misses or (targets and len(exact_hits) < len(targets))):
@@ -479,17 +496,40 @@ def select_working_window(
             )
         blocks.append("\n".join(cert_lines))
 
+    cur_chars = sum(len(b) for b in blocks)
+    chosen: list[AddressedSpan] = []
     aliases: list[tuple[str, str]] = []
-    for idx_sp, s in enumerate(chosen[:max_spans], start=1):
-        alias = f"@{idx_sp}"
+    for s in candidates:
+        if len(chosen) >= max_spans:
+            break
+        alias = f"@{len(chosen) + 1}"
+        mod_pref = _module_prefix(s.doc_id)
+        if s.symbol_path in {s.doc_id, mod_pref}:
+            hdr = f"[{alias}] (doc: {s.doc_id}@{s.version})"
+        else:
+            hdr = f"[{alias}] (doc: {s.doc_id}@{s.version}, symbol: {s.symbol_path})"
+        blk = f"{hdr}\n{s.text}"
+        if max_context_chars is not None and chosen:
+            new_chars = cur_chars + 2 + len(blk)
+            if new_chars > max_context_chars:
+                if (new_chars - max_context_chars) < (max_context_chars - cur_chars):
+                    chosen.append(s)
+                    aliases.append((alias, s.span_id))
+                    blocks.append(blk)
+                    cur_chars = new_chars
+                break
+            cur_chars = new_chars
+        else:
+            cur_chars = (cur_chars + 2 + len(blk)) if blocks else len(blk)
+        chosen.append(s)
         aliases.append((alias, s.span_id))
-        blocks.append(f"[{alias}] (addr: {s.span_id}, symbol: {s.symbol_path})\n{s.text}")
+        blocks.append(blk)
 
     return WorkingWindow(
         queried_targets=targets,
         exact_hits=tuple(exact_hits),
         near_misses=tuple(dict.fromkeys(near_misses)),
-        selected_spans=tuple(chosen[:max_spans]),
+        selected_spans=tuple(chosen),
         formatted_context="\n\n".join(blocks),
         alias_map=tuple(aliases),
     )

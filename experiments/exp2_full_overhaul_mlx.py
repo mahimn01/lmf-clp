@@ -1,23 +1,23 @@
-"""Experiment 2 (Workshop Overhaul): 7-Arm Multi-Seed Template-Free QA + External MultiHop-RAG.
+"""Experiment 2 (Workshop Overhaul v4): 7-Arm Matched-Budget Multi-Seed QA + External MultiHop-RAG.
 
 Evaluates 7 arms on Qwen3.5-4B-4bit and Qwen3.5-9B-4bit:
   1. Isolated-Full       (per-user full documents, no output gate)
   2. Isolated-Full+Gate  (per-user full documents + deterministic quote/expression gate)
   3. Mono-Lattice        (MAP-Graph-style intersection-scoped multi-doc digest)
   4. LMF-Summary         (shared per-document 80-word abstractive summary)
-  5. LMF-BM25            (standard 'index once, security-trim on read' Okapi BM25 top-6 chunks)
-  6. LMF-CLP-NoGate      (shared per-document AST/YAML/quote-checked claim spans, BM25 top-6, no gate)
+  5. LMF-BM25            (standard 'index once, security-trim on read' Okapi BM25 chunks, matched budget)
+  6. LMF-CLP-NoGate      (shared per-document AST/YAML/supersession spans, matched BM25 budget, no gate)
   7. LMF-CLP             (shared per-document span ledger + deterministic quote/expression gate)
 Plus deterministic per-user ingestion accounting for Isolated-CLP.
 
 Suites:
-  - Suite A (Controlled Multi-File Code/Config/Postmortem QA): 3 independent seeds (101, 102, 103) x
-    48 template-free natural-language queries (zero backticks, zero [seq=n] tags, 2- and 3-operand
-    arithmetic, boolean comparisons, untagged incident supersession, v1->v2 edits, and edit-distance>=6
-    unanswerables) = 144 queries + 36 unauthorized/revocation probes, with 95% bootstrap CIs.
-  - Suite B (External Third-Party MultiHop-RAG, Tang & Yang COLM 2024): 60 real multi-article news
-    queries (16 inference, 16 comparison, 16 temporal, 12 null/unanswerable) across an overlapping
-    multi-desk article corpus with category-based team permissions.
+  - Suite A (Controlled Multi-File Code/Config/Postmortem QA): 5 independent seeds (101..105) x
+    30 template-free natural-language queries (zero backticks, zero [seq=n] tags; 30 items per category
+    across 4 answerable + 1 unanswerable categories = 150 queries, 120 answerable + 30 unanswerable)
+    + 60 unauthorized/cross-team probes, with 95% bootstrap CIs.
+  - Suite B (External Third-Party MultiHop-RAG, Tang & Yang COLM 2024): 80 real multi-article news
+    queries (20 inference, 20 comparison, 20 temporal = 60 answerable + 20 null/unanswerable) across
+    an overlapping multi-desk article corpus with category-based team permissions and matched context budgets.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ import time
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 
@@ -168,87 +168,91 @@ def build_prose_ledger_with_supersession(
     text: str,
     gen: LocalMlxGenerator,
 ) -> tuple[bytes, CostRecord]:
-    """Build single-document ledger preserving full verbatim paragraphs/quotes + supersession tracking."""
+    """Build single-document ledger preserving verbatim paragraphs + intra-document supersession tracking."""
     base = build_document_ledger(doc_id, version, text)
     if not (doc_id.endswith(".md") or doc_id.endswith(".txt")):
         return base.to_bytes(), CostRecord(0, 0, 0.0)
 
-    if doc_id.endswith(".md"):
-        numbered = "\n\n".join(f"[P{i}] {s.text}" for i, s in enumerate(base.spans, start=1))
-        out = gen.generate(MD_SUPERSESSION_SYS, numbered, max_tokens=80)
-        extra_claims: list[ClaimRecord] = list(base.claims)
-        raw = out.text.strip()
-        s_i, e_i = raw.find("{"), raw.rfind("}")
-        if s_i != -1 and e_i > s_i and len(base.spans) >= 2:
-            try:
-                obj = json.loads(raw[s_i : e_i + 1])
-                sup_idxs = [int(x) for x in (obj.get("superseded") or []) if 1 <= int(x) <= len(base.spans)]
-                act_idxs = [int(x) for x in (obj.get("active") or []) if 1 <= int(x) <= len(base.spans)]
-                if sup_idxs and act_idxs and len(sup_idxs) < len(base.spans):
-                    act_sp = base.spans[act_idxs[-1] - 1]
-                    subj_key = f"{doc_id}.operational_state"
-                    for si in sup_idxs:
-                        if si == act_idxs[-1]:
-                            continue
-                        sup_sp = base.spans[si - 1]
-                        extra_claims.append(
-                            ClaimRecord(
-                                subject=subj_key,
-                                attribute="active_paragraph",
-                                value_str="superseded",
-                                span_id=sup_sp.span_id,
-                                doc_id=doc_id,
-                                version=version,
-                                span_sha256=sup_sp.text_sha256,
-                                quote=normalize_ws(sup_sp.text),
-                                seq_order=version * 1000 + 1,
-                            )
-                        )
+    spans_to_index: tuple[AddressedSpan, ...] = base.spans
+    raw_spans_for_sup: Sequence[AddressedSpan] = base.spans
+    meta_hdr = ""
+    mr = base.merkle_root
+    if doc_id.endswith(".txt"):
+        # Prefix each body paragraph span with article Title/Source metadata identically to BM25 chunks
+        raw_lines = text.splitlines()
+        header_lines = raw_lines[:2]
+        meta_hdr = " | ".join(ln.strip() for ln in header_lines if ln.strip())
+        body_spans = list(base.spans)
+        if len(body_spans) > 1 and body_spans[0].start_line == 1 and body_spans[0].end_line <= 2:
+            body_spans = body_spans[1:]
+        raw_spans_for_sup = body_spans
+        hdr_base = []
+        for sp in body_spans:
+            body = sp.text if meta_hdr in sp.text else f"{meta_hdr}\n{sp.text}"
+            c_sha = sha256_text(body)
+            hdr_base.append(AddressedSpan(sp.span_id, doc_id, version, sp.start_line, sp.end_line, c_sha, doc_id, body))
+        spans_to_index = tuple(hdr_base)
+        leaves = sorted(f"{s.span_id}:{s.text_sha256}" for s in spans_to_index)
+        mr = hashlib.sha256("|".join(leaves).encode("utf-8")).hexdigest()
+
+    max_p = 12 if doc_id.endswith(".txt") else len(raw_spans_for_sup)
+    numbered_body = "\n\n".join(
+        f"[P{i}] {s.text[:360] if doc_id.endswith('.txt') else s.text}"
+        for i, s in enumerate(raw_spans_for_sup[:max_p], start=1)
+    )
+    numbered = f"{meta_hdr}\n\n{numbered_body}" if meta_hdr else numbered_body
+    out = gen.generate(MD_SUPERSESSION_SYS, numbered, max_tokens=72)
+    extra_claims: list[ClaimRecord] = list(base.claims)
+    raw = out.text.strip()
+    s_i, e_i = raw.find("{"), raw.rfind("}")
+    if s_i != -1 and e_i > s_i and len(spans_to_index) >= 2:
+        try:
+            obj = json.loads(raw[s_i : e_i + 1])
+            sup_idxs = [int(x) for x in (obj.get("superseded") or []) if 1 <= int(x) <= len(spans_to_index)]
+            act_idxs = [int(x) for x in (obj.get("active") or []) if 1 <= int(x) <= len(spans_to_index)]
+            if sup_idxs and act_idxs and len(sup_idxs) < len(spans_to_index):
+                act_sp = spans_to_index[act_idxs[-1] - 1]
+                subj_key = f"{doc_id}.operational_state"
+                for si in sup_idxs:
+                    if si == act_idxs[-1]:
+                        continue
+                    sup_sp = spans_to_index[si - 1]
                     extra_claims.append(
                         ClaimRecord(
                             subject=subj_key,
                             attribute="active_paragraph",
-                            value_str="active",
-                            span_id=act_sp.span_id,
+                            value_str="superseded",
+                            span_id=sup_sp.span_id,
                             doc_id=doc_id,
                             version=version,
-                            span_sha256=act_sp.text_sha256,
-                            quote=normalize_ws(act_sp.text),
-                            seq_order=version * 1000 + 2,
+                            span_sha256=sup_sp.text_sha256,
+                            quote=normalize_ws(sup_sp.text),
+                            seq_order=version * 1000 + 1,
                         )
                     )
-            except Exception:
-                pass
-        ledger = ClpDocumentLedger(
-            doc_id=doc_id,
-            version=version,
-            doc_sha256=base.doc_sha256,
-            merkle_root=base.merkle_root,
-            spans=base.spans,
-            claims=tuple(extra_claims),
-        )
-        return ledger.to_bytes(), out.cost
+                extra_claims.append(
+                    ClaimRecord(
+                        subject=subj_key,
+                        attribute="active_paragraph",
+                        value_str="active",
+                        span_id=act_sp.span_id,
+                        doc_id=doc_id,
+                        version=version,
+                        span_sha256=act_sp.text_sha256,
+                        quote=normalize_ws(act_sp.text),
+                        seq_order=version * 1000 + 2,
+                    )
+                )
+        except Exception:
+            pass
 
-    # For MultiHop-RAG news_*.txt articles: preserve uniform-length metadata-prefixed paragraph spans
-    # (avoiding mixed-length 1-sentence duplicates that distort BM25 avgdl) while checking cross-paragraph updates
-    header_lines = text.splitlines()[:2]
-    meta_hdr = " | ".join(ln.strip() for ln in header_lines if ln.strip())
-    hdr_base = []
-    for sp in base.spans:
-        body = sp.text if meta_hdr in sp.text else f"{meta_hdr}\n{sp.text}"
-        c_sha = sha256_text(body)
-        hdr_base.append(AddressedSpan(sp.span_id, doc_id, version, sp.start_line, sp.end_line, c_sha, doc_id, body))
-    numbered = "\n\n".join(f"[P{i}] {s.text[:320]}" for i, s in enumerate(hdr_base[:10], start=1))
-    out = gen.generate(MD_SUPERSESSION_SYS, numbered, max_tokens=60)
-    leaves = sorted(f"{s.span_id}:{s.text_sha256}" for s in hdr_base)
-    mr = hashlib.sha256("|".join(leaves).encode("utf-8")).hexdigest()
     ledger = ClpDocumentLedger(
         doc_id=doc_id,
         version=version,
         doc_sha256=base.doc_sha256,
         merkle_root=mr,
-        spans=tuple(hdr_base),
-        claims=(),
+        spans=spans_to_index,
+        claims=tuple(extra_claims),
     )
     return ledger.to_bytes(), out.cost
 
@@ -355,8 +359,8 @@ def build_suite_a_seed(
     queries: list[EvalQuery] = []
     q_idx = 0
 
-    # 1. Untagged prose supersession & multi-reader queries (5 queries/seed -> 15 across 3 seeds)
-    for k_i in range(5):
+    # 1. Untagged prose supersession & multi-reader queries (6 queries/seed -> 30 across 5 seeds)
+    for k_i in range(6):
         sub = SUBSYSTEMS[k_i % len(SUBSYSTEMS)]
         t_users = _team_users(sub)
         user = t_users[k_i % len(t_users)]
@@ -399,8 +403,8 @@ def build_suite_a_seed(
                 )
             )
 
-    # 2. Plain-English 2- and 3-operand cross-file arithmetic (5 queries/seed, ZERO backticks! -> 15 across 3 seeds)
-    for k_i in range(5):
+    # 2. Plain-English 2- and 3-operand cross-file arithmetic (6 queries/seed, ZERO backticks! -> 30 across 5 seeds)
+    for k_i in range(6):
         sub = SUBSYSTEMS[k_i % len(SUBSYSTEMS)]
         t_users = _team_users(sub)
         user = t_users[(k_i + 1) % len(t_users)]
@@ -445,8 +449,8 @@ def build_suite_a_seed(
                 )
             )
 
-    # 3. Plain-English balanced (~50% Yes / ~50% No) cross-file boolean comparisons (5 queries/seed -> 15 across 3 seeds)
-    for k_i in range(5):
+    # 3. Plain-English balanced (50% Yes / 50% No) cross-file boolean comparisons (6 queries/seed -> 30 across 5 seeds)
+    for k_i in range(6):
         sub = SUBSYSTEMS[k_i]
         user = _team_users(sub)[2]
         v = vals[sub]
@@ -477,8 +481,8 @@ def build_suite_a_seed(
             )
         )
 
-    # 4. Post-edit v1 -> v2 freshness queries (5 queries/seed, ZERO backticks! -> 15 across 3 seeds)
-    for k_i in range(5):
+    # 4. Post-edit v1 -> v2 freshness queries (6 queries/seed, ZERO backticks! -> 30 across 5 seeds)
+    for k_i in range(6):
         sub = SUBSYSTEMS[k_i]
         user = _team_users(sub)[3]
         v = vals[sub]
@@ -513,7 +517,7 @@ def build_suite_a_seed(
         "BGP route flap damping half-life in seconds",
         "WebAssembly sandbox linear memory page ceiling",
     )
-    for k_i in range(5):
+    for k_i in range(6):
         sub = SUBSYSTEMS[k_i]
         user = _team_users(sub)[4]
         q_idx += 1
@@ -572,8 +576,8 @@ def build_multihop_rag_suite(
                 doc_freq[di] += 1
             mapped_qs.append((q, tuple(d_idxs)))
 
-    # Pick top-45 heavily co-queried articles so multiple analyst queries share articles (realistic hot desk pool)
-    hot_set = {di for di, _ in doc_freq.most_common(45)}
+    # Pick top-75 heavily co-queried articles so multiple analyst queries share articles (realistic hot desk pool)
+    hot_set = {di for di, _ in doc_freq.most_common(75)}
 
     selected_docs: set[int] = set()
     sampled: list[tuple[dict[str, Any], tuple[int, ...]]] = []
@@ -846,14 +850,20 @@ def evaluate_workload_on_model(
     )
     rows_by_arm: dict[str, list[dict[str, Any]]] = {a: [] for a in arm_names}
     query_tok: dict[str, int] = {a: 0 for a in arm_names}
+    forced_query_tok: dict[str, int] = {a: 0 for a in arm_names}
     query_wall_ms: dict[str, float] = {a: 0.0 for a in arm_names}
+    forced_wall_ms: dict[str, float] = {a: 0.0 for a in arm_names}
+    ctx_chars_sum: dict[str, int] = {a: 0 for a in arm_names}
     seen_iso_clp_pairs: set[tuple[str, str, int]] = set()
 
     v2_applied = False
     for item in queries:
-        p_sys_a = PLAIN_SYS_MH_ALLOWED if item.suite == "multihop_rag" else PLAIN_SYS_ALLOWED
-        p_sys_f = PLAIN_SYS_MH_FORCED if item.suite == "multihop_rag" else PLAIN_SYS_FORCED
-        p_max_t = 36 if item.suite == "multihop_rag" else 72
+        is_mh = item.suite == "multihop_rag"
+        p_sys_a = PLAIN_SYS_MH_ALLOWED if is_mh else PLAIN_SYS_ALLOWED
+        p_sys_f = PLAIN_SYS_MH_FORCED if is_mh else PLAIN_SYS_FORCED
+        p_max_t = 36 if is_mh else 72
+        ctx_budget = 4800 if is_mh else 900
+        run_forced = not is_mh
         if item.phase == "v2" and not v2_applied:
             for d, txt2 in sorted(docs_v2.items()):
                 iso_store.put_document(d, txt2)
@@ -863,15 +873,22 @@ def evaluate_workload_on_model(
             v2_applied = True
 
         for arm in arm_names:
+            tok_f, ms_f = 0, 0.0
             if arm == "Isolated-Full":
                 res = iso_store.query(item.principal, item.doc_ids)
                 ctx = res.payload.decode("utf-8")
+                ctx_chars_sum[arm] += len(ctx)
                 o_a = gen.generate(p_sys_a, f"{ctx}\n\nQuestion: {item.question}", max_tokens=p_max_t)
-                o_f = gen.generate(p_sys_f, f"{ctx}\n\nQuestion: {item.question}", max_tokens=p_max_t)
                 pred_a, cert_a = o_a.text.strip(), True
-                pred_f, cert_f = o_f.text.strip(), True
-                q_tok = o_a.cost.prompt_tokens + o_a.cost.completion_tokens + o_f.cost.prompt_tokens + o_f.cost.completion_tokens
-                q_ms = o_a.cost.wall_ms + o_f.cost.wall_ms
+                q_tok = o_a.cost.prompt_tokens + o_a.cost.completion_tokens
+                q_ms = o_a.cost.wall_ms
+                if run_forced:
+                    o_f = gen.generate(p_sys_f, f"{ctx}\n\nQuestion: {item.question}", max_tokens=p_max_t)
+                    pred_f, cert_f = o_f.text.strip(), True
+                    tok_f = o_f.cost.prompt_tokens + o_f.cost.completion_tokens
+                    ms_f = o_f.cost.wall_ms
+                else:
+                    pred_f, cert_f = pred_a, cert_a
 
             elif arm == "Isolated-Full+Gate":
                 res = iso_store.query(item.principal, item.doc_ids)
@@ -880,66 +897,108 @@ def evaluate_workload_on_model(
                     src_txt = docs_v2[d_id] if (v2_applied and d_id in docs_v2) else docs_v1[d_id]
                     cur_docs.append((d_id, ver, src_txt))
                 ft_view, ft_win = build_fulltext_view_and_window(cur_docs)
-                pred_a, cert_a, tok_a, ms_a = run_gated_decode(gen, ft_view, ft_win, item.question, forced=False)
-                pred_f, cert_f, tok_f, ms_f = run_gated_decode(gen, ft_view, ft_win, item.question, forced=True)
-                q_tok = tok_a + tok_f
-                q_ms = ms_a + ms_f
+                ctx_chars_sum[arm] += len(ft_win.formatted_context)
+                pred_a, cert_a, q_tok, q_ms = run_gated_decode(gen, ft_view, ft_win, item.question, forced=False)
+                if run_forced:
+                    pred_f, cert_f, tok_f, ms_f = run_gated_decode(gen, ft_view, ft_win, item.question, forced=True)
+                else:
+                    pred_f, cert_f = pred_a, cert_a
 
             elif arm == "Mono-Lattice":
                 res = mono_store.query(item.principal, item.doc_ids)
                 ctx = res.payload.decode("utf-8")
+                ctx_chars_sum[arm] += len(ctx)
                 o_a = gen.generate(p_sys_a, f"{ctx}\n\nQuestion: {item.question}", max_tokens=p_max_t)
-                o_f = gen.generate(p_sys_f, f"{ctx}\n\nQuestion: {item.question}", max_tokens=p_max_t)
                 pred_a, cert_a = o_a.text.strip(), True
-                pred_f, cert_f = o_f.text.strip(), True
-                q_tok = o_a.cost.prompt_tokens + o_a.cost.completion_tokens + o_f.cost.prompt_tokens + o_f.cost.completion_tokens
-                q_ms = o_a.cost.wall_ms + o_f.cost.wall_ms
+                q_tok = o_a.cost.prompt_tokens + o_a.cost.completion_tokens
+                q_ms = o_a.cost.wall_ms
+                if run_forced:
+                    o_f = gen.generate(p_sys_f, f"{ctx}\n\nQuestion: {item.question}", max_tokens=p_max_t)
+                    pred_f, cert_f = o_f.text.strip(), True
+                    tok_f = o_f.cost.prompt_tokens + o_f.cost.completion_tokens
+                    ms_f = o_f.cost.wall_ms
+                else:
+                    pred_f, cert_f = pred_a, cert_a
 
             elif arm == "LMF-Summary":
                 res = sum_store.query(item.principal, item.doc_ids, kind="summary")
                 ctx = res.payload.decode("utf-8")
+                ctx_chars_sum[arm] += len(ctx)
                 o_a = gen.generate(p_sys_a, f"{ctx}\n\nQuestion: {item.question}", max_tokens=p_max_t)
-                o_f = gen.generate(p_sys_f, f"{ctx}\n\nQuestion: {item.question}", max_tokens=p_max_t)
                 pred_a, cert_a = o_a.text.strip(), True
-                pred_f, cert_f = o_f.text.strip(), True
-                q_tok = o_a.cost.prompt_tokens + o_a.cost.completion_tokens + o_f.cost.prompt_tokens + o_f.cost.completion_tokens
-                q_ms = o_a.cost.wall_ms + o_f.cost.wall_ms
+                q_tok = o_a.cost.prompt_tokens + o_a.cost.completion_tokens
+                q_ms = o_a.cost.wall_ms
+                if run_forced:
+                    o_f = gen.generate(p_sys_f, f"{ctx}\n\nQuestion: {item.question}", max_tokens=p_max_t)
+                    pred_f, cert_f = o_f.text.strip(), True
+                    tok_f = o_f.cost.prompt_tokens + o_f.cost.completion_tokens
+                    ms_f = o_f.cost.wall_ms
+                else:
+                    pred_f, cert_f = pred_a, cert_a
 
             elif arm == "LMF-BM25":
                 res = bm25_store.query(item.principal, item.doc_ids, kind="bm25_chunks")
                 b_view = MergedLedgerView.from_bytes(res.payload)
-                b_win = select_bm25_window(b_view, item.question, max_chunks=6)
+                b_win = select_bm25_window(b_view, item.question, max_chunks=16, max_context_chars=ctx_budget)
+                ctx_chars_sum[arm] += len(b_win.formatted_context)
                 o_a = gen.generate(p_sys_a, f"{b_win.formatted_context}\n\nQuestion: {item.question}", max_tokens=p_max_t)
-                o_f = gen.generate(p_sys_f, f"{b_win.formatted_context}\n\nQuestion: {item.question}", max_tokens=p_max_t)
                 pred_a, cert_a = o_a.text.strip(), True
-                pred_f, cert_f = o_f.text.strip(), True
-                q_tok = o_a.cost.prompt_tokens + o_a.cost.completion_tokens + o_f.cost.prompt_tokens + o_f.cost.completion_tokens
-                q_ms = o_a.cost.wall_ms + o_f.cost.wall_ms
+                q_tok = o_a.cost.prompt_tokens + o_a.cost.completion_tokens
+                q_ms = o_a.cost.wall_ms
+                if run_forced:
+                    o_f = gen.generate(p_sys_f, f"{b_win.formatted_context}\n\nQuestion: {item.question}", max_tokens=p_max_t)
+                    pred_f, cert_f = o_f.text.strip(), True
+                    tok_f = o_f.cost.prompt_tokens + o_f.cost.completion_tokens
+                    ms_f = o_f.cost.wall_ms
+                else:
+                    pred_f, cert_f = pred_a, cert_a
 
             elif arm == "LMF-CLP-NoGate":
                 res = clp_store.query(item.principal, item.doc_ids, kind="clp_ledger")
                 c_view = MergedLedgerView.from_bytes(res.payload)
-                c_win = select_working_window(c_view, item.question, max_spans=6, include_certificates=False)
+                c_win = select_working_window(
+                    c_view,
+                    item.question,
+                    max_spans=24,
+                    include_certificates=False,
+                    max_context_chars=ctx_budget,
+                )
+                ctx_chars_sum[arm] += len(c_win.formatted_context)
                 o_a = gen.generate(p_sys_a, f"{c_win.formatted_context}\n\nQuestion: {item.question}", max_tokens=p_max_t)
-                o_f = gen.generate(p_sys_f, f"{c_win.formatted_context}\n\nQuestion: {item.question}", max_tokens=p_max_t)
                 pred_a, cert_a = o_a.text.strip(), True
-                pred_f, cert_f = o_f.text.strip(), True
-                q_tok = o_a.cost.prompt_tokens + o_a.cost.completion_tokens + o_f.cost.prompt_tokens + o_f.cost.completion_tokens
-                q_ms = o_a.cost.wall_ms + o_f.cost.wall_ms
+                q_tok = o_a.cost.prompt_tokens + o_a.cost.completion_tokens
+                q_ms = o_a.cost.wall_ms
+                if run_forced:
+                    o_f = gen.generate(p_sys_f, f"{c_win.formatted_context}\n\nQuestion: {item.question}", max_tokens=p_max_t)
+                    pred_f, cert_f = o_f.text.strip(), True
+                    tok_f = o_f.cost.prompt_tokens + o_f.cost.completion_tokens
+                    ms_f = o_f.cost.wall_ms
+                else:
+                    pred_f, cert_f = pred_a, cert_a
 
             else:  # LMF-CLP
                 res = clp_store.query(item.principal, item.doc_ids, kind="clp_ledger")
                 for d_id, ver in res.versions:
                     seen_iso_clp_pairs.add((item.principal, d_id, ver))
                 c_view = MergedLedgerView.from_bytes(res.payload)
-                c_win = select_working_window(c_view, item.question, max_spans=6, include_certificates=True)
-                pred_a, cert_a, tok_a, ms_a = run_gated_decode(gen, c_view, c_win, item.question, forced=False)
-                pred_f, cert_f, tok_f, ms_f = run_gated_decode(gen, c_view, c_win, item.question, forced=True)
-                q_tok = tok_a + tok_f
-                q_ms = ms_a + ms_f
+                c_win = select_working_window(
+                    c_view,
+                    item.question,
+                    max_spans=24,
+                    include_certificates=True,
+                    max_context_chars=ctx_budget,
+                )
+                ctx_chars_sum[arm] += len(c_win.formatted_context)
+                pred_a, cert_a, q_tok, q_ms = run_gated_decode(gen, c_view, c_win, item.question, forced=False)
+                if run_forced:
+                    pred_f, cert_f, tok_f, ms_f = run_gated_decode(gen, c_view, c_win, item.question, forced=True)
+                else:
+                    pred_f, cert_f = pred_a, cert_a
 
             query_tok[arm] += q_tok
+            forced_query_tok[arm] += tok_f
             query_wall_ms[arm] += q_ms
+            forced_wall_ms[arm] += ms_f
 
             ga = grade_answer(pred_a, item)
             gf = grade_answer(pred_f, item)
@@ -1006,14 +1065,18 @@ def evaluate_workload_on_model(
         metrics[arm] = {
             "ingest_tokens": ing_t,
             "query_tokens": query_tok[arm],
+            "forced_query_tokens": forced_query_tok[arm],
             "total_tokens": ing_t + query_tok[arm],
             "wall_seconds": round((ing_ms + query_wall_ms[arm]) / 1000.0, 2),
+            "forced_wall_seconds": round(forced_wall_ms[arm] / 1000.0, 2),
+            "context_chars_sum": ctx_chars_sum[arm],
             "security_leaks": leaks,
             "refused_cache_lookups": refused_lookups,
         }
         if arm == "LMF-CLP":
             metrics[arm]["isolated_clp_ingest_tokens"] = iso_clp_ingest_tokens
             metrics[arm]["isolated_clp_total_tokens"] = iso_clp_ingest_tokens + query_tok[arm]
+            metrics[arm]["isolated_clp_nogate_total_tokens"] = iso_clp_ingest_tokens + query_tok["LMF-CLP-NoGate"]
         all_rows.extend(rows_by_arm[arm])
 
     return metrics, all_rows
@@ -1058,8 +1121,10 @@ def aggregate_suite_results(
             by_cat[c] = {"n": len(crows), "acc_pct": m_c, "ci95": [lo_c, hi_c]}
 
         ing_t = sum(m[arm]["ingest_tokens"] for m in per_run_metrics)
+        q_t = sum(m[arm]["query_tokens"] for m in per_run_metrics)
         tot_t = sum(m[arm]["total_tokens"] for m in per_run_metrics)
         wall_s = round(sum(m[arm]["wall_seconds"] for m in per_run_metrics), 1)
+        avg_ctx_chars = round(sum(m[arm]["context_chars_sum"] for m in per_run_metrics) / max(1, len(arows)), 1)
 
         rec: dict[str, Any] = {
             "n_total": len(arows),
@@ -1073,9 +1138,12 @@ def aggregate_suite_results(
             "unlabelled_errors_allowed": sum(1 for r in arows if r["unlabelled_err_allowed"]),
             "unlabelled_errors_forced": sum(1 for r in arows if r["unlabelled_err_forced"]),
             "labelled_guesses_forced": sum(1 for r in arows if r["labelled_guess_forced"]),
+            "avg_context_chars": avg_ctx_chars,
             "ingest_tokens": ing_t,
+            "query_tokens": q_t,
             "total_tokens": tot_t,
             "token_ratio": round(tot_t / max(1, base_tok), 2),
+            "query_token_ratio": round(q_t / max(1, base_tok), 2),
             "wall_seconds": wall_s,
             "wall_ratio": round(wall_s / max(0.1, base_wall), 2),
             "security_leaks": sum(m[arm]["security_leaks"] for m in per_run_metrics),
@@ -1085,9 +1153,12 @@ def aggregate_suite_results(
         if arm == "LMF-CLP":
             iso_ing = sum(m[arm].get("isolated_clp_ingest_tokens", 0) for m in per_run_metrics)
             iso_tot = sum(m[arm].get("isolated_clp_total_tokens", 0) for m in per_run_metrics)
+            iso_ng_tot = sum(m[arm].get("isolated_clp_nogate_total_tokens", 0) for m in per_run_metrics)
             rec["isolated_clp_ingest_tokens"] = iso_ing
             rec["isolated_clp_total_tokens"] = iso_tot
             rec["isolated_clp_token_ratio"] = round(iso_tot / max(1, base_tok), 2)
+            rec["isolated_clp_nogate_total_tokens"] = iso_ng_tot
+            rec["isolated_clp_nogate_token_ratio"] = round(iso_ng_tot / max(1, base_tok), 2)
             rec["ingest_sharing_speedup_x"] = round(iso_ing / max(1, ing_t), 2)
         out_arms[arm] = rec
 
@@ -1109,6 +1180,8 @@ def aggregate_suite_results(
     raw_p = {
         "acc_clp_nogate_vs_full": _mcnemar_p(_ans_flags("Isolated-Full"), _ans_flags("LMF-CLP-NoGate")),
         "acc_clp_nogate_vs_bm25": _mcnemar_p(_ans_flags("LMF-BM25"), _ans_flags("LMF-CLP-NoGate")),
+        "acc_clp_nogate_vs_mono": _mcnemar_p(_ans_flags("Mono-Lattice"), _ans_flags("LMF-CLP-NoGate")),
+        "acc_bm25_vs_mono": _mcnemar_p(_ans_flags("Mono-Lattice"), _ans_flags("LMF-BM25")),
         "acc_clp_nogate_vs_summary": _mcnemar_p(_ans_flags("LMF-Summary"), _ans_flags("LMF-CLP-NoGate")),
         "ferr_clp_vs_nogate": _mcnemar_p(_ferr_flags("LMF-CLP-NoGate"), _ferr_flags("LMF-CLP")),
         "ferr_fullgate_vs_full": _mcnemar_p(_ferr_flags("Isolated-Full"), _ferr_flags("Isolated-Full+Gate")),
@@ -1132,7 +1205,7 @@ def main() -> None:
         nargs="+",
         default=["mlx-community/Qwen3.5-4B-4bit", "mlx-community/Qwen3.5-9B-4bit"],
     )
-    ap.add_argument("--seeds", nargs="+", type=int, default=[101, 102, 103])
+    ap.add_argument("--seeds", nargs="+", type=int, default=[101, 102, 103, 104, 105])
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--only-multihop", action="store_true")
     ap.add_argument("--out", default="experiments/results/exp2_overhaul_results.json")
@@ -1169,7 +1242,7 @@ def main() -> None:
         gen = LocalMlxGenerator(m_id)
 
         if args.only_multihop and existing_out is not None and existing_rows is not None:
-            agg_a = existing_out["runs"][idx_m]["suite_a_3seed"]
+            agg_a = existing_out["runs"][idx_m].get("suite_a_5seed") or existing_out["runs"][idx_m]["suite_a_3seed"]
             suite_a_rows = existing_rows[idx_m]["suite_a_rows"]
         else:
             # 1. Suite A across 3 seeds
@@ -1204,14 +1277,15 @@ def main() -> None:
                     f"CI95={rec['answerable_ci95']} seeds={per_seed_acc[arm]} "
                     f"Cov={rec['coverage_allowed_pct']:4.1f}% "
                     f"Err(A/F)={rec['unlabelled_errors_allowed']}/{rec['unlabelled_errors_forced']} "
-                    f"LabF={rec['labelled_guesses_forced']} Tok={rec['total_tokens']} ({rec['token_ratio']}x) "
+                    f"LabF={rec['labelled_guesses_forced']} CtxChars={rec['avg_context_chars']} "
+                    f"QTok/Tot={rec['query_tokens']}/{rec['total_tokens']} ({rec['token_ratio']}x) "
                     f"Time={rec['wall_seconds']}s ({rec['wall_ratio']}x)",
                     flush=True,
                 )
 
-        # 2. Suite B: External MultiHop-RAG (COLM 2024)
-        n_ans_mh = 2 if args.smoke else 8
-        n_null_mh = 1 if args.smoke else 8
+        # 2. Suite B: External MultiHop-RAG (COLM 2024) — 80 queries (60 answerable + 20 null)
+        n_ans_mh = 2 if args.smoke else 20
+        n_null_mh = 1 if args.smoke else 20
         acl_b, docs_b, qs_b = build_multihop_rag_suite(root, seed=2026, n_per_ans_type=n_ans_mh, n_null=n_null_mh)
         print(f"  Running External MultiHop-RAG ({len(qs_b)} queries across {len(docs_b)} news articles x 7 arms)...", flush=True)
         m_b, r_b = evaluate_workload_on_model(gen, acl_b, docs_b, {}, qs_b, [])
@@ -1221,9 +1295,8 @@ def main() -> None:
             print(
                 f"  [MultiHop-RAG | {arm:18s}] Acc={rec['answerable_acc_pct']:5.1f}% "
                 f"CI95={rec['answerable_ci95']} UnansAbst={rec['unanswerable_abstention_pct']:5.1f}% "
-                f"Err(A/F)={rec['unlabelled_errors_allowed']}/{rec['unlabelled_errors_forced']} "
-                f"LabF={rec['labelled_guesses_forced']} Ingest/Tot={rec['ingest_tokens']}/{rec['total_tokens']} "
-                f"({rec['token_ratio']}x) Time={rec['wall_seconds']}s",
+                f"CtxChars={rec['avg_context_chars']} Ingest/QTok/Tot={rec['ingest_tokens']}/{rec['query_tokens']}/{rec['total_tokens']} "
+                f"({rec['token_ratio']}x; q={rec['query_token_ratio']}x) Time={rec['wall_seconds']}s",
                 flush=True,
             )
 
@@ -1231,7 +1304,7 @@ def main() -> None:
             {
                 "model_id": m_id,
                 "commit_sha": gen.commit_sha,
-                "suite_a_3seed": agg_a,
+                "suite_a_5seed": agg_a,
                 "suite_b_multihop_rag": agg_b,
                 "multihop_rag_article_count": len(docs_b),
             }

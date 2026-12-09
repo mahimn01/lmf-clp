@@ -48,6 +48,7 @@ class LocalMlxGenerator:
         system_prompt: str,
         user_prompt: str,
         max_tokens: int = 210,
+        compute_entropy: bool = False,
     ) -> GenerationOutput:
         mx = self._mx
         messages = [
@@ -83,9 +84,10 @@ class LocalMlxGenerator:
             if tok in self.eos_ids:
                 break
             out_tokens.append(tok)
-            probs = mx.exp(logprobs)
-            # Keep lazy during generation so the Metal GPU pipeline never stalls per token
-            lazy_stats.append(mx.stack([logprobs[tok], -(probs * logprobs).sum()]))
+            if compute_entropy:
+                probs = mx.exp(logprobs)
+                # Keep lazy during generation so the Metal GPU pipeline never stalls per token
+                lazy_stats.append(mx.stack([logprobs[tok], -(probs * logprobs).sum()]))
 
         evaluated = mx.stack(lazy_stats).tolist() if lazy_stats else []
         wall_ms = (time.perf_counter() - t0) * 1000.0
@@ -94,7 +96,7 @@ class LocalMlxGenerator:
             mean_lp = sum(r[0] for r in evaluated) / len(evaluated)
             mean_ent = sum(r[1] for r in evaluated) / len(evaluated)
         else:
-            mean_lp, mean_ent = -5.0, 5.0
+            mean_lp, mean_ent = 0.0, 0.0
 
         return GenerationOutput(
             text=text,

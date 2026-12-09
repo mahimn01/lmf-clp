@@ -33,12 +33,15 @@ def main() -> None:
     lines = ["% Auto-generated from committed JSON artifacts -- DO NOT EDIT BY HAND"]
 
     repo_tags = {
-        ("envoyproxy/envoy", "leaf_subsystem"): "Env",
-        ("kubernetes/kubernetes", "leaf_subsystem"): "Kube",
-        ("kubernetes/kubernetes", "inherited_root"): "KubeInh",
-        ("kubernetes-sigs/cluster-api", "leaf_subsystem"): "Capi",
-        ("kubernetes-sigs/cluster-api", "inherited_root"): "CapiInh",
-        ("knative/serving", "leaf_subsystem"): "Knat",
+        ("envoyproxy/envoy", "github_codeowners_native"): "Env",
+        ("vllm-project/vllm", "github_codeowners_native"): "Vllm",
+        ("apache/airflow", "github_codeowners_native"): "Air",
+        ("kubernetes/kubernetes", "prow_owners_inherited"): "Kube",
+        ("kubernetes-sigs/cluster-api", "prow_owners_inherited"): "Capi",
+        ("knative/serving", "prow_owners_inherited"): "Knat",
+        ("kubernetes/kubernetes", "prow_owners_leaf_only"): "KubeLeaf",
+        ("kubernetes-sigs/cluster-api", "prow_owners_leaf_only"): "CapiLeaf",
+        ("knative/serving", "prow_owners_leaf_only"): "KnatLeaf",
     }
     for r in exp1["repositories"]:
         tag = repo_tags.get((r["repo"], r["mode"]))
@@ -51,6 +54,7 @@ def main() -> None:
         lines.append(f"{p}Prs}}{{{r['multi_file_prs']}}}")
         lines.append(f"{p}EvalFiles}}{{{r['evaluated_distinct_files']}}}")
         lines.append(f"{p}RawFiles}}{{{r['raw_distinct_files']}}}")
+        lines.append(f"{p}ExpCov}}{{{r.get('explicit_rule_file_cov_pct', 100.0):.1f}}}")
         lines.append(f"{p}MeanK}}{{{r['mean_k']:.2f}}}")
         lines.append(f"{p}MeanMDoc}}{{{r['mean_m_doc']:.2f}}}")
         lines.append(f"{p}MedDoc}}{{{int(r['median_doc_audience'])}}}")
@@ -91,23 +95,22 @@ def main() -> None:
         "LMF-CLP-NoGate": "ClpNg",
         "LMF-CLP": "Clp",
     }
-    suite_tags = {
-        "suite_a_3seed": "Sa",
-        "suite_b_multihop_rag": "Mh",
-    }
-
     for run in exp2["runs"]:
         mtag = model_tags.get(run["model_id"])
         if not mtag:
             continue
         lines.append(f"\\newcommand{{\\sha{mtag}}}{{{run['commit_sha'][:8]}}}")
         lines.append(f"\\newcommand{{\\mhDocCount}}{{{run['multihop_rag_article_count']}}}")
-        for skey, stag in suite_tags.items():
+        sa_key = "suite_a_5seed" if "suite_a_5seed" in run else "suite_a_3seed"
+        for skey, stag in ((sa_key, "Sa"), ("suite_b_multihop_rag", "Mh")):
             sdata = run[skey]
             for aname, atag in arm_tags.items():
                 rec = sdata["arms"][aname]
                 p = f"\\newcommand{{\\{stag}{mtag}{atag}"
                 lo, hi = rec["answerable_ci95"]
+                q_tok = rec.get("query_tokens", rec["total_tokens"] - rec["ingest_tokens"])
+                q_tok_r = rec.get("query_token_ratio", rec["token_ratio"])
+                ctx_c = rec.get("avg_context_chars", 0.0)
                 lines.append(f"{p}Acc}}{{{rec['answerable_acc_pct']:.1f}}}")
                 lines.append(f"{p}CiLo}}{{{lo:.1f}}}")
                 lines.append(f"{p}CiHi}}{{{hi:.1f}}}")
@@ -117,8 +120,11 @@ def main() -> None:
                 lines.append(f"{p}ErrA}}{{{rec['unlabelled_errors_allowed']}}}")
                 lines.append(f"{p}ErrF}}{{{rec['unlabelled_errors_forced']}}}")
                 lines.append(f"{p}LabF}}{{{rec['labelled_guesses_forced']}}}")
+                lines.append(f"{p}CtxC}}{{{ctx_c:.0f}}}")
                 lines.append(f"{p}IngK}}{{{rec['ingest_tokens'] / 1000.0:.1f}}}")
+                lines.append(f"{p}QTokK}}{{{q_tok / 1000.0:.1f}}}")
                 lines.append(f"{p}TotK}}{{{rec['total_tokens'] / 1000.0:.1f}}}")
+                lines.append(f"{p}QTokR}}{{{q_tok_r:.2f}}}")
                 lines.append(f"{p}TokR}}{{{rec['token_ratio']:.2f}}}")
                 lines.append(f"{p}WallS}}{{{rec['wall_seconds']:.1f}}}")
                 lines.append(f"{p}WallR}}{{{rec['wall_ratio']:.2f}}}")
@@ -135,6 +141,10 @@ def main() -> None:
             lines.append(f"\\newcommand{{\\{stag}{mtag}PAccNgFull}}{{{_fmt_p(ph['acc_clp_nogate_vs_full'])}}}")
             lines.append(f"\\newcommand{{\\{stag}{mtag}PAccNgBm}}{{{_fmt_p(ph['acc_clp_nogate_vs_bm25'])}}}")
             lines.append(f"\\newcommand{{\\{stag}{mtag}PAccNgSum}}{{{_fmt_p(ph['acc_clp_nogate_vs_summary'])}}}")
+            if "acc_clp_nogate_vs_mono" in ph:
+                lines.append(f"\\newcommand{{\\{stag}{mtag}PAccNgMono}}{{{_fmt_p(ph['acc_clp_nogate_vs_mono'])}}}")
+            if "acc_bm25_vs_mono" in ph:
+                lines.append(f"\\newcommand{{\\{stag}{mtag}PAccBmMono}}{{{_fmt_p(ph['acc_bm25_vs_mono'])}}}")
             lines.append(f"\\newcommand{{\\{stag}{mtag}PFerrClpNg}}{{{_fmt_p(ph['ferr_clp_vs_nogate'])}}}")
             lines.append(f"\\newcommand{{\\{stag}{mtag}PFerrFullG}}{{{_fmt_p(ph['ferr_fullgate_vs_full'])}}}")
 

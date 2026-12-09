@@ -1,18 +1,23 @@
-"""Experiment 1: Real GitHub CODEOWNERS / Kubernetes OWNERS + Merged Multi-File PR Trace.
+"""Experiment 1: Real GitHub CODEOWNERS / Kubernetes Prow OWNERS + Merged Multi-File PR Trace.
 
 Evaluates multi-source derived-artifact audience collapse (cf. MAP-Graph, AkasicMEM),
 group-cover inclusion (Observation 1), cold-cache work ratios (Observation 2),
 Zanzibar-style scoped (p, d) epoch lease renewals under 10k-user churn, and
-pre-cache refusal timing across four production open-source repositories whose
-path-to-team rules AND team-to-user rosters are explicitly committed in git:
-  1. envoyproxy/envoy           (CODEOWNERS + SECURITY-INSIGHTS.yml + OWNERS.md)
-  2. kubernetes/kubernetes      (OWNERS + OWNERS_ALIASES)
-  3. kubernetes-sigs/cluster-api (OWNERS + OWNERS_ALIASES)
-  4. knative/serving            (OWNERS + OWNERS_ALIASES)
+pre-cache refusal timing across six production open-source repositories (720 merged
+multi-file PRs) whose path rules AND maintainer/team rosters are committed in git:
+  Native non-inheriting GitHub CODEOWNERS (last-matching rule wins):
+    1. envoyproxy/envoy            (CODEOWNERS + SECURITY-INSIGHTS.yml + OWNERS.md)
+    2. vllm-project/vllm           (.github/CODEOWNERS + docs/governance/committers.md)
+    3. apache/airflow              (.github/CODEOWNERS + global_constants.py::COMMITTERS)
+  Native ancestor-inheriting Kubernetes Prow OWNERS (with no_parent_owners opt-out):
+    4. kubernetes/kubernetes       (OWNERS + OWNERS_ALIASES)
+    5. kubernetes-sigs/cluster-api (OWNERS + OWNERS_ALIASES)
+    6. knative/serving             (OWNERS + OWNERS_ALIASES; single-team control)
 """
 
 from __future__ import annotations
 
+import ast
 import fnmatch
 import gc
 import json
@@ -178,6 +183,22 @@ def fetch_k8s_style_repo(repo: str, target_multi: int = 120) -> dict[str, Any]:
     }
 
 
+def _parse_codeowners_rules(codeowners_raw: str) -> list[dict[str, Any]]:
+    rules: list[dict[str, Any]] = []
+    for raw_line in codeowners_raw.splitlines():
+        line = raw_line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        pattern = parts[0]
+        tokens = [t for t in parts[1:] if t.startswith("@") and t.upper() != "@UNOWNED"]
+        if tokens:
+            rules.append({"pattern": pattern, "owners": tokens})
+    return rules
+
+
 def fetch_envoy_repo(target_multi: int = 120) -> dict[str, Any]:
     repo = "envoyproxy/envoy"
     head_oid, prs = fetch_merged_prs(repo, target_multi=target_multi)
@@ -194,7 +215,6 @@ def fetch_envoy_repo(target_multi: int = 120) -> dict[str, Any]:
         }
     )
 
-    # Extract section-specific handles from OWNERS.md for api/docs/security shepherds
     api_users: set[str] = set()
     docs_users: set[str] = set()
     cur_user: str | None = None
@@ -216,26 +236,61 @@ def fetch_envoy_repo(target_multi: int = 120) -> dict[str, Any]:
         "@envoyproxy/envoy-openssl-sync": [u for u in ("ggreenway", "htuch", "mattklein123", "phlax") if u in core_maint],
     }
 
-    rules: list[dict[str, Any]] = []
-    for raw_line in codeowners_raw.splitlines():
-        line = raw_line.split("#", 1)[0].strip()
-        if not line:
-            continue
-        parts = line.split()
-        if len(parts) < 2:
-            continue
-        pattern = parts[0]
-        tokens = [t for t in parts[1:] if t.startswith("@") and t.upper() != "@UNOWNED"]
-        if tokens:
-            rules.append({"pattern": pattern, "owners": tokens})
-
     return {
         "repo": repo,
         "kind": "github_codeowners",
         "head_oid": head_oid,
+        "default_team": "@envoyproxy/maintainers",
         "team_map": team_map,
         "default_maintainers": core_maint,
-        "rules": rules,
+        "rules": _parse_codeowners_rules(codeowners_raw),
+        "prs": prs,
+    }
+
+
+def fetch_vllm_repo(target_multi: int = 120) -> dict[str, Any]:
+    repo = "vllm-project/vllm"
+    head_oid, prs = fetch_merged_prs(repo, target_multi=target_multi)
+    codeowners_raw = _gh_api(f"repos/{repo}/contents/.github/CODEOWNERS?ref={head_oid}", raw=True)
+    committers_md = _gh_api(f"repos/{repo}/contents/docs/governance/committers.md?ref={head_oid}", raw=True)
+    committers = sorted({m.lower() for m in re.findall(r"https://github\.com/([A-Za-z0-9_-]+)", committers_md)})
+    return {
+        "repo": repo,
+        "kind": "github_codeowners",
+        "head_oid": head_oid,
+        "default_team": "@vllm-project/committers",
+        "team_map": {"@vllm-project/committers": committers},
+        "default_maintainers": committers,
+        "rules": _parse_codeowners_rules(codeowners_raw),
+        "prs": prs,
+    }
+
+
+def fetch_airflow_repo(target_multi: int = 120) -> dict[str, Any]:
+    repo = "apache/airflow"
+    head_oid, prs = fetch_merged_prs(repo, target_multi=target_multi)
+    codeowners_raw = _gh_api(f"repos/{repo}/contents/.github/CODEOWNERS?ref={head_oid}", raw=True)
+    constants_py = _gh_api(
+        f"repos/{repo}/contents/dev/breeze/src/airflow_breeze/global_constants.py?ref={head_oid}",
+        raw=True,
+    )
+    committers: list[str] = []
+    parsed_ast = ast.parse(constants_py)
+    for node in parsed_ast.body:
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for tgt in targets:
+                if isinstance(tgt, ast.Name) and tgt.id == "COMMITTERS" and node.value is not None:
+                    raw_list = ast.literal_eval(node.value)
+                    committers = sorted({str(u).strip().lower() for u in raw_list if u})
+    return {
+        "repo": repo,
+        "kind": "github_codeowners",
+        "head_oid": head_oid,
+        "default_team": "@apache/airflow-committers",
+        "team_map": {"@apache/airflow-committers": committers},
+        "default_maintainers": committers,
+        "rules": _parse_codeowners_rules(codeowners_raw),
         "prs": prs,
     }
 
@@ -243,52 +298,77 @@ def fetch_envoy_repo(target_multi: int = 120) -> dict[str, Any]:
 def _match_codeowners_pattern(pattern: str, filepath: str) -> bool:
     """GitHub CODEOWNERS / gitignore-style path matching."""
     fp = "/" + filepath.lstrip("/")
-    pat = pattern
-    anchored = pat.startswith("/")
-    if not anchored:
-        pat = "/**/" + pat
-    if pat.endswith("/"):
-        pat = pat + "**"
-    # Convert gitignore globs to regex
+    pat = pattern.strip()
+    if not pat:
+        return False
+    # Per GitHub CODEOWNERS spec: patterns with a non-trailing '/' are anchored at repo root;
+    # patterns with no non-trailing '/' match at any directory level.
+    stripped_trailing = pat[:-1] if pat.endswith("/") else pat
+    if pat.startswith("/"):
+        norm = pat
+    elif "/" in stripped_trailing:
+        norm = "/" + pat
+    else:
+        norm = "/**/" + pat
+
+    dir_prefix_only = norm.endswith("/")
+    if dir_prefix_only:
+        norm = norm + "**"
+    ends_with_single_wildcard = norm.endswith("/*") and not norm.endswith("/**")
+
     i = 0
     rx = ["^"]
-    while i < len(pat):
-        if pat[i : i + 3] == "/**/":
+    while i < len(norm):
+        if norm[i : i + 4] == "/**/":
             rx.append("(?:/|/.+/)")
             i += 4
-        elif pat[i : i + 2] == "**":
+        elif norm[i : i + 2] == "**":
             rx.append(".*")
             i += 2
-        elif pat[i] == "*":
+        elif norm[i] == "*":
             rx.append("[^/]*")
             i += 1
-        elif pat[i] == "?":
+        elif norm[i] == "?":
             rx.append("[^/]")
             i += 1
         else:
-            rx.append(re.escape(pat[i]))
+            rx.append(re.escape(norm[i]))
             i += 1
-    # In CODEOWNERS, `/dir/sub` without trailing slash matches both `/dir/sub` and `/dir/sub/...`
-    rx.append("(?:$|/.*$)")
+
+    # In CODEOWNERS, `/dir/*` matches direct files in `/dir` only, whereas `/dir/sub` matches `/dir/sub` and `/dir/sub/...`
+    if ends_with_single_wildcard or "*" in PurePosixPath(pat).name:
+        rx.append("$")
+    else:
+        rx.append("(?:$|/.*$)")
     return re.match("".join(rx), fp) is not None
 
 
-def _extract_k8s_tokens(owners_dict: dict[str, Any], filepath: str) -> set[str]:
+def _extract_k8s_tokens(owners_dict: dict[str, Any], filepath: str, owners_path: str = "OWNERS") -> set[str]:
     tokens: set[str] = set()
-    for key in ("approvers", "reviewers", "emeritus_approvers"):
-        if key == "emeritus_approvers":
-            continue
+    for key in ("approvers", "reviewers"):
         for item in owners_dict.get(key) or []:
             if item:
                 tokens.add(str(item).lower())
     filters = owners_dict.get("filters")
     if isinstance(filters, dict):
+        owners_dir = str(PurePosixPath(owners_path).parent)
+        if owners_dir == ".":
+            rel_path = filepath
+        else:
+            try:
+                rel_path = str(PurePosixPath(filepath).relative_to(owners_dir))
+            except ValueError:
+                rel_path = PurePosixPath(filepath).name
         fname = PurePosixPath(filepath).name
         for fpat, fbody in filters.items():
             if not isinstance(fbody, dict):
                 continue
             try:
-                matched = re.search(str(fpat), fname) is not None or fnmatch.fnmatch(fname, str(fpat))
+                matched = (
+                    re.search(str(fpat), rel_path) is not None
+                    or re.search(str(fpat), fname) is not None
+                    or fnmatch.fnmatch(fname, str(fpat))
+                )
             except re.error:
                 matched = False
             if matched:
@@ -299,14 +379,22 @@ def _extract_k8s_tokens(owners_dict: dict[str, Any], filepath: str) -> set[str]:
     return tokens
 
 
-def build_acl_for_repo(repo_data: dict[str, Any], inherit_parents: bool = False) -> tuple[InMemoryAcl, set[str]]:
+def build_acl_for_repo(
+    repo_data: dict[str, Any],
+    inherit_parents: bool = True,
+) -> tuple[InMemoryAcl, set[str], float]:
     """Build InMemoryAcl solely from committed CODEOWNERS / OWNERS + OWNERS_ALIASES."""
     acl = InMemoryAcl()
     all_files = sorted({f for pr in repo_data["prs"] for f in pr["files"]})
     named_groups: dict[str, set[str]] = {}
     all_users: set[str] = set()
+    explicit_matched_files = 0
 
     if repo_data["kind"] == "github_codeowners":
+        default_team_slug = str(
+            repo_data.get("default_team")
+            or next(iter(repo_data["team_map"].keys()))
+        ).lower()
         for team_slug, members in repo_data["team_map"].items():
             gname = f"team:{team_slug.lower()}"
             mset = {m.lower() for m in members if not m.endswith("[bot]")}
@@ -321,11 +409,12 @@ def build_acl_for_repo(repo_data: dict[str, Any], inherit_parents: bool = False)
                     last_owners = rule["owners"]
             gset: set[str] = set()
             if last_owners is None:
-                gset.add("team:@envoyproxy/maintainers")
+                gset.add(f"team:{default_team_slug}")
             else:
+                explicit_matched_files += 1
                 for tok in last_owners:
                     tl = tok.lower()
-                    if tl in repo_data["team_map"]:
+                    if tl in {k.lower() for k in repo_data["team_map"]}:
                         gset.add(f"team:{tl}")
                     else:
                         uname = tl.lstrip("@")
@@ -346,7 +435,6 @@ def build_acl_for_repo(repo_data: dict[str, Any], inherit_parents: bool = False)
 
         file_groups = {}
         for fp in all_files:
-            # Walk from deepest directory up to root
             p = PurePosixPath(fp).parent
             chain: list[tuple[str, dict[str, Any]]] = []
             while True:
@@ -355,24 +443,28 @@ def build_acl_for_repo(repo_data: dict[str, Any], inherit_parents: bool = False)
                     od = owners_files[cand]
                     chain.append((cand, od))
                     opts = od.get("options") or {}
-                    if not inherit_parents or (isinstance(opts, dict) and opts.get("no_parent_owners")):
-                        # Stop at nearest non-empty OWNERS directory when not inheriting root super-admins
-                        toks_here = _extract_k8s_tokens(od, fp)
+                    # Native Prow rule: inherit all ancestor OWNERS up to root unless no_parent_owners is true.
+                    if isinstance(opts, dict) and bool(opts.get("no_parent_owners")):
+                        break
+                    if not inherit_parents:
+                        toks_here = _extract_k8s_tokens(od, fp, cand)
                         if toks_here:
                             break
                 if str(p) == ".":
                     break
                 p = p.parent
 
-            if not chain and "OWNERS" in owners_files:
+            if chain:
+                explicit_matched_files += 1
+            elif "OWNERS" in owners_files:
                 chain = [("OWNERS", owners_files["OWNERS"])]
 
             raw_toks: set[str] = set()
-            for _, od in chain:
-                raw_toks |= _extract_k8s_tokens(od, fp)
+            for cpath, od in chain:
+                raw_toks |= _extract_k8s_tokens(od, fp, cpath)
 
             if not raw_toks and "OWNERS" in owners_files:
-                raw_toks = _extract_k8s_tokens(owners_files["OWNERS"], fp)
+                raw_toks = _extract_k8s_tokens(owners_files["OWNERS"], fp, "OWNERS")
 
             gset = set()
             for tok in raw_toks:
@@ -387,7 +479,6 @@ def build_acl_for_repo(repo_data: dict[str, Any], inherit_parents: bool = False)
                     gset.add(ug)
             file_groups[fp] = gset
 
-    # Register users and their memberships (pure named groups vs singleton user grants)
     user_to_groups: dict[str, set[str]] = {u: set() for u in all_users}
     for gname, members in named_groups.items():
         for u in members:
@@ -399,11 +490,19 @@ def build_acl_for_repo(repo_data: dict[str, Any], inherit_parents: bool = False)
         acl.set_doc_acl(fp, gs)
 
     real_team_groups = {g for g in named_groups if not g.startswith("user:")}
-    return acl, real_team_groups
+    explicit_cov_pct = round(100.0 * explicit_matched_files / max(1, len(all_files)), 2)
+    return acl, real_team_groups, explicit_cov_pct
 
 
-def evaluate_repo_ownership(repo_data: dict[str, Any], inherit_parents: bool = False) -> dict[str, Any]:
-    acl, real_team_groups = build_acl_for_repo(repo_data, inherit_parents=inherit_parents)
+def evaluate_repo_ownership(
+    repo_data: dict[str, Any],
+    inherit_parents: bool = True,
+    is_primary: bool = True,
+) -> dict[str, Any]:
+    acl, real_team_groups, explicit_cov_pct = build_acl_for_repo(
+        repo_data,
+        inherit_parents=inherit_parents,
+    )
     all_users = acl.users()
     prs = repo_data["prs"]
 
@@ -516,10 +615,18 @@ def evaluate_repo_ownership(repo_data: dict[str, Any], inherit_parents: bool = F
         for t in cdf_thresholds
     }
 
+    if repo_data["kind"] == "github_codeowners":
+        mode_name = "github_codeowners_native"
+    else:
+        mode_name = "prow_owners_inherited" if inherit_parents else "prow_owners_leaf_only"
+
     return {
         "repo": repo_data["repo"],
+        "kind": repo_data["kind"],
         "head_oid": repo_data["head_oid"][:10],
-        "mode": "inherited_root" if inherit_parents else "leaf_subsystem",
+        "mode": mode_name,
+        "is_primary": is_primary,
+        "explicit_rule_file_cov_pct": explicit_cov_pct,
         "principals": len(all_users),
         "named_teams": len(real_team_groups),
         "multi_file_prs": len(tuples_eval),
@@ -721,43 +828,73 @@ def main() -> None:
     raw_cache = root / "experiments" / "data" / "real_codeowners_prs.json"
     out_path = root / "experiments" / "results" / "exp1_codeowners_results.json"
 
+    target_order = [
+        ("envoyproxy/envoy", lambda: fetch_envoy_repo(target_multi=120)),
+        ("vllm-project/vllm", lambda: fetch_vllm_repo(target_multi=120)),
+        ("apache/airflow", lambda: fetch_airflow_repo(target_multi=120)),
+        ("kubernetes/kubernetes", lambda: fetch_k8s_style_repo("kubernetes/kubernetes", target_multi=120)),
+        ("kubernetes-sigs/cluster-api", lambda: fetch_k8s_style_repo("kubernetes-sigs/cluster-api", target_multi=120)),
+        ("knative/serving", lambda: fetch_k8s_style_repo("knative/serving", target_multi=120)),
+    ]
+
+    existing_by_repo: dict[str, dict[str, Any]] = {}
     if raw_cache.exists():
         print(f"Loading cached GitHub CODEOWNERS/OWNERS snapshot from {raw_cache}")
-        repos_raw = json.loads(raw_cache.read_text(encoding="utf-8"))
-    else:
-        print("Fetching real CODEOWNERS / OWNERS + merged PRs from GitHub...")
-        repos_raw = [
-            fetch_envoy_repo(target_multi=120),
-            fetch_k8s_style_repo("kubernetes/kubernetes", target_multi=120),
-            fetch_k8s_style_repo("kubernetes-sigs/cluster-api", target_multi=120),
-            fetch_k8s_style_repo("knative/serving", target_multi=120),
-        ]
+        for item in json.loads(raw_cache.read_text(encoding="utf-8")):
+            existing_by_repo[item["repo"]] = item
+
+    updated = False
+    repos_raw: list[dict[str, Any]] = []
+    for repo_name, fetcher in target_order:
+        if repo_name in existing_by_repo:
+            rd = existing_by_repo[repo_name]
+            if rd.get("kind") == "github_codeowners" and "default_team" not in rd:
+                rd["default_team"] = "@envoyproxy/maintainers"
+                updated = True
+            repos_raw.append(rd)
+        else:
+            print(f"Fetching {repo_name} CODEOWNERS/OWNERS + 120 merged multi-file PRs...")
+            repos_raw.append(fetcher())
+            updated = True
+
+    if updated or not raw_cache.exists():
         raw_cache.parent.mkdir(parents=True, exist_ok=True)
         raw_cache.write_text(json.dumps(repos_raw, indent=2), encoding="utf-8")
-        print(f"Saved raw snapshot to {raw_cache}")
+        print(f"Saved 6-repository snapshot ({sum(len(r['prs']) for r in repos_raw)} PRs) to {raw_cache}")
 
     evals = []
+    print("\n=== PRIMARY NATIVE OWNERSHIP SEMANTICS ===")
     for rd in repos_raw:
-        res_leaf = evaluate_repo_ownership(rd, inherit_parents=False)
-        evals.append(res_leaf)
+        if rd["kind"] == "github_codeowners":
+            res_p = evaluate_repo_ownership(rd, inherit_parents=False, is_primary=True)
+        else:
+            res_p = evaluate_repo_ownership(rd, inherit_parents=True, is_primary=True)
+        evals.append(res_p)
         print(
-            f"[{res_leaf['repo']} | leaf] PRs={res_leaf['multi_file_prs']} "
-            f"files={res_leaf['evaluated_distinct_files']}/{res_leaf['raw_distinct_files']} "
-            f"med_doc={res_leaf['median_doc_audience']} -> med_meet={res_leaf['median_meet_audience']} "
-            f"empty_meet={res_leaf['empty_meet_pr_pct']}% | "
-            f"Weighted <=3: Mono={res_leaf['mono_narrow_weighted_pct']}% "
-            f"Cover={res_leaf['cover_narrow_weighted_pct']}% "
-            f"M1={res_leaf['doc_floor_m1_weighted_pct']}% "
-            f"M2(0.15)={res_leaf['lmf_m2_weighted_pct_by_rho']['0.15']}%"
+            f"[{res_p['repo']} | {res_p['mode']}] PRs={res_p['multi_file_prs']} "
+            f"files={res_p['evaluated_distinct_files']}/{res_p['raw_distinct_files']} "
+            f"(explicit_cov={res_p['explicit_rule_file_cov_pct']}%) "
+            f"med_doc={res_p['median_doc_audience']} -> med_meet={res_p['median_meet_audience']} "
+            f"empty_meet={res_p['empty_meet_pr_pct']}% | "
+            f"Weighted <=3: Mono={res_p['mono_narrow_weighted_pct']}% "
+            f"Cover={res_p['cover_narrow_weighted_pct']}% "
+            f"M1={res_p['doc_floor_m1_weighted_pct']}% "
+            f"M2(0.15)={res_p['lmf_m2_weighted_pct_by_rho']['0.15']}%"
         )
+
+    print("\n=== SENSITIVITY: PROW OWNERS WITHOUT ANCESTOR INHERITANCE (LEAF-ONLY) ===")
+    for rd in repos_raw:
         if rd["kind"] == "k8s_owners":
-            res_inh = evaluate_repo_ownership(rd, inherit_parents=True)
-            evals.append(res_inh)
+            res_s = evaluate_repo_ownership(rd, inherit_parents=False, is_primary=False)
+            evals.append(res_s)
             print(
-                f"  [{res_inh['repo']} | inherited-root] "
-                f"med_doc={res_inh['median_doc_audience']} -> med_meet={res_inh['median_meet_audience']} "
-                f"Weighted <=3: Mono={res_inh['mono_narrow_weighted_pct']}% "
-                f"M1={res_inh['doc_floor_m1_weighted_pct']}%"
+                f"[{res_s['repo']} | {res_s['mode']}] "
+                f"med_doc={res_s['median_doc_audience']} -> med_meet={res_s['median_meet_audience']} "
+                f"empty_meet={res_s['empty_meet_pr_pct']}% | "
+                f"Weighted <=3: Mono={res_s['mono_narrow_weighted_pct']}% "
+                f"Cover={res_s['cover_narrow_weighted_pct']}% "
+                f"M1={res_s['doc_floor_m1_weighted_pct']}% "
+                f"M2(0.15)={res_s['lmf_m2_weighted_pct_by_rho']['0.15']}%"
             )
 
     micro = run_refusal_and_epoch_microbenchmarks()

@@ -255,21 +255,44 @@ def select_bm25_window(
     view: MergedLedgerView,
     question_text: str,
     max_chunks: int = 6,
+    max_context_chars: int | None = None,
 ) -> WorkingWindow:
-    """Select top-k entitled chunks via Okapi BM25 (standard security-trimmed chunk RAG)."""
+    """Select top entitled chunks via Okapi BM25, optionally bounded to a matched character budget."""
     spans = list(view.spans)
+    rank_limit = len(spans) if max_context_chars is not None else max_chunks
     ranked = bm25_rank_indices(
         question_text,
         [f"{s.doc_id} {s.text}" for s in spans],
-        top_k=max_chunks,
+        top_k=max(1, min(len(spans), rank_limit)) if spans else 0,
     )
-    chosen = [spans[idx] for _, idx in ranked]
+    candidates = [spans[idx] for _, idx in ranked]
+    chosen: list[AddressedSpan] = []
     aliases: list[tuple[str, str]] = []
     blocks: list[str] = []
-    for i, sp in enumerate(chosen, start=1):
-        alias = f"@{i}"
+    cur_chars = 0
+
+    for sp in candidates:
+        if len(chosen) >= max_chunks:
+            break
+        alias = f"@{len(chosen) + 1}"
+        blk = f"[{alias}] (doc: {sp.doc_id}@{sp.version})\n{sp.text}"
+        if max_context_chars is not None and blocks:
+            new_chars = cur_chars + 2 + len(blk)
+            if new_chars > max_context_chars:
+                # Nearest-target rule avoids downward quantization bias on coarser chunks
+                if (new_chars - max_context_chars) < (max_context_chars - cur_chars):
+                    chosen.append(sp)
+                    aliases.append((alias, sp.span_id))
+                    blocks.append(blk)
+                    cur_chars = new_chars
+                break
+            cur_chars = new_chars
+        else:
+            cur_chars = (cur_chars + 2 + len(blk)) if blocks else len(blk)
+        chosen.append(sp)
         aliases.append((alias, sp.span_id))
-        blocks.append(f"[{alias}] (doc: {sp.doc_id}@{sp.version})\n{sp.text}")
+        blocks.append(blk)
+
     return WorkingWindow(
         queried_targets=(),
         exact_hits=(),

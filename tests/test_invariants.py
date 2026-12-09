@@ -346,3 +346,25 @@ def test_bm25_subtokenization_multi_operand_gate_and_fulltext_gate() -> None:
     )
     v_bad = verify_compositional_answer(bad_unquoted, ft_view, ft_win)
     assert not v_bad.passed and v_bad.reason == "invalid_or_unquoted_expr"
+
+
+def test_matched_context_budget_between_bm25_and_clp_windows() -> None:
+    from lmf_clp import build_bm25_document_chunks, join_bm25_document_chunks, select_bm25_window
+    from lmf_clp.store import Part
+
+    paragraphs = [
+        f"Paragraph {i} discusses subsystem latency telemetry, regional quorum routing, and batch worker throughput limits across cluster nodes."
+        for i in range(1, 22)
+    ]
+    doc_txt = "Title: Regional Telemetry Report\nSource: Ops Desk | Category: systems\n\n" + "\n\n".join(paragraphs)
+    b_part = Part("report.txt", 1, build_bm25_document_chunks("report.txt", 1, doc_txt).to_bytes())
+    c_part = Part("report.txt", 1, build_document_ledger("report.txt", 1, doc_txt).to_bytes())
+    b_view = MergedLedgerView.from_bytes(join_bm25_document_chunks("bm25", [b_part]))
+    c_view = MergedLedgerView.from_bytes(join_document_ledgers("clp", [c_part]))
+
+    budget = 1800
+    b_win = select_bm25_window(b_view, "What are the regional quorum routing and batch worker throughput limits?", max_chunks=16, max_context_chars=budget)
+    c_win = select_working_window(c_view, "What are the regional quorum routing and batch worker throughput limits?", max_spans=24, include_certificates=False, max_context_chars=budget)
+    assert abs(len(b_win.formatted_context) - budget) <= 450
+    assert abs(len(c_win.formatted_context) - budget) <= 300
+    assert abs(len(b_win.formatted_context) - len(c_win.formatted_context)) <= 450
