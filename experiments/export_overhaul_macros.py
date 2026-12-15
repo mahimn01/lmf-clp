@@ -34,8 +34,14 @@ def main() -> None:
 
     repo_tags = {
         ("envoyproxy/envoy", "github_codeowners_native"): "Env",
+        ("envoyproxy/envoy", "github_codeowners_pattern_union"): "EnvPat",
+        ("envoyproxy/envoy", "github_codeowners_root_inherited"): "EnvInh",
         ("vllm-project/vllm", "github_codeowners_native"): "Vllm",
+        ("vllm-project/vllm", "github_codeowners_pattern_union"): "VllmPat",
+        ("vllm-project/vllm", "github_codeowners_root_inherited"): "VllmInh",
         ("apache/airflow", "github_codeowners_native"): "Air",
+        ("apache/airflow", "github_codeowners_pattern_union"): "AirPat",
+        ("apache/airflow", "github_codeowners_root_inherited"): "AirInh",
         ("kubernetes/kubernetes", "prow_owners_inherited"): "Kube",
         ("kubernetes-sigs/cluster-api", "prow_owners_inherited"): "Capi",
         ("knative/serving", "prow_owners_inherited"): "Knat",
@@ -55,6 +61,7 @@ def main() -> None:
         lines.append(f"{p}EvalFiles}}{{{r['evaluated_distinct_files']}}}")
         lines.append(f"{p}RawFiles}}{{{r['raw_distinct_files']}}}")
         lines.append(f"{p}ExpCov}}{{{r.get('explicit_rule_file_cov_pct', 100.0):.1f}}}")
+        lines.append(f"{p}RMin}}{{{r.get('rmin_retention_weighted_pct', 100.0):.1f}}}")
         lines.append(f"{p}MeanK}}{{{r['mean_k']:.2f}}}")
         lines.append(f"{p}MeanMDoc}}{{{r['mean_m_doc']:.2f}}}")
         lines.append(f"{p}MedDoc}}{{{int(r['median_doc_audience'])}}}")

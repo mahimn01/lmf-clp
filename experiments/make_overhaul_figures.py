@@ -33,51 +33,37 @@ def main() -> None:
         }
     )
 
-    # Figure 1: (a) Empirical Audience-Size CDF on envoyproxy/envoy (CODEOWNERS),
-    #           (b) 720 Merged PRs Across 6 Public Repos Under Native Ownership Semantics (+ Leaf-Only Sensitivity)
+    # Figure 1: (a) 6-Repository Tuple-Intersection Audience CDFs Under Native Ownership Rules,
+    #           (b) 720 Merged PRs Across 6 Public Repos With Symmetric Inheritance Counterfactuals
     exp1 = json.loads(exp1_path.read_text(encoding="utf-8"))
     primary_repos = {r["repo"]: r for r in exp1["repositories"] if r.get("is_primary")}
+    pat_union = {r["repo"]: r for r in exp1["repositories"] if r["mode"] == "github_codeowners_pattern_union"}
+    root_inh = {r["repo"]: r for r in exp1["repositories"] if r["mode"] == "github_codeowners_root_inherited"}
     leaf_sens = {r["repo"]: r for r in exp1["repositories"] if r["mode"] == "prow_owners_leaf_only"}
 
-    fig1, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.5, 2.22), constrained_layout=True)
+    fig1, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.5, 2.26), constrained_layout=True)
 
-    env = primary_repos["envoyproxy/envoy"]
     taus = [0, 1, 2, 3, 5, 10, 15, 20, 30]
-    cdf_mono = [env["cdf_mono_weighted_pct"][str(t)] for t in taus]
-    cdf_cover = [env["cdf_cover_weighted_pct"][str(t)] for t in taus]
-    cdf_doc = [env["cdf_doc_weighted_pct"][str(t)] for t in taus]
-    cdf_lmf = [(d + 0.15 * m) / 1.15 for d, m in zip(cdf_doc, cdf_mono)]
+    cdf_specs = [
+        ("vllm-project/vllm", "vLLM (CODEOWNERS)", "#b2182b", "-", "o"),
+        ("envoyproxy/envoy", "Envoy (CODEOWNERS)", "#e66101", "-", "s"),
+        ("apache/airflow", "Airflow (CODEOWNERS)", "#c58b00", "-", "^"),
+        ("kubernetes/kubernetes", "K8s (Prow OWNERS)", "#1f78b4", "--", "D"),
+        ("kubernetes-sigs/cluster-api", "Cluster-API (Prow)", "#2b8cbe", "-.", "v"),
+        ("knative/serving", "Knative (Prow 1-team)", "#2ca25f", ":", "P"),
+    ]
+    for r_key, lbl, col, ls, mk in cdf_specs:
+        ys = [primary_repos[r_key]["cdf_mono_weighted_pct"][str(t)] for t in taus]
+        ax1.plot(taus, ys, marker=mk, markersize=3.2, linewidth=1.2, linestyle=ls, color=col, label=lbl)
 
-    ax1.plot(taus, cdf_cover, marker="s", markersize=3.3, linewidth=1.1, color="#8c564b", label="Named-team cover")
-    ax1.plot(taus, cdf_mono, marker="o", markersize=3.5, linewidth=1.3, color="#d62728", label="Tuple intersection (Mono)")
-    ax1.plot(
-        taus,
-        cdf_doc,
-        marker=".",
-        markersize=3.8,
-        linewidth=1.2,
-        linestyle="-",
-        color="#2ca02c",
-        label=r"LMF $M_1$ ($\rho=0$)",
-    )
-    ax1.plot(
-        taus,
-        cdf_lmf,
-        marker="^",
-        markersize=3.5,
-        linewidth=1.1,
-        linestyle="--",
-        color="#1f77b4",
-        label=r"LMF $M_2$ ($\rho=0.15$)",
-    )
     ax1.axvline(3.0, color="#666666", linestyle="--", linewidth=0.8)
-    ax1.set_xlabel(r"Authorized audience size threshold $\tau$")
+    ax1.set_xlabel(r"Tuple-intersection audience threshold $\tau$")
     ax1.set_ylabel(r"Arity-weighted work $\leq \tau$ (%)")
-    ax1.set_title("(a) Audience CDF: envoyproxy/envoy")
+    ax1.set_title("(a) Native tuple-audience CDF (all 6 repos)")
     ax1.set_xlim(-0.5, 30.5)
-    ax1.set_ylim(0, 103)
+    ax1.set_ylim(0, 104)
     ax1.grid(True, alpha=0.25)
-    ax1.legend(loc="lower right", frameon=True, fontsize=6.2)
+    ax1.legend(loc="lower right", frameon=True, fontsize=5.5)
 
     repo_order = [
         ("vllm-project/vllm", "vLLM"),
@@ -93,39 +79,58 @@ def main() -> None:
     m1_bars = [primary_repos[r]["doc_floor_m1_weighted_pct"] for r, _ in repo_order]
     m2_bars = [primary_repos[r]["lmf_m2_weighted_pct_by_rho"]["0.15"] for r, _ in repo_order]
 
-    ax2.bar(x - w, mono_bars, width=w, color="#d62728", alpha=0.88, label="Tuple intersection (native)")
+    ax2.bar(x - w, mono_bars, width=w, color="#d62728", alpha=0.88, label="Tuple meet (native)")
     ax2.bar(x, m1_bars, width=w, color="#2ca02c", alpha=0.88, label=r"LMF $M_1$ ($\rho=0$)")
     ax2.bar(x + w, m2_bars, width=w, color="#1f77b4", alpha=0.88, label=r"LMF $M_2$ ($\rho=0.15$)")
 
-    # Overlay hollow diamonds for Prow leaf-only (no-inheritance) sensitivity on K8s, Cluster-API, Knative
+    # Symmetric counterfactuals on GitHub CODEOWNERS (x=0,1,2) and Prow OWNERS (x=3,4,5)
+    co_repos = ["vllm-project/vllm", "envoyproxy/envoy", "apache/airflow"]
+    co_x = [0 - w, 1 - w, 2 - w]
+    ax2.scatter(
+        co_x,
+        [pat_union[r]["mono_narrow_weighted_pct"] for r in co_repos],
+        marker="s",
+        s=24,
+        facecolors="none",
+        edgecolors="#542788",
+        linewidths=1.2,
+        zorder=6,
+        label="CODEOWNERS pattern-union",
+    )
+    ax2.scatter(
+        co_x,
+        [root_inh[r]["mono_narrow_weighted_pct"] for r in co_repos],
+        marker="v",
+        s=26,
+        color="#542788",
+        zorder=6,
+        label="CODEOWNERS + root inherit",
+    )
+
+    prow_repos = ["kubernetes/kubernetes", "kubernetes-sigs/cluster-api", "knative/serving"]
     sens_x = [3 - w, 4 - w, 5 - w]
-    sens_y = [
-        leaf_sens["kubernetes/kubernetes"]["mono_narrow_weighted_pct"],
-        leaf_sens["kubernetes-sigs/cluster-api"]["mono_narrow_weighted_pct"],
-        leaf_sens["knative/serving"]["mono_narrow_weighted_pct"],
-    ]
     ax2.scatter(
         sens_x,
-        sens_y,
+        [leaf_sens[r]["mono_narrow_weighted_pct"] for r in prow_repos],
         marker="D",
-        s=26,
+        s=25,
         facecolors="none",
         edgecolors="#7f0000",
         linewidths=1.25,
         zorder=6,
-        label="Leaf-only OWNERS sens.",
+        label="Prow leaf-only (no inherit)",
     )
     ax2.axvline(2.5, color="#777777", linestyle=":", linewidth=0.95)
-    ax2.text(1.0, 106.5, "GitHub CODEOWNERS", ha="center", va="top", fontsize=6.2, color="#333333")
-    ax2.text(4.0, 106.5, "Prow OWNERS", ha="center", va="top", fontsize=6.2, color="#333333")
+    ax2.text(1.0, 107.0, "GitHub CODEOWNERS", ha="center", va="top", fontsize=6.1, color="#333333")
+    ax2.text(4.0, 107.0, "Prow OWNERS", ha="center", va="top", fontsize=6.1, color="#333333")
     ax2.set_xticks(x)
-    ax2.set_xticklabels([lbl for _, lbl in repo_order], fontsize=6.5)
+    ax2.set_xticklabels([lbl for _, lbl in repo_order], fontsize=6.4)
     ax2.set_ylabel(r"Narrow work ($\leq 3$ users, %)")
-    ax2.set_title("(b) 720 merged PRs across 6 public repos")
-    ax2.set_ylim(0, 110)
+    ax2.set_title("(b) Symmetric inheritance & LMF (720 PRs)")
+    ax2.set_ylim(-4, 111)
     ax2.set_yticks([0, 20, 40, 60, 80, 100])
     ax2.grid(True, axis="y", alpha=0.25)
-    ax2.legend(loc="center right", bbox_to_anchor=(0.995, 0.34), frameon=True, fontsize=5.6)
+    ax2.legend(loc="center right", bbox_to_anchor=(0.998, 0.345), frameon=True, fontsize=4.85, labelspacing=0.28)
 
     fig1.savefig(out_dir / "fig1_acl_sharing.pdf")
     plt.close(fig1)
@@ -136,7 +141,7 @@ def main() -> None:
         runs = exp2["runs"]
         run_9b = runs[-1]
         sa_key = "suite_a_5seed" if "suite_a_5seed" in run_9b else "suite_a_3seed"
-        fig2, (bx1, bx2) = plt.subplots(1, 2, figsize=(6.5, 2.18), constrained_layout=True)
+        fig2, (bx1, bx2) = plt.subplots(1, 2, figsize=(6.5, 1.98), constrained_layout=True)
 
         colors = {
             "Isolated-Full": "#5f6368",
@@ -182,7 +187,7 @@ def main() -> None:
                 )
             panel_ax.set_xlabel("Relative total LLM tokens (ingest + query)")
             if panel_ax is bx1:
-                panel_ax.set_ylabel("Answerable accuracy (%, 95% CI)")
+                panel_ax.set_ylabel("Answerable accuracy (%)")
                 panel_ax.legend(loc="lower right", frameon=True, fontsize=6.0, ncol=2)
             panel_ax.set_title(title_str)
             panel_ax.grid(True, alpha=0.25)

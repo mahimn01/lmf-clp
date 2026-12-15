@@ -382,8 +382,12 @@ def _extract_k8s_tokens(owners_dict: dict[str, Any], filepath: str, owners_path:
 def build_acl_for_repo(
     repo_data: dict[str, Any],
     inherit_parents: bool = True,
+    codeowners_mode: str = "native_last_match",
 ) -> tuple[InMemoryAcl, set[str], float]:
-    """Build InMemoryAcl solely from committed CODEOWNERS / OWNERS + OWNERS_ALIASES."""
+    """Build InMemoryAcl solely from committed CODEOWNERS / OWNERS + OWNERS_ALIASES.
+
+    codeowners_mode in {"native_last_match", "pattern_union", "root_inherited"}.
+    """
     acl = InMemoryAcl()
     all_files = sorted({f for pr in repo_data["prs"] for f in pr["files"]})
     named_groups: dict[str, set[str]] = {}
@@ -395,6 +399,7 @@ def build_acl_for_repo(
             repo_data.get("default_team")
             or next(iter(repo_data["team_map"].keys()))
         ).lower()
+        team_keys_low = {k.lower() for k in repo_data["team_map"]}
         for team_slug, members in repo_data["team_map"].items():
             gname = f"team:{team_slug.lower()}"
             mset = {m.lower() for m in members if not m.endswith("[bot]")}
@@ -403,26 +408,31 @@ def build_acl_for_repo(
 
         file_groups: dict[str, set[str]] = {}
         for fp in all_files:
-            last_owners: list[str] | None = None
+            matched_rules: list[list[str]] = []
             for rule in repo_data["rules"]:
                 if _match_codeowners_pattern(rule["pattern"], fp):
-                    last_owners = rule["owners"]
+                    matched_rules.append(rule["owners"])
             gset: set[str] = set()
-            if last_owners is None:
+            if codeowners_mode == "root_inherited":
+                # Prow-style root super-group + union of all matching ancestor/path patterns
+                gset.add(f"team:{default_team_slug}")
+            if not matched_rules:
                 gset.add(f"team:{default_team_slug}")
             else:
                 explicit_matched_files += 1
-                for tok in last_owners:
-                    tl = tok.lower()
-                    if tl in {k.lower() for k in repo_data["team_map"]}:
-                        gset.add(f"team:{tl}")
-                    else:
-                        uname = tl.lstrip("@")
-                        if not uname.endswith("[bot]"):
-                            ug = f"user:{uname}"
-                            named_groups.setdefault(ug, {uname})
-                            all_users.add(uname)
-                            gset.add(ug)
+                selected_lists = [matched_rules[-1]] if codeowners_mode == "native_last_match" else matched_rules
+                for owner_list in selected_lists:
+                    for tok in owner_list:
+                        tl = tok.lower()
+                        if tl in team_keys_low:
+                            gset.add(f"team:{tl}")
+                        else:
+                            uname = tl.lstrip("@")
+                            if not uname.endswith("[bot]"):
+                                ug = f"user:{uname}"
+                                named_groups.setdefault(ug, {uname})
+                                all_users.add(uname)
+                                gset.add(ug)
             file_groups[fp] = gset
     else:
         aliases: dict[str, list[str]] = repo_data["aliases"]
@@ -498,10 +508,12 @@ def evaluate_repo_ownership(
     repo_data: dict[str, Any],
     inherit_parents: bool = True,
     is_primary: bool = True,
+    codeowners_mode: str = "native_last_match",
 ) -> dict[str, Any]:
     acl, real_team_groups, explicit_cov_pct = build_acl_for_repo(
         repo_data,
         inherit_parents=inherit_parents,
+        codeowners_mode=codeowners_mode,
     )
     all_users = acl.users()
     prs = repo_data["prs"]
@@ -530,6 +542,7 @@ def evaluate_repo_ownership(
     meet_aud_sizes_per_pr: list[int] = []
     meet_aud_sizes_weighted: list[int] = []
     cover_aud_sizes_weighted: list[int] = []
+    rmin_ratios_weighted: list[float] = []
     cover_subset_holds = 0
 
     seen_mono_tuples: set[tuple[str, ...]] = set()
@@ -552,9 +565,12 @@ def evaluate_repo_ownership(
 
         meet_sz = len(meet)
         cover_sz = len(team_cover)
+        min_doc_sz = min(len(doc_aud[d]) for d in ft)
+        rmin = (meet_sz / min_doc_sz) if min_doc_sz > 0 else 0.0
         meet_aud_sizes_per_pr.append(meet_sz)
         meet_aud_sizes_weighted.extend([meet_sz] * k)
         cover_aud_sizes_weighted.extend([cover_sz] * k)
+        rmin_ratios_weighted.extend([rmin] * k)
 
         for d in ft:
             da = doc_aud[d]
@@ -616,9 +632,16 @@ def evaluate_repo_ownership(
     }
 
     if repo_data["kind"] == "github_codeowners":
-        mode_name = "github_codeowners_native"
+        if codeowners_mode == "native_last_match":
+            mode_name = "github_codeowners_native"
+        elif codeowners_mode == "pattern_union":
+            mode_name = "github_codeowners_pattern_union"
+        else:
+            mode_name = "github_codeowners_root_inherited"
     else:
         mode_name = "prow_owners_inherited" if inherit_parents else "prow_owners_leaf_only"
+
+    rmin_weighted_pct = round(100.0 * sum(rmin_ratios_weighted) / max(1, total_units), 2)
 
     return {
         "repo": repo_data["repo"],
@@ -627,6 +650,7 @@ def evaluate_repo_ownership(
         "mode": mode_name,
         "is_primary": is_primary,
         "explicit_rule_file_cov_pct": explicit_cov_pct,
+        "rmin_retention_weighted_pct": rmin_weighted_pct,
         "principals": len(all_users),
         "named_teams": len(real_team_groups),
         "multi_file_prs": len(tuples_eval),
@@ -866,35 +890,39 @@ def main() -> None:
     print("\n=== PRIMARY NATIVE OWNERSHIP SEMANTICS ===")
     for rd in repos_raw:
         if rd["kind"] == "github_codeowners":
-            res_p = evaluate_repo_ownership(rd, inherit_parents=False, is_primary=True)
+            res_p = evaluate_repo_ownership(rd, inherit_parents=False, is_primary=True, codeowners_mode="native_last_match")
         else:
             res_p = evaluate_repo_ownership(rd, inherit_parents=True, is_primary=True)
         evals.append(res_p)
         print(
             f"[{res_p['repo']} | {res_p['mode']}] PRs={res_p['multi_file_prs']} "
             f"files={res_p['evaluated_distinct_files']}/{res_p['raw_distinct_files']} "
-            f"(explicit_cov={res_p['explicit_rule_file_cov_pct']}%) "
-            f"med_doc={res_p['median_doc_audience']} -> med_meet={res_p['median_meet_audience']} "
-            f"empty_meet={res_p['empty_meet_pr_pct']}% | "
-            f"Weighted <=3: Mono={res_p['mono_narrow_weighted_pct']}% "
-            f"Cover={res_p['cover_narrow_weighted_pct']}% "
-            f"M1={res_p['doc_floor_m1_weighted_pct']}% "
-            f"M2(0.15)={res_p['lmf_m2_weighted_pct_by_rho']['0.15']}%"
+            f"med={res_p['median_doc_audience']}->{res_p['median_meet_audience']} "
+            f"empty={res_p['empty_meet_pr_pct']}% R_min={res_p['rmin_retention_weighted_pct']}% | "
+            f"<=3: Mono={res_p['mono_narrow_weighted_pct']}% Cover={res_p['cover_narrow_weighted_pct']}% "
+            f"M1={res_p['doc_floor_m1_weighted_pct']}% M2={res_p['lmf_m2_weighted_pct_by_rho']['0.15']}%"
         )
 
-    print("\n=== SENSITIVITY: PROW OWNERS WITHOUT ANCESTOR INHERITANCE (LEAF-ONLY) ===")
+    print("\n=== SYMMETRIC COUNTERFACTUALS: ADDING INHERITANCE TO CODEOWNERS / REMOVING FROM PROW ===")
     for rd in repos_raw:
-        if rd["kind"] == "k8s_owners":
+        if rd["kind"] == "github_codeowners":
+            for cmode in ("pattern_union", "root_inherited"):
+                res_c = evaluate_repo_ownership(rd, inherit_parents=True, is_primary=False, codeowners_mode=cmode)
+                evals.append(res_c)
+                print(
+                    f"[{res_c['repo']} | {res_c['mode']}] "
+                    f"med={res_c['median_doc_audience']}->{res_c['median_meet_audience']} "
+                    f"empty={res_c['empty_meet_pr_pct']}% R_min={res_c['rmin_retention_weighted_pct']}% | "
+                    f"<=3: Mono={res_c['mono_narrow_weighted_pct']}% M1={res_c['doc_floor_m1_weighted_pct']}%"
+                )
+        else:
             res_s = evaluate_repo_ownership(rd, inherit_parents=False, is_primary=False)
             evals.append(res_s)
             print(
                 f"[{res_s['repo']} | {res_s['mode']}] "
-                f"med_doc={res_s['median_doc_audience']} -> med_meet={res_s['median_meet_audience']} "
-                f"empty_meet={res_s['empty_meet_pr_pct']}% | "
-                f"Weighted <=3: Mono={res_s['mono_narrow_weighted_pct']}% "
-                f"Cover={res_s['cover_narrow_weighted_pct']}% "
-                f"M1={res_s['doc_floor_m1_weighted_pct']}% "
-                f"M2(0.15)={res_s['lmf_m2_weighted_pct_by_rho']['0.15']}%"
+                f"med={res_s['median_doc_audience']}->{res_s['median_meet_audience']} "
+                f"empty={res_s['empty_meet_pr_pct']}% R_min={res_s['rmin_retention_weighted_pct']}% | "
+                f"<=3: Mono={res_s['mono_narrow_weighted_pct']}% M1={res_s['doc_floor_m1_weighted_pct']}%"
             )
 
     micro = run_refusal_and_epoch_microbenchmarks()

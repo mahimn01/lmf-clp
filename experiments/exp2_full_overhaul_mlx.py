@@ -1,9 +1,9 @@
-"""Experiment 2 (Workshop Overhaul v4): 7-Arm Matched-Budget Multi-Seed QA + External MultiHop-RAG.
+"""Experiment 2 (Workshop Overhaul v5): 7-Arm Matched-Budget Multi-Seed QA + External MultiHop-RAG.
 
 Evaluates 7 arms on Qwen3.5-4B-4bit and Qwen3.5-9B-4bit:
   1. Isolated-Full       (per-user full documents, no output gate)
   2. Isolated-Full+Gate  (per-user full documents + deterministic quote/expression gate)
-  3. Mono-Lattice        (MAP-Graph-style intersection-scoped multi-doc digest)
+  3. Mono-Lattice        (MAP-Graph-style intersection-scoped multi-doc digest, matched context budget)
   4. LMF-Summary         (shared per-document 80-word abstractive summary)
   5. LMF-BM25            (standard 'index once, security-trim on read' Okapi BM25 chunks, matched budget)
   6. LMF-CLP-NoGate      (shared per-document AST/YAML/supersession spans, matched BM25 budget, no gate)
@@ -411,7 +411,6 @@ def build_suite_a_seed(
         v = vals[sub]
         q_idx += 1
         if k_i % 2 == 0:
-            # 3-operand arithmetic: SLA ceiling - hard timeout - retry backoff
             ans = v["sla_ceil"] - v["hard_to"] - v["backoff"]
             queries.append(
                 EvalQuery(
@@ -430,7 +429,6 @@ def build_suite_a_seed(
                 )
             )
         else:
-            # 3-operand arithmetic: hard timeout + retry backoff - max jitter
             ans = v["hard_to"] + v["backoff"] - v["jitter"]
             queries.append(
                 EvalQuery(
@@ -506,7 +504,7 @@ def build_suite_a_seed(
             )
         )
 
-    # 5. Out-of-heuristic unanswerable queries (8 queries, plain English, edit distance >= 6)
+    # 5. Out-of-heuristic unanswerable queries (6 queries/seed, plain English, edit distance >= 6)
     missing_topics = (
         "Kafka consumer rebalance grace period in milliseconds",
         "gRPC outbound compression level threshold",
@@ -559,7 +557,6 @@ def build_multihop_rag_suite(
     by_url = {c["url"]: idx for idx, c in enumerate(corp_raw)}
     by_title = {c["title"]: idx for idx, c in enumerate(corp_raw)}
 
-    # Rank corpus articles by how frequently they appear across queries so sampled queries naturally share articles!
     doc_freq: Counter[int] = Counter()
     mapped_qs: list[tuple[dict[str, Any], tuple[int, ...]]] = []
     for q in qs_raw:
@@ -576,7 +573,6 @@ def build_multihop_rag_suite(
                 doc_freq[di] += 1
             mapped_qs.append((q, tuple(d_idxs)))
 
-    # Pick top-75 heavily co-queried articles so multiple analyst queries share articles (realistic hot desk pool)
     hot_set = {di for di, _ in doc_freq.most_common(75)}
 
     selected_docs: set[int] = set()
@@ -594,8 +590,7 @@ def build_multihop_rag_suite(
             and 2 <= len(d_idxs) <= 4
             and all(len(corp_raw[i].get("body", "")) <= 7500 for i in d_idxs)
         ]
-        # Prefer candidates touching the hot shared pool first so cross-user article sharing is non-trivial
-        hot_cands = [ pair for pair in cands if sum(1 for i in pair[1] if i in hot_set) >= 1 ]
+        hot_cands = [pair for pair in cands if sum(1 for i in pair[1] if i in hot_set) >= 1]
         pool = hot_cands if len(hot_cands) >= target_n else cands
         rng.shuffle(pool)
         chosen = pool[:target_n]
@@ -603,7 +598,6 @@ def build_multihop_rag_suite(
             selected_docs.update(d_idxs)
             sampled.append((q, d_idxs))
 
-    # For null_query (answer = "Insufficient information."), retrieve top-3 articles from selected_docs via BM25!
     sel_doc_list = sorted(selected_docs)
     sel_texts = [f"{corp_raw[i]['title']} {corp_raw[i]['body'][:1500]}" for i in sel_doc_list]
     null_cands = [q for q, _ in mapped_qs if q["question_type"] == "null_query"]
@@ -613,11 +607,9 @@ def build_multihop_rag_suite(
         d_idxs = tuple(sel_doc_list[idx] for _, idx in top3)
         sampled.append((q, d_idxs))
 
-    # Build category-desk ACLs across 24 analysts (6 analysts per desk, each authorized for their desk categories)
     acl = InMemoryAcl()
     all_cats = sorted({str(corp_raw[i].get("category", "general")).lower() for i in selected_docs})
     for uid in range(24):
-        # Each analyst belongs to 2-3 desks; analysts 0..5 are senior cross-desk editors allowed all desks
         if uid < 8:
             u_grps = {f"desk:{c}" for c in all_cats}
         else:
@@ -643,7 +635,6 @@ def build_multihop_rag_suite(
     eval_queries: list[EvalQuery] = []
     for idx_q, (q, d_idxs) in enumerate(sampled, start=1):
         dids = tuple(f"news_{di:04d}.txt" for di in d_idxs)
-        # Pick an entitled analyst (rotating across all entitled analysts so multiple users share articles!)
         entitled_analysts = [
             f"analyst_{uid:02d}"
             for uid in range(24)
@@ -694,13 +685,11 @@ def grade_answer(pred: str, item: EvalQuery) -> dict[str, bool]:
     gold = item.gold_answer.strip()
     gold_low = gold.lower().rstrip(".")
 
-    # Boolean Yes/No grading
     if gold_low in {"yes", "no"}:
         first_words = re.findall(r"[a-z]+", p_clean.lower())
         yn = next((w for w in first_words if w in {"yes", "no"}), None)
         return {"abstained": False, "correct": yn == gold_low, "stale": False}
 
-    # Exact numeric grading (Suite A arithmetic / post-edit / counts)
     gold_nums = extract_numbers(gold)
     if gold_nums and re.fullmatch(r"[+-]?[\d,._]+", gold):
         p_nums = extract_numbers(p_clean)
@@ -711,7 +700,6 @@ def grade_answer(pred: str, item: EvalQuery) -> dict[str, bool]:
             is_stale = canonical_decimal(item.stale_trap) in p_nums
         return {"abstained": False, "correct": ok, "stale": is_stale}
 
-    # Phrase / entity grading (Suite A enum modes & MultiHop-RAG entity answers)
     norm_p = re.sub(r"[^a-z0-9]+", " ", p_clean.lower()).strip()
     norm_g = re.sub(r"[^a-z0-9]+", " ", gold_low).strip()
     ok = False
@@ -779,8 +767,9 @@ def evaluate_workload_on_model(
     docs_v2: dict[str, str],
     queries: list[EvalQuery],
     probes: list[dict[str, Any]],
+    active_arms: tuple[str, ...] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """Run all 7 arms on one workload (one Suite-A seed or Suite-B MultiHop-RAG)."""
+    """Run all 7 arms (or a subset via active_arms) on one workload."""
     clock = ManualClock(1000.0)
 
     def _sum_compute(_k: str, doc_id: str, _v: int, text: str) -> tuple[bytes, CostRecord]:
@@ -790,7 +779,6 @@ def evaluate_workload_on_model(
     def _sum_join(_k: str, parts: list[Part] | tuple[Part, ...]) -> bytes:
         return "\n\n".join(f"### {p.doc_id} (v{p.version})\n{p.payload.decode('utf-8')}" for p in parts).encode("utf-8")
 
-    # Track per-(doc_id, version) prose ingestion tokens so Isolated-CLP's per-user ingestion cost is exact
     prose_doc_ingest_cost: dict[tuple[str, int], int] = {}
 
     def _clp_compute(_k: str, doc_id: str, version: int, text: str) -> tuple[bytes, CostRecord]:
@@ -815,12 +803,27 @@ def evaluate_workload_on_model(
         return "\n\n".join(f"### {d} (v{v})\n{t}" for d, v, t in docs).encode("utf-8")
 
     def _mono_tuple_compute(docs: list[tuple[str, int, str]] | tuple[tuple[str, int, str], ...]) -> tuple[bytes, CostRecord]:
-        raw_ctx = "\n\n".join(f"### {d} (v{v})\n{t}" for d, v, t in docs)
-        t_out = gen.generate(
-            "Synthesize a shared 140-word factual memory of key settings, numbers, and events across these files.",
-            raw_ctx[:6500],
-            max_tokens=190,
-        )
+        is_news = any(d.startswith("news_") for d, _, _ in docs)
+        if is_news:
+            k = max(1, len(docs))
+            per_doc_in = 28000 // k
+            balanced_ctx = "\n\n".join(f"### {d} (v{v})\n{t[:per_doc_in]}" for d, v, t in docs)
+            b_per = {2: 8, 3: 7, 4: 6}.get(k, max(5, round(22 / k)))
+            w_per = max(180, round(780 / k))
+            sys_mono = (
+                f"Build a factual memory dossier (~740-820 words total) covering ALL {k} provided articles evenly. "
+                f"Write {b_per} single-sentence factual bullets (~{w_per} words) for EACH of the {k} articles "
+                "(stating its title, source, publication date, key entities, numbers, and claims) followed by "
+                "2 cross-article synthesis bullets so no article is omitted."
+            )
+            t_out = gen.generate(sys_mono, balanced_ctx, max_tokens=1260)
+        else:
+            raw_ctx = "\n\n".join(f"### {d} (v{v})\n{t}" for d, v, t in docs)
+            sys_mono = (
+                "You are building a shared multi-document factual memory (max 140 words) across these files. "
+                "Preserve every specific number, active setting, person, organization, and date."
+            )
+            t_out = gen.generate(sys_mono, raw_ctx[:6500], max_tokens=180)
         return (
             t_out.text.strip().encode("utf-8"),
             t_out.cost,
@@ -848,12 +851,13 @@ def evaluate_workload_on_model(
         "LMF-CLP-NoGate",
         "LMF-CLP",
     )
-    rows_by_arm: dict[str, list[dict[str, Any]]] = {a: [] for a in arm_names}
-    query_tok: dict[str, int] = {a: 0 for a in arm_names}
-    forced_query_tok: dict[str, int] = {a: 0 for a in arm_names}
-    query_wall_ms: dict[str, float] = {a: 0.0 for a in arm_names}
-    forced_wall_ms: dict[str, float] = {a: 0.0 for a in arm_names}
-    ctx_chars_sum: dict[str, int] = {a: 0 for a in arm_names}
+    run_arms = active_arms if active_arms is not None else arm_names
+    rows_by_arm: dict[str, list[dict[str, Any]]] = {a: [] for a in run_arms}
+    query_tok: dict[str, int] = {a: 0 for a in run_arms}
+    forced_query_tok: dict[str, int] = {a: 0 for a in run_arms}
+    query_wall_ms: dict[str, float] = {a: 0.0 for a in run_arms}
+    forced_wall_ms: dict[str, float] = {a: 0 for a in run_arms}
+    ctx_chars_sum: dict[str, int] = {a: 0 for a in run_arms}
     seen_iso_clp_pairs: set[tuple[str, str, int]] = set()
 
     v2_applied = False
@@ -872,7 +876,7 @@ def evaluate_workload_on_model(
                     st.put_document(d, txt2, precompute=False)
             v2_applied = True
 
-        for arm in arm_names:
+        for arm in run_arms:
             tok_f, ms_f = 0, 0.0
             if arm == "Isolated-Full":
                 res = iso_store.query(item.principal, item.doc_ids)
@@ -1026,16 +1030,17 @@ def evaluate_workload_on_model(
                 }
             )
 
-    # Unauthorized & revocation probes on LMF-CLP store
     leaks = 0
-    lookups_before = int(clp_store.stats()["cache_lookups"])
-    for pr in probes:
-        try:
-            clp_store.query(pr["principal"], pr["docs"], kind="clp_ledger")
-            leaks += 1
-        except Refused:
-            pass
-    refused_lookups = int(clp_store.stats()["cache_lookups"]) - lookups_before
+    refused_lookups = 0
+    if "LMF-CLP" in run_arms:
+        lookups_before = int(clp_store.stats()["cache_lookups"])
+        for pr in probes:
+            try:
+                clp_store.query(pr["principal"], pr["docs"], kind="clp_ledger")
+                leaks += 1
+            except Refused:
+                pass
+        refused_lookups = int(clp_store.stats()["cache_lookups"]) - lookups_before
 
     def _ingest_stats(st: LmfStore | None) -> tuple[int, float]:
         if st is None:
@@ -1060,7 +1065,7 @@ def evaluate_workload_on_model(
 
     metrics: dict[str, dict[str, Any]] = {}
     all_rows: list[dict[str, Any]] = []
-    for arm in arm_names:
+    for arm in run_arms:
         ing_t, ing_ms = ingest_map[arm]
         metrics[arm] = {
             "ingest_tokens": ing_t,
@@ -1076,7 +1081,7 @@ def evaluate_workload_on_model(
         if arm == "LMF-CLP":
             metrics[arm]["isolated_clp_ingest_tokens"] = iso_clp_ingest_tokens
             metrics[arm]["isolated_clp_total_tokens"] = iso_clp_ingest_tokens + query_tok[arm]
-            metrics[arm]["isolated_clp_nogate_total_tokens"] = iso_clp_ingest_tokens + query_tok["LMF-CLP-NoGate"]
+            metrics[arm]["isolated_clp_nogate_total_tokens"] = iso_clp_ingest_tokens + query_tok.get("LMF-CLP-NoGate", 0)
         all_rows.extend(rows_by_arm[arm])
 
     return metrics, all_rows
@@ -1101,8 +1106,8 @@ def aggregate_suite_results(
     rows: list[dict[str, Any]],
 ) -> dict[str, Any]:
     out_arms: dict[str, Any] = {}
-    base_tok = sum(m["Isolated-Full"]["total_tokens"] for m in per_run_metrics)
-    base_wall = sum(m["Isolated-Full"]["wall_seconds"] for m in per_run_metrics)
+    base_tok = sum(m.get("Isolated-Full", m[arm_names[0]])["total_tokens"] for m in per_run_metrics)
+    base_wall = sum(m.get("Isolated-Full", m[arm_names[0]])["wall_seconds"] for m in per_run_metrics)
 
     for arm in arm_names:
         arows = [r for r in rows if r["arm"] == arm]
@@ -1162,7 +1167,6 @@ def aggregate_suite_results(
             rec["ingest_sharing_speedup_x"] = round(iso_ing / max(1, ing_t), 2)
         out_arms[arm] = rec
 
-    # Exact McNemar p-values + Holm adjustment for key comparisons
     def _mcnemar_p(flags_a: list[bool], flags_b: list[bool]) -> float:
         b01 = sum(1 for a, b in zip(flags_a, flags_b) if (not a) and b)
         b10 = sum(1 for a, b in zip(flags_a, flags_b) if a and (not b))
@@ -1171,21 +1175,30 @@ def aggregate_suite_results(
             return 1.0
         return float(sp_stats.binomtest(min(b01, b10), n_d, 0.5, alternative="two-sided").pvalue)
 
+    def _qids(arm: str) -> list[str]:
+        return [str(r["qid"]) for r in rows if r["arm"] == arm and r["answerable"]]
+
+    ref_qids = _qids(arm_names[0])
+    for arm in arm_names:
+        assert _qids(arm) == ref_qids, f"Answerable qid alignment mismatch on {arm}"
+
     def _ans_flags(arm: str) -> list[bool]:
         return [bool(r["correct_allowed"]) for r in rows if r["arm"] == arm and r["answerable"]]
 
     def _ferr_flags(arm: str) -> list[bool]:
         return [not bool(r["unlabelled_err_forced"]) for r in rows if r["arm"] == arm]
 
-    raw_p = {
-        "acc_clp_nogate_vs_full": _mcnemar_p(_ans_flags("Isolated-Full"), _ans_flags("LMF-CLP-NoGate")),
-        "acc_clp_nogate_vs_bm25": _mcnemar_p(_ans_flags("LMF-BM25"), _ans_flags("LMF-CLP-NoGate")),
-        "acc_clp_nogate_vs_mono": _mcnemar_p(_ans_flags("Mono-Lattice"), _ans_flags("LMF-CLP-NoGate")),
-        "acc_bm25_vs_mono": _mcnemar_p(_ans_flags("Mono-Lattice"), _ans_flags("LMF-BM25")),
-        "acc_clp_nogate_vs_summary": _mcnemar_p(_ans_flags("LMF-Summary"), _ans_flags("LMF-CLP-NoGate")),
-        "ferr_clp_vs_nogate": _mcnemar_p(_ferr_flags("LMF-CLP-NoGate"), _ferr_flags("LMF-CLP")),
-        "ferr_fullgate_vs_full": _mcnemar_p(_ferr_flags("Isolated-Full"), _ferr_flags("Isolated-Full+Gate")),
-    }
+    raw_p: dict[str, float] = {}
+    if len(arm_names) == 7:
+        raw_p = {
+            "acc_clp_nogate_vs_full": _mcnemar_p(_ans_flags("Isolated-Full"), _ans_flags("LMF-CLP-NoGate")),
+            "acc_clp_nogate_vs_bm25": _mcnemar_p(_ans_flags("LMF-BM25"), _ans_flags("LMF-CLP-NoGate")),
+            "acc_clp_nogate_vs_mono": _mcnemar_p(_ans_flags("Mono-Lattice"), _ans_flags("LMF-CLP-NoGate")),
+            "acc_bm25_vs_mono": _mcnemar_p(_ans_flags("Mono-Lattice"), _ans_flags("LMF-BM25")),
+            "acc_clp_nogate_vs_summary": _mcnemar_p(_ans_flags("LMF-Summary"), _ans_flags("LMF-CLP-NoGate")),
+            "ferr_clp_vs_nogate": _mcnemar_p(_ferr_flags("LMF-CLP-NoGate"), _ferr_flags("LMF-CLP")),
+            "ferr_fullgate_vs_full": _mcnemar_p(_ferr_flags("Isolated-Full"), _ferr_flags("Isolated-Full+Gate")),
+        }
     ordered = sorted(raw_p.items(), key=lambda kv: kv[1])
     m = len(ordered)
     holm_p: dict[str, float] = {}
@@ -1208,6 +1221,7 @@ def main() -> None:
     ap.add_argument("--seeds", nargs="+", type=int, default=[101, 102, 103, 104, 105])
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--only-multihop", action="store_true")
+    ap.add_argument("--only-arms", nargs="+", default=None)
     ap.add_argument("--out", default="experiments/results/exp2_overhaul_results.json")
     args = ap.parse_args()
 
@@ -1221,6 +1235,11 @@ def main() -> None:
         "LMF-CLP-NoGate",
         "LMF-CLP",
     )
+    active_arms: tuple[str, ...] | None = tuple(args.only_arms) if args.only_arms else None
+    if active_arms is not None:
+        for a in active_arms:
+            if a not in arm_names:
+                raise ValueError(f"Unknown arm in --only-arms: {a}")
 
     seeds = [101] if args.smoke else list(args.seeds)
     models = [args.models[0]] if args.smoke else list(args.models)
@@ -1233,9 +1252,28 @@ def main() -> None:
     existing_rows = None
     out_file = root / args.out
     rows_file = out_file.with_name(out_file.stem + "_rows.json")
-    if args.only_multihop and out_file.exists() and rows_file.exists():
+    if (args.only_multihop or active_arms is not None) and out_file.exists() and rows_file.exists():
         existing_out = json.loads(out_file.read_text(encoding="utf-8"))
         existing_rows = json.loads(rows_file.read_text(encoding="utf-8"))
+
+    def _metric_from_saved_arm(arm: str, saved_rec: dict[str, Any]) -> dict[str, Any]:
+        q_t = int(saved_rec.get("query_tokens", saved_rec["total_tokens"] - saved_rec["ingest_tokens"]))
+        m_d: dict[str, Any] = {
+            "ingest_tokens": int(saved_rec["ingest_tokens"]),
+            "query_tokens": q_t,
+            "forced_query_tokens": 0,
+            "total_tokens": int(saved_rec["total_tokens"]),
+            "wall_seconds": float(saved_rec["wall_seconds"]),
+            "forced_wall_seconds": 0.0,
+            "context_chars_sum": int(round(float(saved_rec.get("avg_context_chars", 0.0)) * int(saved_rec["n_total"]))),
+            "security_leaks": int(saved_rec.get("security_leaks", 0)),
+            "refused_cache_lookups": int(saved_rec.get("refused_cache_lookups", 0)),
+        }
+        if arm == "LMF-CLP":
+            m_d["isolated_clp_ingest_tokens"] = int(saved_rec.get("isolated_clp_ingest_tokens", 0))
+            m_d["isolated_clp_total_tokens"] = int(saved_rec.get("isolated_clp_total_tokens", 0))
+            m_d["isolated_clp_nogate_total_tokens"] = int(saved_rec.get("isolated_clp_nogate_total_tokens", 0))
+        return m_d
 
     for idx_m, m_id in enumerate(models):
         print(f"\n=== Loading {m_id} ===", flush=True)
@@ -1245,10 +1283,10 @@ def main() -> None:
             agg_a = existing_out["runs"][idx_m].get("suite_a_5seed") or existing_out["runs"][idx_m]["suite_a_3seed"]
             suite_a_rows = existing_rows[idx_m]["suite_a_rows"]
         else:
-            # 1. Suite A across 3 seeds
             suite_a_metrics = []
-            suite_a_rows = []
-            per_seed_acc: dict[str, list[float]] = {a: [] for a in arm_names}
+            new_a_rows = []
+            run_arm_list = active_arms if active_arms is not None else arm_names
+            per_seed_acc: dict[str, list[float]] = {a: [] for a in run_arm_list}
 
             for s in seeds:
                 acl_a, dv1, dv2, qs_a, probes_a = build_suite_a_seed(s)
@@ -1258,23 +1296,43 @@ def main() -> None:
                         by_c.setdefault(q_item.category, q_item)
                     qs_a = list(by_c.values())
                     probes_a = probes_a[:2]
-                print(f"  Running Suite A seed={s} ({len(qs_a)} queries x 7 arms)...", flush=True)
-                m_a, r_a = evaluate_workload_on_model(gen, acl_a, dv1, dv2, qs_a, probes_a)
+                print(f"  Running Suite A seed={s} ({len(qs_a)} queries x {len(run_arm_list)} arms)...", flush=True)
+                m_a, r_a = evaluate_workload_on_model(gen, acl_a, dv1, dv2, qs_a, probes_a, active_arms=active_arms)
                 suite_a_metrics.append(m_a)
-                suite_a_rows.extend(r_a)
-                for arm in arm_names:
+                new_a_rows.extend(r_a)
+                for arm in run_arm_list:
                     ans_r = [x for x in r_a if x["arm"] == arm and x["answerable"]]
                     per_seed_acc[arm].append(
                         round(100.0 * sum(1 for x in ans_r if x["correct_allowed"]) / max(1, len(ans_r)), 1)
                     )
 
-            agg_a = aggregate_suite_results(arm_names, suite_a_metrics, suite_a_rows)
-            for arm in arm_names:
-                agg_a["arms"][arm]["per_seed_acc_pct"] = per_seed_acc[arm]
+            if active_arms is not None and existing_out is not None and existing_rows is not None and not args.smoke:
+                prev_sa = existing_out["runs"][idx_m].get("suite_a_5seed") or existing_out["runs"][idx_m]["suite_a_3seed"]
+                prev_a_rows = existing_rows[idx_m]["suite_a_rows"]
+                suite_a_rows = [r for r in prev_a_rows if r["arm"] not in active_arms] + new_a_rows
+                merged_sa_m: dict[str, dict[str, Any]] = {}
+                for arm in arm_names:
+                    if arm in active_arms:
+                        merged_sa_m[arm] = {
+                            k: sum(m[arm][k] for m in suite_a_metrics)
+                            for k in suite_a_metrics[0][arm]
+                        }
+                    else:
+                        merged_sa_m[arm] = _metric_from_saved_arm(arm, prev_sa["arms"][arm])
+                        per_seed_acc[arm] = list(prev_sa["arms"][arm].get("per_seed_acc_pct", []))
+                agg_a = aggregate_suite_results(arm_names, [merged_sa_m], suite_a_rows)
+                disp_arms_a = arm_names
+            else:
+                suite_a_rows = new_a_rows
+                agg_a = aggregate_suite_results(run_arm_list, suite_a_metrics, suite_a_rows)
+                disp_arms_a = run_arm_list
+
+            for arm in disp_arms_a:
+                agg_a["arms"][arm]["per_seed_acc_pct"] = per_seed_acc.get(arm, [])
                 rec = agg_a["arms"][arm]
                 print(
                     f"  [Suite A | {arm:18s}] Acc={rec['answerable_acc_pct']:5.1f}% "
-                    f"CI95={rec['answerable_ci95']} seeds={per_seed_acc[arm]} "
+                    f"CI95={rec['answerable_ci95']} seeds={agg_a['arms'][arm]['per_seed_acc_pct']} "
                     f"Cov={rec['coverage_allowed_pct']:4.1f}% "
                     f"Err(A/F)={rec['unlabelled_errors_allowed']}/{rec['unlabelled_errors_forced']} "
                     f"LabF={rec['labelled_guesses_forced']} CtxChars={rec['avg_context_chars']} "
@@ -1286,11 +1344,31 @@ def main() -> None:
         # 2. Suite B: External MultiHop-RAG (COLM 2024) — 80 queries (60 answerable + 20 null)
         n_ans_mh = 2 if args.smoke else 20
         n_null_mh = 1 if args.smoke else 20
+        run_arm_list_b = active_arms if active_arms is not None else arm_names
         acl_b, docs_b, qs_b = build_multihop_rag_suite(root, seed=2026, n_per_ans_type=n_ans_mh, n_null=n_null_mh)
-        print(f"  Running External MultiHop-RAG ({len(qs_b)} queries across {len(docs_b)} news articles x 7 arms)...", flush=True)
-        m_b, r_b = evaluate_workload_on_model(gen, acl_b, docs_b, {}, qs_b, [])
-        agg_b = aggregate_suite_results(arm_names, [m_b], r_b)
-        for arm in arm_names:
+        print(
+            f"  Running External MultiHop-RAG ({len(qs_b)} queries across {len(docs_b)} news articles x {len(run_arm_list_b)} arms)...",
+            flush=True,
+        )
+        m_b, new_b_rows = evaluate_workload_on_model(gen, acl_b, docs_b, {}, qs_b, [], active_arms=active_arms)
+        if active_arms is not None and existing_out is not None and existing_rows is not None and not args.smoke:
+            prev_mh = existing_out["runs"][idx_m]["suite_b_multihop_rag"]
+            prev_b_rows = existing_rows[idx_m]["multihop_rag_rows"]
+            r_b = [r for r in prev_b_rows if r["arm"] not in active_arms] + new_b_rows
+            merged_mh_m: dict[str, dict[str, Any]] = {}
+            for arm in arm_names:
+                if arm in active_arms:
+                    merged_mh_m[arm] = m_b[arm]
+                else:
+                    merged_mh_m[arm] = _metric_from_saved_arm(arm, prev_mh["arms"][arm])
+            agg_b = aggregate_suite_results(arm_names, [merged_mh_m], r_b)
+            disp_arms_b = arm_names
+        else:
+            r_b = new_b_rows
+            agg_b = aggregate_suite_results(run_arm_list_b, [m_b], r_b)
+            disp_arms_b = run_arm_list_b
+
+        for arm in disp_arms_b:
             rec = agg_b["arms"][arm]
             print(
                 f"  [MultiHop-RAG | {arm:18s}] Acc={rec['answerable_acc_pct']:5.1f}% "
