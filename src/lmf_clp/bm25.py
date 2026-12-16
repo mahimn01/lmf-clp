@@ -235,6 +235,68 @@ def build_bm25_document_chunks(
     return Bm25DocumentChunks(doc_id=doc_id, version=version, chunks=tuple(chunks))
 
 
+def build_bm25_nonoverlap_chunks(
+    doc_id: str,
+    version: int,
+    text: str,
+    chunk_lines: int = 3,
+    max_chunk_chars: int = 420,
+) -> Bm25DocumentChunks:
+    """Split a document into non-overlapping fixed-size chunks (isolating overlap from AST/supersession)."""
+    raw_lines = text.splitlines()
+    meta_prefix = ""
+    body_start_line = 0
+    if len(raw_lines) >= 2 and raw_lines[0].startswith("Title: "):
+        meta_prefix = f"{raw_lines[0].strip()} | {raw_lines[1].strip()}\n"
+        body_start_line = 2
+    norm_lines: list[str] = []
+    for ln in raw_lines[body_start_line:]:
+        s = ln.strip()
+        if not s:
+            continue
+        if len(s) <= max_chunk_chars:
+            norm_lines.append(s)
+        else:
+            sentences = re.split(r"(?<=[.!?])\s+", s)
+            buf = ""
+            for sent in sentences:
+                if not buf:
+                    buf = sent
+                elif len(buf) + 1 + len(sent) <= max_chunk_chars:
+                    buf = f"{buf} {sent}"
+                else:
+                    norm_lines.append(buf)
+                    buf = sent
+            if buf:
+                norm_lines.append(buf)
+
+    if not norm_lines:
+        norm_lines = [text.strip()]
+
+    step = max(1, chunk_lines)
+    chunks: list[AddressedSpan] = []
+    for start in range(0, len(norm_lines), step):
+        end = min(len(norm_lines), start + chunk_lines)
+        raw_body = "\n".join(norm_lines[start:end])
+        body = f"{meta_prefix}{raw_body}" if meta_prefix else raw_body
+        c_sha = sha256_text(body)
+        sid = f"{doc_id}@{version}:nc{start + 1}-{end}#{c_sha[:10]}"
+        chunks.append(
+            AddressedSpan(
+                span_id=sid,
+                doc_id=doc_id,
+                version=version,
+                start_line=start + 1,
+                end_line=end,
+                text_sha256=c_sha,
+                symbol_path=doc_id,
+                text=body,
+            )
+        )
+
+    return Bm25DocumentChunks(doc_id=doc_id, version=version, chunks=tuple(chunks))
+
+
 def join_bm25_document_chunks(_kind: str, parts: Sequence[Part]) -> bytes:
     """Zero-token read-time union of entitled per-document chunk lists."""
     docs = [Bm25DocumentChunks.from_bytes(p.payload) for p in parts]

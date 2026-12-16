@@ -22,8 +22,10 @@ import fnmatch
 import gc
 import json
 import math
+import os
 import random
 import re
+import shutil
 import statistics
 import subprocess
 import time
@@ -36,7 +38,7 @@ from scipy import stats as sp_stats
 from lmf_clp.acl import InMemoryAcl
 from lmf_clp.store import ArtifactRegistry, ArtifactSpec, LmfStore, Refused
 
-GH_BIN = "/Users/mahimn/.local/bin/gh"
+GH_BIN = os.environ.get("GH_BIN") or shutil.which("gh") or "gh"
 
 
 def _gh_api(endpoint: str, raw: bool = False) -> Any:
@@ -616,8 +618,8 @@ def evaluate_repo_ownership(
             (len(seen_lmf_docs) + rho * lmf_join_arity_work) / mono_doc_work, 3
         )
 
-    # Empirical CDF at audience thresholds 0..30 (arity-weighted)
-    cdf_thresholds = [0, 1, 2, 3, 5, 10, 15, 20, 30]
+    # Empirical CDF at audience thresholds 0..30 (arity-weighted), including tau=4, 5, 8, 10
+    cdf_thresholds = [0, 1, 2, 3, 4, 5, 8, 10, 15, 20, 30]
     cdf_doc = {
         str(t): round(100.0 * sum(1 for s in doc_aud_sizes_weighted if s <= t) / total_units, 2)
         for t in cdf_thresholds
@@ -630,6 +632,58 @@ def evaluate_repo_ownership(
         str(t): round(100.0 * sum(1 for s in cover_aud_sizes_weighted if s <= t) / total_units, 2)
         for t in cdf_thresholds
     }
+
+    # Additional diagnostics: author/reviewer-in-meet rates, automation PR sensitivity, date span, rho*
+    def _is_bot_account(login: str) -> bool:
+        low = (login or "").lower()
+        return any(
+            tok in low
+            for tok in ("[bot]", "-bot", "-robot", "dependabot", "renovate", "automation", "github-actions", "k8s-ci", "prow")
+        )
+
+    author_in_meet_prs = 0
+    reviewer_in_meet_prs = 0
+    automation_prs = 0
+    human_empty_prs = 0
+    human_total_prs = 0
+    human_mono_narrow_w = 0
+    human_rmin_sum_w = 0.0
+    human_units = 0
+    pr_dates: list[str] = []
+
+    for pr in prs:
+        ft = tuple(pr["files"][:15])
+        if len(ft) < 2:
+            continue
+        k = len(ft)
+        meet = acl.intersection_audience(ft, all_users)
+        meet_sz = len(meet)
+        min_doc_sz = min(len(doc_aud[d]) for d in ft)
+        rmin = (meet_sz / min_doc_sz) if min_doc_sz > 0 else 0.0
+
+        author_low = (pr.get("author") or "").lower()
+        reviewers_low = {(rv or "").lower() for rv in (pr.get("reviewers") or [])}
+        if author_low in meet:
+            author_in_meet_prs += 1
+        if reviewers_low & meet:
+            reviewer_in_meet_prs += 1
+        if pr.get("merged_at"):
+            pr_dates.append(str(pr["merged_at"])[:10])
+
+        if _is_bot_account(author_low):
+            automation_prs += 1
+        else:
+            human_total_prs += 1
+            human_units += k
+            if meet_sz == 0:
+                human_empty_prs += 1
+            if meet_sz <= tau:
+                human_mono_narrow_w += k
+            human_rmin_sum_w += rmin * k
+
+    mean_m_doc = mono_doc_work / eval_distinct_files
+    rho_breakeven = round(1.0 - (1.0 / max(mean_m_doc, 1e-9)), 3)
+    empty_meet_weighted_pct = round(100.0 * sum(1 for s in meet_aud_sizes_weighted if s == 0) / total_units, 2)
 
     if repo_data["kind"] == "github_codeowners":
         if codeowners_mode == "native_last_match":
@@ -660,10 +714,21 @@ def evaluate_repo_ownership(
         "unique_tuples": len(seen_mono_tuples),
         "unique_tuple_arity_sum": mono_doc_work,
         "mean_k": round(total_units / len(tuples_eval), 2),
-        "mean_m_doc": round(mono_doc_work / eval_distinct_files, 2),
+        "mean_m_doc": round(mean_m_doc, 2),
+        "rho_breakeven": rho_breakeven,
         "median_doc_audience": float(statistics.median(doc_aud_sizes_weighted)),
         "median_meet_audience": float(statistics.median(meet_aud_sizes_weighted)),
         "empty_meet_pr_pct": round(m_zero_intersection_pct, 2),
+        "empty_meet_weighted_pct": empty_meet_weighted_pct,
+        "author_in_meet_pr_pct": round(100.0 * author_in_meet_prs / len(tuples_eval), 2),
+        "reviewer_in_meet_pr_pct": round(100.0 * reviewer_in_meet_prs / len(tuples_eval), 2),
+        "automation_prs": automation_prs,
+        "human_only_prs": human_total_prs,
+        "human_only_empty_meet_pr_pct": round(100.0 * human_empty_prs / max(1, human_total_prs), 2),
+        "human_only_mono_narrow_weighted_pct": round(100.0 * human_mono_narrow_w / max(1, human_units), 2),
+        "human_only_rmin_weighted_pct": round(100.0 * human_rmin_sum_w / max(1, human_units), 2),
+        "pr_date_min": min(pr_dates) if pr_dates else "",
+        "pr_date_max": max(pr_dates) if pr_dates else "",
         "mono_narrow_unweighted_pr_pct": round(m_mono_unweighted_pct, 2),
         "mono_narrow_weighted_pct": round(m_mono_weighted_pct, 2),
         "cover_narrow_weighted_pct": round(m_cover_weighted_pct, 2),
@@ -847,6 +912,95 @@ def run_refusal_and_epoch_microbenchmarks(seed: int = 20261208) -> dict[str, Any
     }
 
 
+def audit_prow_inheritance_mechanism(repo_data: dict[str, Any]) -> dict[str, Any]:
+    """Quantify exact root-reach rate, no_parent_owners stop points, empty-root invariance, and shared top-subtree approvers."""
+    owners_files: dict[str, dict[str, Any]] = repo_data["owners_files"]
+    aliases: dict[str, list[str]] = repo_data["aliases"]
+
+    def _expand(od: dict[str, Any], fp: str, cpath: str) -> set[str]:
+        raw = _extract_k8s_tokens(od, fp, cpath)
+        out: set[str] = set()
+        for tok in raw:
+            if tok in aliases:
+                out |= {m.lower() for m in aliases[tok] if not m.endswith("-robot") and not m.endswith("-bot")}
+            elif not tok.endswith("-robot") and not tok.endswith("-bot"):
+                out.add(tok)
+        return out
+
+    stop_counts: dict[str, int] = {}
+    root_reach_slots = 0
+    total_slots = 0
+    for pr in repo_data["prs"]:
+        ft = tuple(pr["files"][:15])
+        if len(ft) < 2:
+            continue
+        for fp in ft:
+            total_slots += 1
+            p = PurePosixPath(fp).parent
+            reached_root = False
+            stopped_at = "NONE"
+            while True:
+                cand = "OWNERS" if str(p) == "." else f"{p}/OWNERS"
+                if cand in owners_files:
+                    od = owners_files[cand]
+                    if cand == "OWNERS":
+                        reached_root = True
+                    opts = od.get("options") or {}
+                    if isinstance(opts, dict) and bool(opts.get("no_parent_owners")):
+                        stopped_at = cand
+                        break
+                if str(p) == ".":
+                    if reached_root:
+                        stopped_at = "OWNERS"
+                    break
+                p = p.parent
+            if reached_root:
+                root_reach_slots += 1
+            stop_counts[stopped_at] = stop_counts.get(stopped_at, 0) + 1
+
+    # Counterfactual: empty the root OWNERS file while keeping subtree roots intact
+    acl_nat, _, _ = build_acl_for_repo(repo_data, inherit_parents=True)
+    rd_no_root = {
+        **repo_data,
+        "owners_files": {k: ({} if k == "OWNERS" else v) for k, v in owners_files.items()},
+    }
+    acl_noroot, _, _ = build_acl_for_repo(rd_no_root, inherit_parents=True)
+    users_nat = acl_nat.users()
+    users_noroot = acl_noroot.users()
+    unchanged_prs = 0
+    changed_only_due_to_root_only_file = 0
+    total_prs = 0
+    for pr in repo_data["prs"]:
+        ft = tuple(pr["files"][:15])
+        if len(ft) < 2:
+            continue
+        total_prs += 1
+        m1 = acl_nat.intersection_audience(ft, users_nat)
+        m2 = acl_noroot.intersection_audience(ft, users_noroot)
+        if m1 == m2:
+            unchanged_prs += 1
+        elif any(len(acl_noroot.audience(f, users_noroot)) == 0 for f in ft):
+            changed_only_due_to_root_only_file += 1
+
+    top_subtrees = [k for k in ("pkg/OWNERS", "staging/OWNERS", "test/OWNERS", "cmd/OWNERS", "pkg/apis/OWNERS") if k in owners_files]
+    subtree_sets = {k: _expand(owners_files[k], k, k) for k in top_subtrees}
+    common_across_top = set.intersection(*subtree_sets.values()) if subtree_sets else set()
+
+    return {
+        "repo": repo_data["repo"],
+        "total_file_slots": total_slots,
+        "root_reach_slots": root_reach_slots,
+        "root_reach_pct": round(100.0 * root_reach_slots / max(1, total_slots), 2),
+        "top_stop_points": sorted(stop_counts.items(), key=lambda kv: -kv[1])[:8],
+        "empty_root_unchanged_prs": unchanged_prs,
+        "empty_root_total_prs": total_prs,
+        "empty_root_changed_due_to_unowned_file_prs": changed_only_due_to_root_only_file,
+        "top_subtrees_checked": top_subtrees,
+        "common_approvers_across_top_subtrees": len(common_across_top),
+        "subtree_owner_counts": {k: len(v) for k, v in subtree_sets.items()},
+    }
+
+
 def main() -> None:
     root = Path(__file__).resolve().parent.parent
     raw_cache = root / "experiments" / "data" / "real_codeowners_prs.json"
@@ -926,8 +1080,16 @@ def main() -> None:
             )
 
     micro = run_refusal_and_epoch_microbenchmarks()
+    k8s_audit = next(
+        (audit_prow_inheritance_mechanism(rd) for rd in repos_raw if rd["repo"] == "kubernetes/kubernetes"),
+        None,
+    )
+    if k8s_audit is not None:
+        print("\n=== KUBERNETES INHERITANCE MECHANISM AUDIT ===")
+        print(json.dumps(k8s_audit, indent=2))
     out = {
         "repositories": evals,
+        "k8s_inheritance_audit": k8s_audit,
         "microbenchmarks": micro,
     }
     out_path.write_text(json.dumps(out, indent=2), encoding="utf-8")

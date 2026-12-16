@@ -60,7 +60,7 @@ def test_proposition2_pre_cache_non_interference_and_zero_lookup_on_refusal() ->
     acl.set_doc_acl("public.py", {"all"})
     acl.set_doc_acl("secret.py", {"exec"})
 
-    store = LmfStore(acl=acl, registry=_ledger_spec(), lease_s=30.0)
+    store = LmfStore(acl=acl, registry=_ledger_spec(), lease_s=30.0, expose_cache_status=True)
     store.put_document("public.py", "PUBLIC_LIMIT = 100\n", precompute=False)
     store.put_document("secret.py", "EXEC_RESERVE_USD = 950000\n", precompute=False)
 
@@ -93,7 +93,7 @@ def test_proposition2_push_vs_lost_push_lease_bound() -> None:
     acl.set_doc_acl("spec.py", {"team"})
     acl.set_doc_acl("limits.py", {"team"})
 
-    store_push = LmfStore(acl=acl, registry=_ledger_spec(), clock=clock, lease_s=30.0, push=True)
+    store_push = LmfStore(acl=acl, registry=_ledger_spec(), clock=clock, lease_s=30.0, push=True, expose_cache_status=True)
     store_push.put_document("spec.py", "MAX_BURST = 420\n", precompute=False)
     store_push.put_document("limits.py", "HARD_CAP = 500\n", precompute=False)
 
@@ -368,3 +368,49 @@ def test_matched_context_budget_between_bm25_and_clp_windows() -> None:
     assert abs(len(b_win.formatted_context) - budget) <= 450
     assert abs(len(c_win.formatted_context) - budget) <= 300
     assert abs(len(b_win.formatted_context) - len(c_win.formatted_context)) <= 450
+
+
+def test_default_hides_cache_status_and_three_op_bool_verifier_and_nonoverlap_bm25() -> None:
+    from lmf_clp import build_bm25_nonoverlap_chunks, build_fulltext_view_and_window
+
+    # 1. Default LmfStore hides cache-hit status from authorized callers
+    acl = InMemoryAcl()
+    acl.add_user("alice", {"eng"})
+    acl.add_user("bob", {"eng"})
+    acl.set_doc_acl("a.py", {"eng"})
+    acl.set_doc_acl("b.py", {"eng"})
+    st = LmfStore(acl=acl, registry=_ledger_spec(), lease_s=30.0)
+    st.put_document("a.py", "X = 1\n", precompute=False)
+    st.put_document("b.py", "Y = 2\n", precompute=False)
+    r1 = st.query("alice", ["a.py", "b.py"], kind="clp_ledger")
+    r2 = st.query("bob", ["a.py", "b.py"], kind="clp_ledger")
+    assert r1.source is None and r2.source is None
+
+    # 2. 3-operand boolean expr where a > b is True, but a > b + c is False, must PASS when answer is "No"
+    ft_view, ft_win = build_fulltext_view_and_window(
+        [
+            ("svc/policy.yaml", 1, "SLA_CEILING_MS: 2500\nBURST_RATE_CAP: 800\n"),
+            ("svc/limits.py", 1, "WORKER_HARD_TIMEOUT_MS = 1800\n"),
+        ]
+    )
+    ans_3op_bool = ParsedModelAnswer(
+        status="ANSWER",
+        answer="No",
+        op="gt",
+        citations=(
+            CitationItem("@1", "", "SLA_CEILING_MS: 2500", "2500"),
+            CitationItem("@2", "", "WORKER_HARD_TIMEOUT_MS = 1800", "1800"),
+            CitationItem("@1", "", "BURST_RATE_CAP: 800", "800"),
+        ),
+        raw_text="",
+        expr="2500 > 1800 + 800",
+    )
+    v = verify_compositional_answer(ans_3op_bool, ft_view, ft_win)
+    assert v.passed, f"Expected 3-operand boolean expr to pass, got {v.reason}: {v.detail}"
+
+    # 3. Non-overlapping BM25 chunks never duplicate body lines
+    txt = "Title: Market Update\nSource: Desk | Published: 2026-01-01\n\nLine1.\nLine2.\nLine3.\nLine4.\nLine5.\nLine6.\n"
+    nc = build_bm25_nonoverlap_chunks("news_0001.txt", 1, txt, chunk_lines=3)
+    assert len(nc.chunks) == 2
+    assert "Line3." in nc.chunks[0].text and "Line3." not in nc.chunks[1].text
+    assert "Line4." in nc.chunks[1].text and "Title: Market Update" in nc.chunks[0].text

@@ -139,7 +139,7 @@ class LmfStore:
         lease_s: float = 30.0,
         push: bool = True,
         eager_kinds: Iterable[str] = (),
-        expose_cache_status: bool = True,
+        expose_cache_status: bool = False,
         per_principal_isolation: bool = False,
     ) -> None:
         if lease_s <= 0:

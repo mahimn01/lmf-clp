@@ -16,13 +16,14 @@ if [[ ! -x "${TECTONIC}" ]]; then
   fi
 fi
 
-EXP2_JSON="${ROOT}/experiments/results/exp2_overhaul_results.json"
-if [[ ! -f "${EXP2_JSON}" ]]; then
-  EXP2_JSON="${ROOT}/experiments/results/exp2_confirmatory_s20261208.json"
+EXP3_JSON="${ROOT}/experiments/results/exp2_v3_h100_bf16_results.json"
+if [[ ! -f "${EXP3_JSON}" ]]; then
+  echo "Error: missing ${EXP3_JSON}" >&2
+  exit 1
 fi
 
-"${PY}" "${ROOT}/experiments/export_overhaul_macros.py" "${EXP2_JSON}" "${ROOT}/paper/stageb_metrics.tex"
-"${PY}" "${ROOT}/experiments/make_overhaul_figures.py" "${EXP2_JSON}" "${ROOT}/paper/figures"
+"${PY}" "${ROOT}/experiments/export_v3_macros.py"
+"${PY}" "${ROOT}/experiments/make_v3_figures.py"
 
 cd "${ROOT}/paper"
 "${TECTONIC}" -X compile main_preprint.tex

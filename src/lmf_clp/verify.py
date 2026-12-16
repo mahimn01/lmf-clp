@@ -277,9 +277,10 @@ def verify_compositional_answer(
 
     if ans_low in {"yes", "no"}:
         stated = ans_low == "yes"
-        if expr_bool_result is not None and expr_bool_result != stated:
-            return GateVerdict(False, "boolean_expr_contradicts_answer", detail=parsed.expr)
-        if len(operand_decimals) >= 2 and parsed.op in {"gt", "lt", "eq"}:
+        if expr_bool_result is not None:
+            if expr_bool_result != stated:
+                return GateVerdict(False, "boolean_expr_contradicts_answer", detail=parsed.expr)
+        elif len(operand_decimals) >= 2 and parsed.op in {"gt", "lt", "eq"}:
             a, b = operand_decimals[0], operand_decimals[1]
             expected = {"gt": a > b, "lt": a < b, "eq": a == b}[parsed.op]
             if expected != stated:

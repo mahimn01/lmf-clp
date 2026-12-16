@@ -436,6 +436,7 @@ def select_working_window(
     max_spans: int = 8,
     include_certificates: bool = True,
     max_context_chars: int | None = None,
+    include_symbol_in_bm25: bool = True,
 ) -> WorkingWindow:
     """Select live spans using shared sub-tokenized Okapi BM25, optionally matched to a character budget."""
     from .bm25 import bm25_rank_indices
@@ -474,9 +475,14 @@ def select_working_window(
     rem_spans = [s for s in live_spans if s.span_id not in chosen_ids]
     need = len(rem_spans) if max_context_chars is not None else max(0, max_spans - len(candidates))
     if rem_spans and need > 0:
+        rank_texts = (
+            [f"{s.doc_id} {s.symbol_path} {s.text}" for s in rem_spans]
+            if include_symbol_in_bm25
+            else [f"{s.doc_id} {s.text}" for s in rem_spans]
+        )
         ranked = bm25_rank_indices(
             question_text,
-            [f"{s.doc_id} {s.symbol_path} {s.text}" for s in rem_spans],
+            rank_texts,
             top_k=need,
         )
         for score, idx in ranked:
