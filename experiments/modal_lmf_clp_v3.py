@@ -1,14 +1,11 @@
 """Modal H100 (unquantized bfloat16, batched vLLM) runner for LMF-CLP v3.
 
-Runs the complete 11-arm deconfounded QA evaluation across BOTH Qwen/Qwen3.5-4B and Qwen/Qwen3.5-9B
-in unquantized bfloat16, resolving all Round 2 methodological blockers in a single unified run:
-  - B1/B2/B9: Exact paired Holm-McNemar and template-clustered Wilcoxon tests for EVERY named arm.
-  - B3:       Truly size-matched Mono-Lattice (>= 1,400 chars Suite A; >= 4,800 chars MultiHop-RAG).
-  - B4:       Truly size-matched LMF-Summary holding both abstractive form and context size fixed vs Mono-Lattice.
-  - B5:       Both No-Context (must-answer) and No-Context-AllowAbstain (abstain-permitted) controls.
-  - B6:       Uniform max_tokens=512 across ALL 11 Suite A arms (eliminating 210-token truncation),
-              logging forced-mode unanswerable false-certifications, answered-only precision, and cap hits.
-  - B8:       Exact supersession audit logging on both models.
+Runs the 11-arm QA evaluation across Qwen/Qwen3.5-4B and Qwen/Qwen3.5-9B in unquantized bfloat16:
+  - Exact paired Holm-McNemar and template-clustered Wilcoxon tests across all named arms.
+  - Larger-budget Mono-Lattice and LMF-Summary arms.
+  - Both No-Context (must-answer) and No-Context-AllowAbstain (abstain-permitted) controls.
+  - Uniform max_tokens=512 across all 11 Suite A arms, logging forced-mode unanswerable certifications,
+    answered-only precision, cap hits, and supersession audit counts.
 """
 
 from __future__ import annotations

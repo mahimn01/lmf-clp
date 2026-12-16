@@ -82,18 +82,18 @@ def make_fig1(exp1: dict, out_pdf: Path) -> None:
     cf_rmin = [by_key[k2]["rmin_retention_weighted_pct"] for _, _, k2 in repos_b]
     nat_emp = [by_key[k1]["empty_meet_weighted_pct"] for _, k1, _ in repos_b]
 
-    ax2.bar(x - w, nat_rmin, width=w, color="#2471a3", label="Native $R_{\\min}$")
-    ax2.bar(x, cf_rmin, width=w, color="#7fb3d5", hatch="//", edgecolor="#1b4f72", linewidth=0.5, label="Counterfactual $R_{\\min}$")
-    ax2.bar(x + w, nat_emp, width=w, color="#c0392b", label="Empty meet ($\\tau{=}0$)")
+    ax2.bar(x - w, nat_rmin, width=w, color="#2471a3", label="Native R_min")
+    ax2.bar(x, cf_rmin, width=w, color="#7fb3d5", hatch="//", edgecolor="#1b4f72", linewidth=0.5, label="Counterfactual R_min")
+    ax2.bar(x + w, nat_emp, width=w, color="#c0392b", label="Empty meet (tau=0)")
     ax2.axhline(100.0, color="#196f3d", linestyle="--", linewidth=1.0, alpha=0.85)
-    ax2.text(-0.42, 92.0, "Per-doc LMF ($\\rho{=}0$): 100%", fontsize=7.0, color="#196f3d")
+    ax2.text(-0.42, 91.5, "Per-doc LMF (rho=0): 100%", fontsize=7.2, color="#196f3d")
     ax2.set_xticks(x)
     ax2.set_xticklabels([n for n, _, _ in repos_b])
     ax2.set_ylabel("Percentage of arity-weighted work (%)")
-    ax2.set_title("(b) Retention $R_{\\min}$ & Empty Meets")
+    ax2.set_title("(b) Retention & Empty Meets")
     ax2.set_ylim(0, 134)
     ax2.grid(True, axis="y", linestyle="--", alpha=0.25)
-    ax2.legend(loc="upper center", ncol=2, frameon=True, framealpha=0.95, fontsize=6.9, borderpad=0.25, columnspacing=0.7, handletextpad=0.4)
+    ax2.legend(loc="upper center", ncol=2, frameon=True, framealpha=0.95, fontsize=7.2, borderpad=0.25, columnspacing=0.7, handletextpad=0.4)
 
     fig.tight_layout(w_pad=1.4)
     fig.savefig(out_pdf, bbox_inches="tight")
@@ -109,8 +109,8 @@ def make_fig2(exp3: dict, out_pdf: Path) -> None:
         "No-Context-AllowAbstain": ("#95a5a6", "+", "No-Context (abstain ok)"),
         "Isolated-Full": ("#2c3e50", "s", "Isolated-Full"),
         "Isolated-Full+Gate": ("#5d6d7e", "D", "Isolated-Full+Gate"),
-        "Mono-Lattice": ("#c0392b", "^", "Mono-Lattice (size-matched)"),
-        "LMF-Summary": ("#e67e22", "v", "LMF-Summary (size-matched)"),
+        "Mono-Lattice": ("#c0392b", "^", "Mono-Lattice (larger budget)"),
+        "LMF-Summary": ("#e67e22", "v", "LMF-Summary (per-doc)"),
         "LMF-BM25": ("#8e44ad", "P", "LMF-BM25"),
         "LMF-BM25-NoOverlap": ("#2980b9", "o", "LMF-BM25-NoOverlap"),
         "LMF-CLP-NoSup": ("#1e8449", "o", "LMF-CLP-NoSup"),
@@ -151,8 +151,8 @@ def make_fig2(exp3: dict, out_pdf: Path) -> None:
     offsets_4b_sa = {
         "No-Context": (7, 4),
         "No-Context-AllowAbstain": (7, -6),
-        "Isolated-Full": (6, -10),
-        "Isolated-Full+Gate": (-24, -17),
+        "Isolated-Full": (6, -15),
+        "Isolated-Full+Gate": (-20, -24),
         "Mono-Lattice": (-14, -15),
         "LMF-Summary": (7, -4),
         "LMF-BM25-NoOverlap": (-48, -12),
@@ -171,13 +171,13 @@ def make_fig2(exp3: dict, out_pdf: Path) -> None:
         "LMF-CLP": (5, 7),
     }
     offsets_4b_mh = {
-        "No-Context": (6, 3),
-        "No-Context-AllowAbstain": (6, -4),
+        "No-Context": (-4, 14),
+        "No-Context-AllowAbstain": (6, -5),
         "Isolated-Full": (-22, 6),
         "Isolated-Full+Gate": (-44, 6),
         "Mono-Lattice": (-28, 7),
         "LMF-Summary": (6, -9),
-        "LMF-BM25-NoOverlap": (-16, 15),
+        "LMF-BM25-NoOverlap": (2, 15),
         "LMF-CLP-NoSup": (7, 2),
         "LMF-CLP": (6, -3),
     }

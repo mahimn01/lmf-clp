@@ -1,22 +1,16 @@
-"""Targeted Follow-Up Experiment (v2.1 — Resolving Round 2 PC Review Blockers B3, B4, B5, B6):
+"""Targeted Follow-Up Experiment (v2.1 — Diagnostic Controls):
 
 Executes on identical Suite A v2 (seeds 101..105, 150 queries) and Suite B v2 MultiHop-RAG (N=160, seed=2026)
 using exact dataset builders and grading from `exp2_v2_overhaul_mlx.py`:
-  1. Size-Matched Abstractive Scope Isolation (B3 & B4):
+  1. Larger-Budget Abstractive Controls:
      - `Mono-Lattice-Matched`: tuple-scoped dossier targeted at >=1,400 chars (Suite A, max_tokens=450)
-       and >=4,800 chars (MultiHop-RAG, max_tokens=1350), strictly matching extractive retrieval budgets.
-     - `LMF-Summary-Matched`: per-document abstractive summaries targeted at matching total context
-       chars (~1,400-1,600 Suite A; ~4,800-5,200 MultiHop-RAG), isolating per-document vs per-tuple
-       scope while holding BOTH abstractive form AND character budget constant.
-  2. Exact High-Cap Suite A Decode Audit (`max_tokens=512`, B6 & H1):
+       and >=4,800 chars (MultiHop-RAG, max_tokens=1350).
+     - `LMF-Summary-Matched`: per-document abstractive summaries targeted at comparable context size.
+  2. Relaxed-Cap Suite A Decode Audit (`max_tokens=512`):
      - Under deterministic greedy decoding (temp=0), any query that terminated before max_tokens=210
-       is bit-for-bit identical at max_tokens=512 (explicitly verified on 5 non-capped queries per model).
-       We therefore replay every capped allowed/forced query from `exp2_v2_overhaul_results_rows.json`
-       at max_tokens=512 across all existing Suite A arms to obtain the exact 512-token-cap result
-       (and run `Mono-Lattice-Matched` and `LMF-Summary-Matched` directly at max_tokens=512).
-  3. Abstention-Permitted No-Context Control on MultiHop-RAG (B5):
-     - `No-Context-AllowAbstain` explicitly permits `FINAL: UNANSWERABLE` so null-abstention
-       behavior is not forced by prompt omission.
+       is bit-for-bit identical at max_tokens=512 (verified on 5 non-capped queries per model).
+  3. Abstention-Permitted No-Context Control on MultiHop-RAG:
+     - `No-Context-AllowAbstain` explicitly permits `FINAL: UNANSWERABLE`.
 """
 
 from __future__ import annotations

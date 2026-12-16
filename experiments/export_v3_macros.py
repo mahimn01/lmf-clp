@@ -217,9 +217,13 @@ def main() -> None:
 
                 arows = by_arm[aname]
                 ans_r = [r for r in arows if r["answerable"]]
-                lines.append(f"{p}AnsCorrCnt}}{{{sum(1 for r in ans_r if r['correct_allowed'])}}}")
+                unans_r = [r for r in arows if not r["answerable"]]
+                ans_c_cnt = sum(1 for r in ans_r if r["correct_allowed"])
+                unans_a_cnt = sum(1 for r in unans_r if r["abstained_allowed"])
+                lines.append(f"{p}AnsCorrCnt}}{{{ans_c_cnt}}}")
                 lines.append(f"{p}AnsAbstCnt}}{{{sum(1 for r in ans_r if r['abstained_allowed'])}}}")
                 lines.append(f"{p}AnsWrongCnt}}{{{sum(1 for r in ans_r if (not r['abstained_allowed']) and (not r['correct_allowed']))}}}")
+                lines.append(f"{p}JointAcc}}{{{100.0 * (ans_c_cnt + unans_a_cnt) / max(1, len(arows)):.1f}}}")
 
                 gfin = rec.get("gate_final_reasons_ans", {})
                 if gfin:
@@ -294,12 +298,34 @@ def main() -> None:
                 for cname, csuf in (("LMF-BM25-NoOverlap", "BmNo"), ("LMF-CLP-NoSup", "ClpNs"), ("LMF-Summary", "Sum")):
                     lines.append(f"\\newcommand{{\\Mh{mtag}{csuf}QPer}}{{{sdata['arms'][cname]['query_tokens'] / n_q:,.0f}}}")
                 nc_ok = {r["qid"] for r in by_arm["No-Context"] if r["answerable"] and r["correct_allowed"]}
-                ovs = [
-                    sum(1 for r in by_arm[ra] if r["answerable"] and r["correct_allowed"] and r["qid"] in nc_ok)
-                    for ra in ("LMF-BM25", "LMF-BM25-NoOverlap", "LMF-CLP-NoSup", "LMF-CLP-NoGate")
-                ]
+                ovs, lost_absts, lost_wrongs = [], [], []
+                for ra in ("LMF-BM25", "LMF-BM25-NoOverlap", "LMF-CLP-NoSup", "LMF-CLP-NoGate"):
+                    ra_ans = [r for r in by_arm[ra] if r["answerable"] and r["qid"] in nc_ok]
+                    ovs.append(sum(1 for r in ra_ans if r["correct_allowed"]))
+                    lost_absts.append(sum(1 for r in ra_ans if r["abstained_allowed"]))
+                    lost_wrongs.append(sum(1 for r in ra_ans if (not r["correct_allowed"]) and (not r["abstained_allowed"])))
                 lines.append(f"\\newcommand{{\\Mh{mtag}NoCtxOverlapMin}}{{{min(ovs)}}}")
                 lines.append(f"\\newcommand{{\\Mh{mtag}NoCtxOverlapMax}}{{{max(ovs)}}}")
+                lines.append(f"\\newcommand{{\\Mh{mtag}NoCtxLostAbstMin}}{{{min(lost_absts)}}}")
+                lines.append(f"\\newcommand{{\\Mh{mtag}NoCtxLostAbstMax}}{{{max(lost_absts)}}}")
+                lines.append(f"\\newcommand{{\\Mh{mtag}NoCtxLostWrongMin}}{{{min(lost_wrongs)}}}")
+                lines.append(f"\\newcommand{{\\Mh{mtag}NoCtxLostWrongMax}}{{{max(lost_wrongs)}}}")
+                full_ns_diff = sdata["arms"]["Isolated-Full"]["answerable_acc_pct"] - sdata["arms"]["LMF-CLP-NoSup"]["answerable_acc_pct"]
+                lines.append(f"\\newcommand{{\\Mh{mtag}DiffFullNs}}{{{full_ns_diff:+.1f}}}")
+            elif skey == "suite_a_v3":
+                full_ns_diff = sdata["arms"]["Isolated-Full"]["answerable_acc_pct"] - sdata["arms"]["LMF-CLP-NoSup"]["answerable_acc_pct"]
+                lines.append(f"\\newcommand{{\\Sa{mtag}DiffFullNs}}{{{full_ns_diff:+.1f}}}")
+                # Uncapped answerable forced errors for Isolated-Full vs Isolated-Full+Gate at cap 512
+                rf3 = {r["qid"]: r for r in by_arm["Isolated-Full"] if r["answerable"]}
+                rg3 = {r["qid"]: r for r in by_arm["Isolated-Full+Gate"] if r["answerable"]}
+                q3s = sorted(set(rf3) & set(rg3))
+                u3 = [q for q in q3s if (not rf3[q]["hit_cap_forced"]) and (not rg3[q]["hit_cap_forced"])]
+                u3_f = sum(1 for q in u3 if rf3[q]["unlabelled_err_forced"])
+                u3_g = sum(1 for q in u3 if rg3[q]["unlabelled_err_forced"])
+                p_u3 = _mcnemar_p([not rf3[q]["unlabelled_err_forced"] for q in u3], [not rg3[q]["unlabelled_err_forced"] for q in u3])
+                lines.append(f"\\newcommand{{\\Sa{mtag}UncapFullErrFAns}}{{{u3_f}}}")
+                lines.append(f"\\newcommand{{\\Sa{mtag}UncapFullGErrFAns}}{{{u3_g}}}")
+                lines.append(f"\\newcommand{{\\Sa{mtag}UncapFullErrP}}{{{_fmt_p(p_u3)}}}")
 
     # Historical v2 cap-210 audit macro (for honest H1 refutation in Appendix C & Finding 4)
     v2_rows_p = root / "experiments" / "results" / "exp2_v2_overhaul_results_rows.json"
@@ -323,6 +349,63 @@ def main() -> None:
                 lines.append(f"\\newcommand{{\\vTwoNineBUncapFullErr}}{{{uf_e}}}")
                 lines.append(f"\\newcommand{{\\vTwoNineBUncapFullGErr}}{{{ug_e}}}")
                 lines.append(f"\\newcommand{{\\vTwoNineBUncapP}}{{{_fmt_p(p_u)}}}")
+
+    # v4 diagnostic controls (untruncated matched-prompt, cross-model swap, compact short dossier)
+    v4_p = root / "experiments" / "results" / "exp2_v4_controls_h100_bf16.json"
+    v4_rows_p = root / "experiments" / "results" / "exp2_v4_controls_rows.json"
+    if v4_p.exists() and v4_rows_p.exists():
+        v4 = json.loads(v4_p.read_text(encoding="utf-8"))
+        v4_rows = json.loads(v4_rows_p.read_text(encoding="utf-8"))
+        lines.append(f"\\newcommand{{\\vFourVllmVer}}{{{v4['vllm_version']}}}")
+        lines.append(f"\\newcommand{{\\vFourTorchVer}}{{{v4['torch_version']}}}")
+        v4_arm_tags = {
+            "LMF-Summary-Untrunc": "SumU",
+            "Mono-Lattice-Untrunc": "MonoU",
+            "Mono-Lattice-Short": "MonoS",
+            "CrossSwap-Mono-9BWrite": "SwapMono",
+            "CrossSwap-Sum-9BWrite": "SwapSum",
+            "CrossSwap-Mono-4BWrite": "SwapMono",
+            "CrossSwap-Sum-4BWrite": "SwapSum",
+        }
+        v3_mh_by_m = {mid: mr["multihop_rag_rows"] for mid, mr in rows3_by_m.items()}
+        v3_runs_by_m = {r["model_id"]: r["suite_b_multihop_v3"]["arms"] for r in exp3["runs"]}
+        for mid, mtag in (("Qwen/Qwen3.5-4B", "FourB"), ("Qwen/Qwen3.5-9B", "NineB")):
+            full_tok = v3_runs_by_m[mid]["Isolated-Full"]["total_tokens"]
+            ns_vec = [r["correct_allowed"] for r in v3_mh_by_m[mid] if r["arm"] == "LMF-CLP-NoSup" and r["answerable"]]
+            bm_vec = [r["correct_allowed"] for r in v3_mh_by_m[mid] if r["arm"] == "LMF-BM25-NoOverlap" and r["answerable"]]
+            ns_acc = v3_runs_by_m[mid]["LMF-CLP-NoSup"]["answerable_acc_pct"]
+            bm_acc = v3_runs_by_m[mid]["LMF-BM25-NoOverlap"]["answerable_acc_pct"]
+            for aname, rec in v4["arms"][mid].items():
+                atag = v4_arm_tags[aname]
+                p = f"\\newcommand{{\\vFour{mtag}{atag}"
+                lo, hi = rec["answerable_ci95"]
+                lines.append(f"{p}Acc}}{{{rec['answerable_acc_pct']:.1f}}}")
+                lines.append(f"{p}CiLo}}{{{lo:.1f}}}")
+                lines.append(f"{p}CiHi}}{{{hi:.1f}}}")
+                lines.append(f"{p}C}}{{{rec['correct_ans']}}}")
+                lines.append(f"{p}A}}{{{rec['abstained_ans']}}}")
+                lines.append(f"{p}W}}{{{rec['wrong_ans']}}}")
+                lines.append(f"{p}Joint}}{{{rec['joint_160_acc_pct']:.1f}}}")
+                lines.append(f"{p}CtxC}}{{{rec['avg_context_chars']:.0f}}}")
+                lines.append(f"{p}IngCap}}{{{rec['ingest_cap_hits']}}}")
+                lines.append(f"{p}IngCalls}}{{{rec['ingest_calls']}}}")
+                lines.append(f"{p}TotK}}{{{rec['total_tokens'] / 1000.0:.1f}}}")
+                lines.append(f"{p}TokR}}{{{rec['total_tokens'] / max(1, full_tok):.2f}}}")
+                lines.append(f"{p}DiffNs}}{{{ns_acc - rec['answerable_acc_pct']:+.1f}}}")
+                lines.append(f"{p}DiffBmNo}}{{{bm_acc - rec['answerable_acc_pct']:+.1f}}}")
+                av = [r["correct_allowed"] for r in v4_rows[mid][aname] if r["answerable"]]
+                lines.append(f"{p}PNs}}{{{_fmt_p(_mcnemar_p(ns_vec, av))}}}")
+                lines.append(f"{p}PBmNo}}{{{_fmt_p(_mcnemar_p(bm_vec, av))}}}")
+            # Internal v4 paired tests
+            t_v4 = v4["tests"][mid]
+            for pk, suf in (
+                ("sum_untrunc_vs_mono_untrunc", "SumVsMono"),
+                ("mono_untrunc_vs_mono_short", "MonoUVsS"),
+                ("mono_self_vs_mono_cross_writer", "MonoCross"),
+                ("sum_self_vs_sum_cross_writer", "SumCross"),
+            ):
+                lines.append(f"\\newcommand{{\\vFour{mtag}PRaw{suf}}}{{{_fmt_p(t_v4['p_raw'][pk])}}}")
+                lines.append(f"\\newcommand{{\\vFour{mtag}PHolm{suf}}}{{{_fmt_p(t_v4['p_holm'][pk])}}}")
 
     dedup: list[str] = []
     seen: set[str] = set()
