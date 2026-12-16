@@ -33,42 +33,81 @@ def _configure_style() -> None:
     )
 
 
-def make_fig1(exp1: dict, out_pdf: Path) -> None:
-    by_key = {(r["repo"], r["mode"]): r for r in exp1["repositories"]}
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.0, 2.75), dpi=300)
+def _exact_integer_cdfs(root: Path, exp1: dict) -> dict[tuple[str, str], list[float]]:
+    """Compute exact arity-weighted CDF at every integer tau in 0..30 from cached PR traces."""
+    import sys
+    sys.path.insert(0, str(root / "experiments"))
+    import exp1_codeowners_trace as e1
 
-    # Panel (a): Native tuple-intersection CDF across tau in [0..30]
-    taus = [0, 1, 2, 3, 4, 5, 8, 10, 15, 20, 30]
+    raw_p = root / "experiments" / "data" / "real_codeowners_prs.json"
+    if not raw_p.exists():
+        return {}
+    raw_list = json.loads(raw_p.read_text(encoding="utf-8"))
+    out: dict[tuple[str, str], list[float]] = {}
+    for spec in raw_list:
+        repo = spec["repo"]
+        kind = spec["kind"]
+        mode = "github_codeowners_native" if kind == "codeowners" else "prow_owners_inherited"
+        acl, _, _ = e1.build_acl_for_repo(
+            spec, inherit_parents=(kind != "codeowners"), codeowners_mode="native_last_match"
+        )
+        all_users = acl.users()
+        slot_meets: list[int] = []
+        for pr in spec["prs"]:
+            ft = tuple(pr["files"][:15])
+            if len(ft) < 2:
+                continue
+            meet = set.intersection(*(set(acl.audience(d, all_users)) for d in ft))
+            slot_meets.extend([len(meet)] * len(ft))
+        tot = max(1, len(slot_meets))
+        out[(repo, mode)] = [100.0 * sum(1 for m in slot_meets if m <= t) / tot for t in range(31)]
+    return out
+
+
+def make_fig1(root: Path, exp1: dict, out_pdf: Path) -> None:
+    by_key = {(r["repo"], r["mode"]): r for r in exp1["repositories"]}
+    exact_cdfs = _exact_integer_cdfs(root, exp1)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.0, 2.52), dpi=300)
+
+    # Panel (a): Exact integer step-function CDF across tau in 0..30
+    taus_all = list(range(31))
+    mark_idx = [0, 3, 5, 7, 8, 10, 15, 20, 30]
     curves = [
         (("vllm-project/vllm", "github_codeowners_native"), "vllm (CODEOWNERS)", "#c0392b", "-", "o"),
         (("envoyproxy/envoy", "github_codeowners_native"), "envoy (CODEOWNERS)", "#e67e22", "-", "s"),
         (("apache/airflow", "github_codeowners_native"), "airflow (CODEOWNERS)", "#d4ac0d", "--", "^"),
         (("kubernetes/kubernetes", "prow_owners_inherited"), "kubernetes (Prow)", "#1f77b4", "-", "D"),
         (("kubernetes-sigs/cluster-api", "prow_owners_inherited"), "cluster-api (Prow)", "#16a085", "--", "v"),
-        (("knative/serving", "prow_owners_inherited"), "knative (1-team ctrl)", "#7f8c8d", ":", "x"),
+        (("knative/serving", "prow_owners_inherited"), "knative (1-team ctrl)", "#555555", ":", "x"),
     ]
     for key, label, col, ls, mk in curves:
-        cdf = by_key[key]["cdf_mono_weighted_pct"]
-        ys = [cdf[str(t)] for t in taus]
-        ax1.plot(taus, ys, label=label, color=col, linestyle=ls, marker=mk, markersize=3.8, linewidth=1.6)
+        if key in exact_cdfs:
+            ys = exact_cdfs[key]
+            ax1.step(taus_all, ys, where="post", label=label, color=col, linestyle=ls, linewidth=1.6)
+            ax1.plot([taus_all[i] for i in mark_idx], [ys[i] for i in mark_idx], linestyle="None", color=col, marker=mk, markersize=3.5)
+        else:
+            taus = [0, 1, 2, 3, 4, 5, 8, 10, 15, 20, 30]
+            cdf = by_key[key]["cdf_mono_weighted_pct"]
+            ys = [cdf[str(t)] for t in taus]
+            ax1.step(taus, ys, where="post", label=label, color=col, linestyle=ls, marker=mk, markersize=3.6, linewidth=1.6)
     ax1.axvline(3, color="#555555", linestyle=":", linewidth=0.9, alpha=0.7)
     ax1.annotate(
         "k8s 5-owner\nsubtree ring",
         xy=(5, by_key[("kubernetes/kubernetes", "prow_owners_inherited")]["cdf_mono_weighted_pct"]["5"]),
-        xytext=(12.5, 48),
-        fontsize=7.6,
+        xytext=(15.0, 56),
+        fontsize=7.1,
         color="#1f77b4",
         arrowprops={"arrowstyle": "->", "color": "#1f77b4", "lw": 0.9},
     )
     ax1.set_xlabel(r"Tuple-intersection audience threshold $\tau$")
     ax1.set_ylabel("Arity-weighted work $\\leq \\tau$ (%)")
-    ax1.set_title("(a) Native Intersection Audience CDF")
+    ax1.set_title("(a) Native Intersection Audience CDF (Step)")
     ax1.set_xlim(-0.5, 30.8)
     ax1.set_ylim(-3, 105)
     ax1.grid(True, linestyle="--", alpha=0.25)
     ax1.legend(loc="lower right", frameon=True, framealpha=0.95, fontsize=6.9, handlelength=1.8, borderpad=0.3, labelspacing=0.25)
 
-    # Panel (b): Retention R_min (Native vs non-trivial counterfactual)
+    # Panel (b): Retention R_min (Native vs non-trivial counterfactual) & Native empty meet
     repos_b = [
         ("vllm", ("vllm-project/vllm", "github_codeowners_native"), ("vllm-project/vllm", "github_codeowners_pattern_union")),
         ("envoy", ("envoyproxy/envoy", "github_codeowners_native"), ("envoyproxy/envoy", "github_codeowners_pattern_union")),
@@ -84,30 +123,31 @@ def make_fig1(exp1: dict, out_pdf: Path) -> None:
 
     ax2.bar(x - w, nat_rmin, width=w, color="#2471a3", label="Native R_min")
     ax2.bar(x, cf_rmin, width=w, color="#7fb3d5", hatch="//", edgecolor="#1b4f72", linewidth=0.5, label="Counterfactual R_min")
-    ax2.bar(x + w, nat_emp, width=w, color="#c0392b", label="Empty meet (tau=0)")
+    ax2.bar(x + w, nat_emp, width=w, color="#c0392b", label="Native empty meet (tau=0)")
     ax2.axhline(100.0, color="#196f3d", linestyle="--", linewidth=1.0, alpha=0.85)
     ax2.text(-0.42, 91.5, "Per-doc LMF (rho=0): 100%", fontsize=7.2, color="#196f3d")
     ax2.set_xticks(x)
     ax2.set_xticklabels([n for n, _, _ in repos_b])
-    ax2.set_ylabel("Percentage of arity-weighted work (%)")
-    ax2.set_title("(b) Retention & Empty Meets")
-    ax2.set_ylim(0, 134)
+    ax2.set_ylabel("Arity-weighted work (%)")
+    ax2.set_title("(b) Retention & Native Empty Meets")
+    ax2.set_yticks([0, 20, 40, 60, 80, 100])
+    ax2.set_ylim(0, 132)
     ax2.grid(True, axis="y", linestyle="--", alpha=0.25)
-    ax2.legend(loc="upper center", ncol=2, frameon=True, framealpha=0.95, fontsize=7.2, borderpad=0.25, columnspacing=0.7, handletextpad=0.4)
+    ax2.legend(loc="upper center", ncol=2, frameon=True, framealpha=0.95, fontsize=6.8, borderpad=0.25, columnspacing=0.6, handletextpad=0.4)
 
     fig.tight_layout(w_pad=1.4)
-    fig.savefig(out_pdf, bbox_inches="tight")
+    fig.savefig(out_pdf, bbox_inches="tight", metadata={"Creator": "", "Producer": "", "CreationDate": None})
     plt.close(fig)
 
 
 def make_fig2(exp3: dict, out_pdf: Path) -> None:
     runs = {r["model_id"]: r for r in exp3["runs"]}
-    fig, axes = plt.subplots(2, 2, figsize=(7.0, 4.7), dpi=300)
+    fig, axes = plt.subplots(2, 2, figsize=(7.0, 3.85), dpi=300)
 
     arm_styles = {
-        "No-Context": ("#7f8c8d", "x", "No-Context (must ans.)"),
-        "No-Context-AllowAbstain": ("#95a5a6", "+", "No-Context (abstain ok)"),
-        "Isolated-Full": ("#2c3e50", "s", "Isolated-Full"),
+        "No-Context": ("#566573", "x", "No-Context (must ans.)"),
+        "No-Context-AllowAbstain": ("#34495e", "+", "No-Context (abstain ok)"),
+        "Isolated-Full": ("#1b2631", "s", "Isolated-Full"),
         "Isolated-Full+Gate": ("#5d6d7e", "D", "Isolated-Full+Gate"),
         "Mono-Lattice": ("#c0392b", "^", "Mono-Lattice (larger budget)"),
         "LMF-Summary": ("#e67e22", "v", "LMF-Summary (per-doc)"),
@@ -234,9 +274,9 @@ def make_fig2(exp3: dict, out_pdf: Path) -> None:
             ax.set_xlim(-0.05, 1.85)
             ax.set_ylim(-2, 92)
         if r_i == 1:
-            ax.set_xlabel("Relative total LLM tokens (vs. Isolated-Full = 1.0x)")
+            ax.set_xlabel("Relative total tokens (Full = 1.0x)")
         if c_i == 0:
-            ax.set_ylabel("Answerable accuracy (%)")
+            ax.set_ylabel("Answerable acc. (%)")
 
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(
@@ -244,7 +284,7 @@ def make_fig2(exp3: dict, out_pdf: Path) -> None:
         bbox_to_anchor=(0.5, -0.05), fontsize=7.6, columnspacing=1.0, handletextpad=0.4,
     )
     fig.tight_layout(rect=(0, 0.06, 1, 1), h_pad=1.1, w_pad=1.0)
-    fig.savefig(out_pdf, bbox_inches="tight")
+    fig.savefig(out_pdf, bbox_inches="tight", metadata={"Creator": "", "Producer": "", "CreationDate": None})
     plt.close(fig)
 
 
@@ -255,7 +295,7 @@ def main() -> None:
     exp3 = json.loads((root / "experiments" / "results" / "exp2_v3_h100_bf16_results.json").read_text(encoding="utf-8"))
     fig_dir = root / "paper" / "figures"
     fig_dir.mkdir(parents=True, exist_ok=True)
-    make_fig1(exp1, fig_dir / "fig1_acl_sharing_v3.pdf")
+    make_fig1(root, exp1, fig_dir / "fig1_acl_sharing_v3.pdf")
     make_fig2(exp3, fig_dir / "fig2_v3_pareto.pdf")
     print("Generated fig1_acl_sharing_v3.pdf and fig2_v3_pareto.pdf (TrueType-only, zero Type-3 fonts)")
 

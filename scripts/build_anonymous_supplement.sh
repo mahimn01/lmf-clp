@@ -86,12 +86,17 @@ if rd.exists():
     txt = txt.replace("./scripts/build_anonymous_supplement.sh", "# (anonymous supplement already packaged)")
     rd.write_text(txt, encoding="utf-8")
 
-# 4. Scrub paper/main.tex author block (brace-balanced so zero stray braces!)
+# 4. Scrub paper/main.tex author block and preprint repo URL (no fake placeholder domains)
 tex = pkg / "paper" / "main.tex"
 if tex.exists():
     txt = tex.read_text(encoding="utf-8")
     txt = replace_balanced_macro(txt, "\\author{", "\\author{Anonymous Submission}")
-    txt = re.sub(r'https://github\.com/mahimn[^\s\}]+', 'https://anonymous.example/lmf-clp', txt, flags=re.I)
+    txt = re.sub(
+        r"\\ifdefined\\BuildAnonymous\s*\\paragraph\{Reproducibility\.\}.*?\\fi",
+        r"\\paragraph{Reproducibility.} Anonymized code, tests, ownership snapshots, analysis plan, and primary JSON logs are included in the supplementary archive.",
+        txt,
+        flags=re.S,
+    )
     tex.write_text(txt, encoding="utf-8")
 
 # 5. Make staged paper/build_paper.sh compile anonymous PDF cleanly with system python3
@@ -132,14 +137,16 @@ if hits:
 print("Binary + text anonymity scan: 0 hits across all staged files.")
 PY
 
-# Hard LaTeX compilation gate: prove the staged anonymous paper/main_anonymous.tex compiles with exit code 0!
+# Hard LaTeX compilation gate: fail closed if tectonic is unavailable or if staged compilation fails!
 TECTONIC="${TECTONIC:-$(command -v tectonic || echo "${ROOT}/.venv/bin/tectonic")}"
-if [[ -x "${TECTONIC}" ]]; then
-  TEST_BUILD="${STAGE}/tex_compile_check"
-  cp -R "${PKG}/paper" "${TEST_BUILD}"
-  (cd "${TEST_BUILD}" && "${TECTONIC}" -X compile --only-cached main_anonymous.tex >/dev/null)
-  echo "Staged LaTeX compile gate PASSED (exit 0)."
+if [[ ! -x "${TECTONIC}" ]]; then
+  echo "ERROR: tectonic binary not found; cannot verify staged LaTeX compilation." >&2
+  exit 1
 fi
+TEST_BUILD="${STAGE}/tex_compile_check"
+cp -R "${PKG}/paper" "${TEST_BUILD}"
+(cd "${TEST_BUILD}" && "${TECTONIC}" -X compile --only-cached main_anonymous.tex >/dev/null)
+echo "Staged LaTeX compile gate PASSED (exit 0)."
 
 rm -f "${ARCHIVE}"
 (cd "${STAGE}" && zip -rq "${ARCHIVE}" "lmf-clp-anonymous")

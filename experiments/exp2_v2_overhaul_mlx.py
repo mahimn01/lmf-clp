@@ -672,7 +672,7 @@ def build_suite_a_v2_seed(
         str(v["burst_cap"] + v["queue_slots"] - v["max_inflight"]),
     )
 
-    # Category 3: cross_doc_bool (6 distinct templates T13..T18, each independently 50/50 balanced!)
+    # Category 3: cross_doc_bool (6 distinct templates T13..T18, near-balanced 3/2 or 2/3 across 5 seeds)
     s = SUBSYSTEMS[0]
     v = vals[s]
     _add(
@@ -1597,15 +1597,15 @@ def aggregate_suite_results(
         "ferr_ans_fullgate_vs_full": _mcnemar_p(_ferr_ans_flags("Isolated-Full"), _ferr_ans_flags("Isolated-Full+Gate")),
     }
 
-    # Template-clustered paired tests across unique Suite A templates (fixes Finding #6!)
+    # Template-clustered paired tests across unique Suite A templates (integer hit differences)
     ans_templates = sorted({r["template_id"] for r in rows if r["arm"] == ARM_NAMES[0] and r["answerable"]})
     template_tests: dict[str, Any] = {}
     if len(ans_templates) >= 6:
-        def _tpl_scores(arm: str) -> list[float]:
+        def _tpl_hits(arm: str) -> list[int]:
             out = []
             for tid in ans_templates:
                 trows = [r for r in rows if r["arm"] == arm and r["template_id"] == tid]
-                out.append(sum(1 for r in trows if r["correct_allowed"]) / max(1, len(trows)))
+                out.append(sum(1 for r in trows if r["correct_allowed"]))
             return out
 
         tpl_pairs = {
@@ -1618,16 +1618,16 @@ def aggregate_suite_results(
         }
         tpl_raw_p: dict[str, float] = {}
         for key, (a_arm, b_arm) in tpl_pairs.items():
-            sa = _tpl_scores(a_arm)
-            sb = _tpl_scores(b_arm)
+            sa = _tpl_hits(a_arm)
+            sb = _tpl_hits(b_arm)
             diffs = [x - y for x, y in zip(sa, sb)]
-            wins = sum(1 for d in diffs if d > 1e-9)
-            losses = sum(1 for d in diffs if d < -1e-9)
+            wins = sum(1 for d in diffs if d > 0)
+            losses = sum(1 for d in diffs if d < 0)
             ties = len(diffs) - wins - losses
-            nz = [d for d in diffs if abs(d) > 1e-9]
+            nz = [d for d in diffs if d != 0]
             if nz:
                 try:
-                    p_wilc = float(sp_stats.wilcoxon(nz, alternative="two-sided").pvalue)
+                    p_wilc = float(sp_stats.wilcoxon(nz, zero_method="wilcox", alternative="two-sided").pvalue)
                 except Exception:
                     p_wilc = 1.0
                 p_sign = float(sp_stats.binomtest(min(wins, losses), wins + losses, 0.5, alternative="two-sided").pvalue)

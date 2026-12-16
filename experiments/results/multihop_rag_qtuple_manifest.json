@@ -1,0 +1,1380 @@
+{
+  "source_sha256": {
+    "MultiHopRAG.json": "03cfb4926461f868684903aadc8024447bdda5bb3f6804741424cce338515bff",
+    "corpus.json": "20b61b5ab84de84a927420c5d265b7ec8d859ae49980699958a787ade9e4d28f"
+  },
+  "n_queries": 160,
+  "meta": {
+    "qualifying_answerable_pool": 1298,
+    "max_body_chars": 12000,
+    "max_queries_per_article": 6,
+    "selected_articles": 79,
+    "unique_tuples": 116,
+    "max_observed_article_freq_ans": 6,
+    "answerable_yes_count": 41,
+    "answerable_no_count": 29,
+    "always_yes_acc_pct": 34.2
+  },
+  "queries": {
+    "mh_001": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0011.txt",
+        "news_0237.txt",
+        "news_0033.txt"
+      ]
+    },
+    "mh_002": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0237.txt",
+        "news_0042.txt",
+        "news_0011.txt",
+        "news_0033.txt"
+      ]
+    },
+    "mh_003": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0237.txt",
+        "news_0042.txt",
+        "news_0033.txt"
+      ]
+    },
+    "mh_004": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0042.txt",
+        "news_0237.txt",
+        "news_0033.txt"
+      ]
+    },
+    "mh_005": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0042.txt",
+        "news_0237.txt",
+        "news_0033.txt"
+      ]
+    },
+    "mh_006": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0011.txt",
+        "news_0042.txt",
+        "news_0033.txt"
+      ]
+    },
+    "mh_007": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0086.txt",
+        "news_0011.txt"
+      ]
+    },
+    "mh_008": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0010.txt",
+        "news_0086.txt",
+        "news_0030.txt",
+        "news_0011.txt"
+      ]
+    },
+    "mh_009": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0010.txt",
+        "news_0086.txt",
+        "news_0030.txt",
+        "news_0011.txt"
+      ]
+    },
+    "mh_010": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0010.txt",
+        "news_0086.txt",
+        "news_0293.txt",
+        "news_0031.txt"
+      ]
+    },
+    "mh_011": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0293.txt",
+        "news_0010.txt",
+        "news_0031.txt"
+      ]
+    },
+    "mh_012": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0010.txt",
+        "news_0305.txt",
+        "news_0293.txt",
+        "news_0031.txt"
+      ]
+    },
+    "mh_013": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0053.txt",
+        "news_0293.txt",
+        "news_0031.txt"
+      ]
+    },
+    "mh_014": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0305.txt",
+        "news_0053.txt",
+        "news_0031.txt"
+      ]
+    },
+    "mh_015": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0010.txt",
+        "news_0374.txt",
+        "news_0375.txt"
+      ]
+    },
+    "mh_016": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0175.txt",
+        "news_0162.txt",
+        "news_0374.txt",
+        "news_0305.txt"
+      ]
+    },
+    "mh_017": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0175.txt",
+        "news_0305.txt"
+      ]
+    },
+    "mh_018": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0332.txt",
+        "news_0333.txt"
+      ]
+    },
+    "mh_019": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0516.txt",
+        "news_0332.txt",
+        "news_0333.txt"
+      ]
+    },
+    "mh_020": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0415.txt",
+        "news_0332.txt",
+        "news_0516.txt",
+        "news_0333.txt"
+      ]
+    },
+    "mh_021": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0332.txt",
+        "news_0333.txt"
+      ]
+    },
+    "mh_022": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0332.txt",
+        "news_0333.txt"
+      ]
+    },
+    "mh_023": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0332.txt",
+        "news_0516.txt",
+        "news_0333.txt"
+      ]
+    },
+    "mh_024": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0260.txt",
+        "news_0187.txt"
+      ]
+    },
+    "mh_025": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0204.txt",
+        "news_0187.txt"
+      ]
+    },
+    "mh_026": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0546.txt",
+        "news_0187.txt"
+      ]
+    },
+    "mh_027": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0315.txt",
+        "news_0187.txt"
+      ]
+    },
+    "mh_028": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0366.txt",
+        "news_0187.txt"
+      ]
+    },
+    "mh_029": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0012.txt",
+        "news_0187.txt"
+      ]
+    },
+    "mh_030": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0277.txt",
+        "news_0400.txt",
+        "news_0352.txt"
+      ]
+    },
+    "mh_031": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0367.txt",
+        "news_0337.txt"
+      ]
+    },
+    "mh_032": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0367.txt",
+        "news_0337.txt"
+      ]
+    },
+    "mh_033": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0367.txt",
+        "news_0337.txt"
+      ]
+    },
+    "mh_034": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0367.txt",
+        "news_0337.txt"
+      ]
+    },
+    "mh_035": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0367.txt",
+        "news_0337.txt"
+      ]
+    },
+    "mh_036": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0367.txt",
+        "news_0337.txt"
+      ]
+    },
+    "mh_037": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0029.txt",
+        "news_0087.txt"
+      ]
+    },
+    "mh_038": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0029.txt",
+        "news_0357.txt",
+        "news_0112.txt",
+        "news_0087.txt"
+      ]
+    },
+    "mh_039": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0112.txt",
+        "news_0357.txt",
+        "news_0087.txt"
+      ]
+    },
+    "mh_040": {
+      "answerable": true,
+      "category": "inference_query",
+      "required_docs": [
+        "news_0029.txt",
+        "news_0028.txt",
+        "news_0357.txt",
+        "news_0087.txt"
+      ]
+    },
+    "mh_041": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0031.txt",
+        "news_0305.txt"
+      ]
+    },
+    "mh_042": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0112.txt",
+        "news_0087.txt"
+      ]
+    },
+    "mh_043": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0087.txt",
+        "news_0028.txt"
+      ]
+    },
+    "mh_044": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0028.txt",
+        "news_0029.txt"
+      ]
+    },
+    "mh_045": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0028.txt",
+        "news_0029.txt"
+      ]
+    },
+    "mh_046": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0042.txt",
+        "news_0043.txt"
+      ]
+    },
+    "mh_047": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0465.txt",
+        "news_0175.txt"
+      ]
+    },
+    "mh_048": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0223.txt",
+        "news_0029.txt"
+      ]
+    },
+    "mh_049": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0461.txt",
+        "news_0357.txt"
+      ]
+    },
+    "mh_050": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0215.txt",
+        "news_0112.txt"
+      ]
+    },
+    "mh_051": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0215.txt",
+        "news_0357.txt"
+      ]
+    },
+    "mh_052": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0215.txt",
+        "news_0112.txt"
+      ]
+    },
+    "mh_053": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0215.txt",
+        "news_0216.txt"
+      ]
+    },
+    "mh_054": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0215.txt",
+        "news_0216.txt"
+      ]
+    },
+    "mh_055": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0194.txt",
+        "news_0030.txt"
+      ]
+    },
+    "mh_056": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0194.txt",
+        "news_0030.txt"
+      ]
+    },
+    "mh_057": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0151.txt",
+        "news_0352.txt"
+      ]
+    },
+    "mh_058": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0151.txt",
+        "news_0352.txt"
+      ]
+    },
+    "mh_059": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0151.txt",
+        "news_0152.txt"
+      ]
+    },
+    "mh_060": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0151.txt",
+        "news_0152.txt"
+      ]
+    },
+    "mh_061": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0203.txt",
+        "news_0204.txt"
+      ]
+    },
+    "mh_062": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0203.txt",
+        "news_0204.txt"
+      ]
+    },
+    "mh_063": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0203.txt",
+        "news_0260.txt"
+      ]
+    },
+    "mh_064": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0111.txt",
+        "news_0112.txt"
+      ]
+    },
+    "mh_065": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0030.txt",
+        "news_0297.txt"
+      ]
+    },
+    "mh_066": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0344.txt",
+        "news_0297.txt"
+      ]
+    },
+    "mh_067": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0344.txt",
+        "news_0297.txt"
+      ]
+    },
+    "mh_068": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0129.txt",
+        "news_0277.txt"
+      ]
+    },
+    "mh_069": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0129.txt",
+        "news_0277.txt"
+      ]
+    },
+    "mh_070": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0129.txt",
+        "news_0277.txt"
+      ]
+    },
+    "mh_071": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0415.txt",
+        "news_0416.txt"
+      ]
+    },
+    "mh_072": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0012.txt",
+        "news_0013.txt"
+      ]
+    },
+    "mh_073": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0012.txt",
+        "news_0013.txt"
+      ]
+    },
+    "mh_074": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0461.txt",
+        "news_0298.txt"
+      ]
+    },
+    "mh_075": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0028.txt",
+        "news_0298.txt"
+      ]
+    },
+    "mh_076": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0028.txt",
+        "news_0298.txt"
+      ]
+    },
+    "mh_077": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0399.txt",
+        "news_0400.txt"
+      ]
+    },
+    "mh_078": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0223.txt",
+        "news_0377.txt"
+      ]
+    },
+    "mh_079": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0194.txt",
+        "news_0446.txt"
+      ]
+    },
+    "mh_080": {
+      "answerable": true,
+      "category": "comparison_query",
+      "required_docs": [
+        "news_0296.txt",
+        "news_0297.txt"
+      ]
+    },
+    "mh_081": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0012.txt",
+        "news_0013.txt"
+      ]
+    },
+    "mh_082": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0215.txt",
+        "news_0357.txt"
+      ]
+    },
+    "mh_083": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0223.txt",
+        "news_0377.txt"
+      ]
+    },
+    "mh_084": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0204.txt",
+        "news_0400.txt"
+      ]
+    },
+    "mh_085": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0204.txt",
+        "news_0400.txt"
+      ]
+    },
+    "mh_086": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0374.txt",
+        "news_0269.txt"
+      ]
+    },
+    "mh_087": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0252.txt",
+        "news_0162.txt"
+      ]
+    },
+    "mh_088": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0151.txt",
+        "news_0142.txt"
+      ]
+    },
+    "mh_089": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0151.txt",
+        "news_0142.txt"
+      ]
+    },
+    "mh_090": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0546.txt",
+        "news_0370.txt"
+      ]
+    },
+    "mh_091": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0194.txt",
+        "news_0577.txt"
+      ]
+    },
+    "mh_092": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0194.txt",
+        "news_0577.txt"
+      ]
+    },
+    "mh_093": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0588.txt",
+        "news_0129.txt"
+      ]
+    },
+    "mh_094": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0174.txt",
+        "news_0044.txt",
+        "news_0021.txt"
+      ]
+    },
+    "mh_095": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0174.txt",
+        "news_0044.txt",
+        "news_0021.txt"
+      ]
+    },
+    "mh_096": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0174.txt",
+        "news_0044.txt",
+        "news_0046.txt"
+      ]
+    },
+    "mh_097": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0174.txt",
+        "news_0044.txt",
+        "news_0046.txt"
+      ]
+    },
+    "mh_098": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0044.txt",
+        "news_0045.txt",
+        "news_0046.txt"
+      ]
+    },
+    "mh_099": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0044.txt",
+        "news_0045.txt",
+        "news_0046.txt"
+      ]
+    },
+    "mh_100": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0295.txt",
+        "news_0174.txt",
+        "news_0046.txt"
+      ]
+    },
+    "mh_101": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0046.txt",
+        "news_0295.txt"
+      ]
+    },
+    "mh_102": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0021.txt",
+        "news_0295.txt"
+      ]
+    },
+    "mh_103": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0021.txt",
+        "news_0295.txt"
+      ]
+    },
+    "mh_104": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0003.txt",
+        "news_0045.txt"
+      ]
+    },
+    "mh_105": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0003.txt",
+        "news_0045.txt"
+      ]
+    },
+    "mh_106": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0510.txt",
+        "news_0511.txt"
+      ]
+    },
+    "mh_107": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0135.txt",
+        "news_0134.txt"
+      ]
+    },
+    "mh_108": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0135.txt",
+        "news_0134.txt"
+      ]
+    },
+    "mh_109": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0134.txt",
+        "news_0135.txt"
+      ]
+    },
+    "mh_110": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0134.txt",
+        "news_0135.txt"
+      ]
+    },
+    "mh_111": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0135.txt",
+        "news_0134.txt"
+      ]
+    },
+    "mh_112": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0135.txt",
+        "news_0134.txt"
+      ]
+    },
+    "mh_113": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0062.txt",
+        "news_0060.txt"
+      ]
+    },
+    "mh_114": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0062.txt",
+        "news_0060.txt"
+      ]
+    },
+    "mh_115": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0062.txt",
+        "news_0060.txt"
+      ]
+    },
+    "mh_116": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0062.txt",
+        "news_0202.txt",
+        "news_0311.txt"
+      ]
+    },
+    "mh_117": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0311.txt",
+        "news_0202.txt"
+      ]
+    },
+    "mh_118": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0311.txt",
+        "news_0202.txt"
+      ]
+    },
+    "mh_119": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0062.txt",
+        "news_0202.txt",
+        "news_0311.txt"
+      ]
+    },
+    "mh_120": {
+      "answerable": true,
+      "category": "temporal_query",
+      "required_docs": [
+        "news_0311.txt",
+        "news_0359.txt"
+      ]
+    },
+    "mh_121": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0252.txt",
+        "news_0333.txt",
+        "news_0461.txt"
+      ]
+    },
+    "mh_122": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0252.txt",
+        "news_0357.txt",
+        "news_0375.txt"
+      ]
+    },
+    "mh_123": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0516.txt",
+        "news_0237.txt",
+        "news_0216.txt"
+      ]
+    },
+    "mh_124": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0399.txt",
+        "news_0375.txt",
+        "news_0416.txt"
+      ]
+    },
+    "mh_125": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0252.txt",
+        "news_0375.txt",
+        "news_0028.txt"
+      ]
+    },
+    "mh_126": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0375.txt",
+        "news_0162.txt",
+        "news_0215.txt"
+      ]
+    },
+    "mh_127": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0237.txt",
+        "news_0216.txt",
+        "news_0465.txt"
+      ]
+    },
+    "mh_128": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0252.txt",
+        "news_0043.txt",
+        "news_0031.txt"
+      ]
+    },
+    "mh_129": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0305.txt",
+        "news_0086.txt",
+        "news_0033.txt"
+      ]
+    },
+    "mh_130": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0337.txt",
+        "news_0215.txt",
+        "news_0333.txt"
+      ]
+    },
+    "mh_131": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0111.txt",
+        "news_0416.txt",
+        "news_0135.txt"
+      ]
+    },
+    "mh_132": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0352.txt",
+        "news_0033.txt",
+        "news_0011.txt"
+      ]
+    },
+    "mh_133": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0028.txt",
+        "news_0375.txt",
+        "news_0087.txt"
+      ]
+    },
+    "mh_134": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0298.txt",
+        "news_0162.txt",
+        "news_0029.txt"
+      ]
+    },
+    "mh_135": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0416.txt",
+        "news_0344.txt",
+        "news_0352.txt"
+      ]
+    },
+    "mh_136": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0416.txt",
+        "news_0461.txt",
+        "news_0375.txt"
+      ]
+    },
+    "mh_137": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0511.txt",
+        "news_0400.txt",
+        "news_0269.txt"
+      ]
+    },
+    "mh_138": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0237.txt",
+        "news_0415.txt",
+        "news_0510.txt"
+      ]
+    },
+    "mh_139": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0029.txt",
+        "news_0162.txt",
+        "news_0298.txt"
+      ]
+    },
+    "mh_140": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0011.txt",
+        "news_0295.txt",
+        "news_0416.txt"
+      ]
+    },
+    "mh_141": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0252.txt",
+        "news_0366.txt",
+        "news_0516.txt"
+      ]
+    },
+    "mh_142": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0297.txt",
+        "news_0215.txt",
+        "news_0194.txt"
+      ]
+    },
+    "mh_143": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0298.txt",
+        "news_0215.txt",
+        "news_0375.txt"
+      ]
+    },
+    "mh_144": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0252.txt",
+        "news_0374.txt",
+        "news_0216.txt"
+      ]
+    },
+    "mh_145": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0374.txt",
+        "news_0333.txt",
+        "news_0516.txt"
+      ]
+    },
+    "mh_146": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0465.txt",
+        "news_0011.txt",
+        "news_0367.txt"
+      ]
+    },
+    "mh_147": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0203.txt",
+        "news_0296.txt",
+        "news_0003.txt"
+      ]
+    },
+    "mh_148": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0003.txt",
+        "news_0344.txt",
+        "news_0461.txt"
+      ]
+    },
+    "mh_149": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0375.txt",
+        "news_0344.txt",
+        "news_0416.txt"
+      ]
+    },
+    "mh_150": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0042.txt",
+        "news_0367.txt",
+        "news_0237.txt"
+      ]
+    },
+    "mh_151": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0216.txt",
+        "news_0215.txt",
+        "news_0337.txt"
+      ]
+    },
+    "mh_152": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0086.txt",
+        "news_0297.txt",
+        "news_0269.txt"
+      ]
+    },
+    "mh_153": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0252.txt",
+        "news_0033.txt",
+        "news_0111.txt"
+      ]
+    },
+    "mh_154": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0295.txt",
+        "news_0416.txt",
+        "news_0215.txt"
+      ]
+    },
+    "mh_155": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0416.txt",
+        "news_0269.txt",
+        "news_0295.txt"
+      ]
+    },
+    "mh_156": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0344.txt",
+        "news_0352.txt",
+        "news_0111.txt"
+      ]
+    },
+    "mh_157": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0577.txt",
+        "news_0142.txt",
+        "news_0060.txt"
+      ]
+    },
+    "mh_158": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0415.txt",
+        "news_0011.txt",
+        "news_0465.txt"
+      ]
+    },
+    "mh_159": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0111.txt",
+        "news_0162.txt",
+        "news_0215.txt"
+      ]
+    },
+    "mh_160": {
+      "answerable": false,
+      "category": "null_query",
+      "required_docs": [
+        "news_0162.txt",
+        "news_0215.txt",
+        "news_0298.txt"
+      ]
+    }
+  }
+}

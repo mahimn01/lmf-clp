@@ -1,6 +1,6 @@
 """Confirmatory out-of-sample evaluation (seed=20261208) + Isolated-CLP + 60-query Stress Suite.
 
-Addresses reviewer feedback without modifying a single character of the frozen Amendment 1
+Evaluates held-out seeds and stress cases without modifying the frozen Amendment 1
 prompts, ledger builder, or verifier:
   1. Confirmatory Core-144 on a fresh seed (seed=20261208) across 6 arms:
        Isolated-Full, Mono-Lattice, LMF-Summary, LMF-CLP-NoGate, Isolated-CLP (new), and LMF-CLP.

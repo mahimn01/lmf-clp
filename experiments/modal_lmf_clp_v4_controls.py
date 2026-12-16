@@ -207,7 +207,7 @@ def run_v4_controls_remote() -> tuple[dict[str, Any], dict[str, Any], dict[str, 
             seen_t.add(tkey)
             unique_tuples.append(tkey)
 
-    # IDENTICAL task-neutral prompt wording & bullet format, ZERO input clipping!
+    # Aligned bullet-point prompt instructions with full selected article text (zero input clipping)
     def _prompt_sum_untrunc(doc_id: str, txt: str) -> tuple[str, str]:
         sys_p = (
             "Write a factual bullet-point memory note (~200-240 words) for the provided news article. "

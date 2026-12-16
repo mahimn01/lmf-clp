@@ -206,7 +206,7 @@ def _evaluate_workload_batched(
     sup_log: list[dict[str, Any]] = []
     prose_doc_ingest_cost: dict[tuple[str, int], int] = {}
 
-    # Size-matched summary prompts (resolving B4: holds abstractive form AND budget fixed vs Mono-Lattice!)
+    # Per-document abstractive summary prompts (v3 exploration)
     def _summary_prompt(doc_id: str, text: str) -> tuple[str, str, int]:
         if doc_id.startswith("news_"):
             sys_s = (
@@ -222,7 +222,7 @@ def _evaluate_workload_batched(
         )
         return sys_s, f"Document `{doc_id}`:\n{text[:6000]}", 220
 
-    # Truly budget-matched Mono-Lattice prompts (resolving B3: >= 1,400 chars Suite A; >= 4,800 chars MultiHop-RAG!)
+    # Larger-budget tuple-scoped Mono-Lattice prompts (target >= 1,400 chars Suite A; >= 4,800 chars MultiHop-RAG)
     def _mono_prompt(docs: Sequence[tuple[str, int, str]]) -> tuple[str, str, int]:
         if any(d.startswith("news_") for d, _, _ in docs):
             k = max(1, len(docs))
@@ -841,12 +841,12 @@ def _aggregate_v3(
                 if r["answerable"]:
                     m2.setdefault(r["template_id"], []).append(bool(r["correct_allowed"]))
             tids = sorted(set(m1) & set(m2))
-            diffs = [sum(m1[t]) / len(m1[t]) - sum(m2[t]) / len(m2[t]) for t in tids]
-            w = sum(1 for d in diffs if d > 1e-9)
-            l = sum(1 for d in diffs if d < -1e-9)
+            diffs = [int(sum(m1[t])) - int(sum(m2[t])) for t in tids]
+            w = sum(1 for d in diffs if d > 0)
+            l = sum(1 for d in diffs if d < 0)
             ti = len(diffs) - w - l
-            nz = [d for d in diffs if abs(d) > 1e-9]
-            pw = float(sp_stats.wilcoxon(nz, alternative="two-sided").pvalue) if nz else 1.0
+            nz = [d for d in diffs if d != 0]
+            pw = float(sp_stats.wilcoxon(nz, zero_method="wilcox", alternative="two-sided").pvalue) if nz else 1.0
             raw_tpl_p[k] = pw
             tpl_tests[k] = {"n_templates": len(tids), "wins_a": w, "losses_a": l, "ties": ti, "p_wilcoxon_raw": pw}
         holm_tpl = _holm(raw_tpl_p)

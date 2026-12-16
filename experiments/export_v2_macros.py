@@ -297,7 +297,7 @@ def main() -> None:
                     lines.append(f"{p}IsoTotK}}{{{rec['isolated_clp_total_tokens'] / 1000.0:.1f}}}")
                     lines.append(f"{p}IngSpeedupX}}{{{rec['ingest_sharing_speedup_x']:.1f}}}")
 
-                # Row-level precision, unanswerable false-certifications, and abstention/wrong counts (fixing B5, B6)
+                # Row-level precision, unanswerable certifications, and abstention/wrong counts
                 arows = rows_by_arm.get(aname, [])
                 if arows:
                     ans_r = [r for r in arows if r["answerable"]]
@@ -354,7 +354,7 @@ def main() -> None:
                 if k_p in pr:
                     lines.append(f"\\newcommand{{\\{stag}{mtag}Raw{m_suf}}}{{{_fmt_p(pr[k_p])}}}")
 
-            # Direct per-arm tests for EVERY named retrieval arm vs Mono-Lattice (fixing B1, B4, B5, B6!)
+            # Direct per-arm tests for each retrieval arm vs Mono-Lattice
             if rows_by_arm:
                 def _aflags(an: str) -> list[bool]:
                     return [bool(r["correct_allowed"]) for r in sorted(rows_by_arm[an], key=lambda x: x["qid"]) if r["answerable"]]
