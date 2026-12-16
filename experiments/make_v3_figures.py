@@ -1,6 +1,6 @@
 """Generate publication-grade vector figures for LMF-CLP v3 (H100 bf16, 11 arms).
 
-Uses TrueType fonts exclusively (pdf.fonttype = 42, zero Type-3 fonts) and readable >= 8.5pt labels.
+Uses TrueType fonts exclusively (pdf.fonttype = 42, zero Type-3 fonts) with blank PDF metadata.
 """
 
 from __future__ import annotations
@@ -47,9 +47,10 @@ def _exact_integer_cdfs(root: Path, exp1: dict) -> dict[tuple[str, str], list[fl
     for spec in raw_list:
         repo = spec["repo"]
         kind = spec["kind"]
-        mode = "github_codeowners_native" if kind == "codeowners" else "prow_owners_inherited"
+        is_codeowners = kind == "github_codeowners"
+        mode = "github_codeowners_native" if is_codeowners else "prow_owners_inherited"
         acl, _, _ = e1.build_acl_for_repo(
-            spec, inherit_parents=(kind != "codeowners"), codeowners_mode="native_last_match"
+            spec, inherit_parents=(not is_codeowners), codeowners_mode="native_last_match"
         )
         all_users = acl.users()
         slot_meets: list[int] = []
@@ -81,20 +82,16 @@ def make_fig1(root: Path, exp1: dict, out_pdf: Path) -> None:
         (("knative/serving", "prow_owners_inherited"), "knative (1-team ctrl)", "#555555", ":", "x"),
     ]
     for key, label, col, ls, mk in curves:
-        if key in exact_cdfs:
-            ys = exact_cdfs[key]
-            ax1.step(taus_all, ys, where="post", label=label, color=col, linestyle=ls, linewidth=1.6)
-            ax1.plot([taus_all[i] for i in mark_idx], [ys[i] for i in mark_idx], linestyle="None", color=col, marker=mk, markersize=3.5)
-        else:
-            taus = [0, 1, 2, 3, 4, 5, 8, 10, 15, 20, 30]
-            cdf = by_key[key]["cdf_mono_weighted_pct"]
-            ys = [cdf[str(t)] for t in taus]
-            ax1.step(taus, ys, where="post", label=label, color=col, linestyle=ls, marker=mk, markersize=3.6, linewidth=1.6)
+        if key not in exact_cdfs or len(exact_cdfs[key]) != 31:
+            raise RuntimeError(f"Missing exact 31-point integer CDF for {key}; cannot plot sparse fallback.")
+        ys = exact_cdfs[key]
+        ax1.step(taus_all, ys, where="post", label=label, color=col, linestyle=ls, linewidth=1.6)
+        ax1.plot([taus_all[i] for i in mark_idx], [ys[i] for i in mark_idx], linestyle="None", color=col, marker=mk, markersize=3.5)
     ax1.axvline(3, color="#555555", linestyle=":", linewidth=0.9, alpha=0.7)
     ax1.annotate(
         "k8s 5-owner\nsubtree ring",
-        xy=(5, by_key[("kubernetes/kubernetes", "prow_owners_inherited")]["cdf_mono_weighted_pct"]["5"]),
-        xytext=(15.0, 56),
+        xy=(5, exact_cdfs[("kubernetes/kubernetes", "prow_owners_inherited")][5]),
+        xytext=(16.5, 55.5),
         fontsize=7.1,
         color="#1f77b4",
         arrowprops={"arrowstyle": "->", "color": "#1f77b4", "lw": 0.9},
@@ -142,7 +139,7 @@ def make_fig1(root: Path, exp1: dict, out_pdf: Path) -> None:
 
 def make_fig2(exp3: dict, out_pdf: Path) -> None:
     runs = {r["model_id"]: r for r in exp3["runs"]}
-    fig, axes = plt.subplots(2, 2, figsize=(7.0, 3.85), dpi=300)
+    fig, axes = plt.subplots(2, 2, figsize=(7.0, 3.55), dpi=300)
 
     arm_styles = {
         "No-Context": ("#566573", "x", "No-Context (must ans.)"),

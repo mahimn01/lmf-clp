@@ -1,7 +1,7 @@
 """Modal H100 (unquantized bfloat16, batched vLLM) diagnostic controls for LMF-CLP MultiHop-RAG.
 
 Runs three targeted controls on MultiHop-RAG (N=160) across Qwen/Qwen3.5-4B and Qwen/Qwen3.5-9B:
-  1. Untruncated, prompt-matched, format-matched, zero-input-clipping LMF-Summary-Untrunc (max_tokens=1200)
+  1. Untruncated, aligned-bullet-instruction, zero-input-clipping LMF-Summary-Untrunc (max_tokens=1200)
      vs. Mono-Lattice-Untrunc (max_tokens=3000), saving every generated text and finish_reason.
   2. Full 2x2 cross-model writer x reader swap (4B-written artifacts read by 9B, and 9B-written read by 4B)
      for both Mono-Lattice-Untrunc and LMF-Summary-Untrunc to isolate writing vs. reading effects.

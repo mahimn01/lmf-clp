@@ -249,7 +249,7 @@ def verify_compositional_answer(
             derived_allowed.add(val_expr.normalize())
             derived_allowed.add(abs(val_expr).normalize())
 
-    # Also include exact linear combinations (+/-) over up to 4 quoted operands when expr is omitted
+    # Also include exact signed combinations (+/-) over up to the first 4 distinct quoted operands (runs alongside explicit expr)
     uniq_ops = list(dict.fromkeys(operand_decimals))[:4]
     for r in range(2, len(uniq_ops) + 1):
         for comb in itertools.combinations(uniq_ops, r):

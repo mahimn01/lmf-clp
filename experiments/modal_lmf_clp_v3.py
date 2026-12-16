@@ -1,7 +1,7 @@
 """Modal H100 (unquantized bfloat16, batched vLLM) runner for LMF-CLP v3.
 
 Runs the 11-arm QA evaluation across Qwen/Qwen3.5-4B and Qwen/Qwen3.5-9B in unquantized bfloat16:
-  - Exact paired Holm-McNemar and template-clustered Wilcoxon tests across all named arms.
+  - Exact paired Holm-McNemar and template-clustered Wilcoxon tests across configured contrast families.
   - Larger-budget Mono-Lattice and LMF-Summary arms.
   - Both No-Context (must-answer) and No-Context-AllowAbstain (abstain-permitted) controls.
   - Uniform max_tokens=512 across all 11 Suite A arms, logging forced-mode unanswerable certifications,

@@ -1,19 +1,24 @@
 #!/usr/bin/env bash
 # Build an identity-scrubbed anonymous supplementary archive for double-blind review.
-# Fails hard if ANY identity string leaks (in text OR binary files) OR if staged LaTeX fails to compile.
+# Fails closed if ANY identity string leaks (in text, binary, OR decoded PDF streams)
+# OR if staged LaTeX fails to compile. Removes any stale archive before running.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="${ROOT}/dist"
 STAGE="$(mktemp -d)"
 ARCHIVE="${DIST_DIR}/lmf-clp-anonymous-supplement.zip"
-trap 'rm -rf "${STAGE}"' EXIT
+ARCHIVE_TMP="${DIST_DIR}/lmf-clp-anonymous-supplement.zip.tmp"
+trap 'rm -rf "${STAGE}" "${ARCHIVE_TMP}"' EXIT
 
 mkdir -p "${DIST_DIR}"
+# Remove any prior archive upfront so a failed gate never leaves a stale ZIP behind
+rm -f "${ARCHIVE}" "${ARCHIVE_TMP}"
+
 PKG="${STAGE}/lmf-clp-anonymous"
 mkdir -p "${PKG}"
 
-# Copy clean source, tests, experiments, and active paper files (excluding stale macros/figs, .git, .venv, preprint PDF)
+# Copy clean source, tests, experiments, and active paper files (excluding stale macros/figs, .git, .venv, preprint/prebuilt PDF)
 rsync -a \
   --exclude='.git/' \
   --exclude='.venv/' \
@@ -23,6 +28,7 @@ rsync -a \
   --exclude='dist/' \
   --exclude='paper/main_preprint.pdf' \
   --exclude='paper/main_preprint.tex' \
+  --exclude='paper/main_anonymous.pdf' \
   --exclude='paper/workshop_2027.sty' \
   --exclude='paper/stageb_metrics.tex' \
   --exclude='paper/v2_metrics.tex' \
@@ -35,7 +41,7 @@ rsync -a \
 
 cp "${ROOT}/pyproject.toml" "${ROOT}/LICENSE" "${ROOT}/README.md" "${PKG}/"
 
-# Scrub author metadata cleanly (with brace-balanced \author{...} replacement!) and update staged build script
+# Scrub author metadata cleanly (with brace-balanced \author{...} replacement) and update staged build script
 python3 - "${PKG}" <<'PY'
 import pathlib, re, sys
 
@@ -73,7 +79,7 @@ pp = pkg / "pyproject.toml"
 if pp.exists():
     txt = pp.read_text(encoding="utf-8")
     txt = re.sub(r'authors\s*=\s*\[.*?\]', 'authors = [{ name = "Anonymous Authors" }]', txt, flags=re.S)
-    txt = re.sub(r'https://github\.com/[^\s"\']+', 'https://anonymous.4open.science/r/lmf-clp', txt)
+    txt = re.sub(r'https://github\.com/[^\s"\']+', '<ANONYMIZED-REPO-URL>', txt)
     pp.write_text(txt, encoding="utf-8")
 
 # 3. Scrub README.md (and remove references to non-shipped build_anonymous_supplement.sh / main_preprint.pdf)
@@ -92,8 +98,8 @@ if tex.exists():
     txt = tex.read_text(encoding="utf-8")
     txt = replace_balanced_macro(txt, "\\author{", "\\author{Anonymous Submission}")
     txt = re.sub(
-        r"\\ifdefined\\BuildAnonymous\s*\\paragraph\{Reproducibility\.\}.*?\\fi",
-        r"\\paragraph{Reproducibility.} Anonymized code, tests, ownership snapshots, analysis plan, and primary JSON logs are included in the supplementary archive.",
+        r"\\ifdefined\\BuildAnonymous\s*\n((?:(?!\\fi\b).)*?)\n\\else\s*\n(?:(?!\\fi\b).)*?\n\\fi",
+        r"\1",
         txt,
         flags=re.S,
     )
@@ -118,36 +124,55 @@ if bsh.exists():
     bsh.chmod(0o755)
 PY
 
-# Hard binary + text anonymity verification gate across EVERY file in staged archive
-python3 - "${PKG}" <<'PY'
-import pathlib, re, sys
-
-pkg = pathlib.Path(sys.argv[1])
-pat = re.compile(rb"mahimn|patel|utoronto|university of toronto|/users/", re.I)
-hits = []
-for p in sorted(pkg.rglob("*")):
-    if p.is_file():
-        data = p.read_bytes()
-        m = pat.search(data)
-        if m:
-            hits.append((str(p.relative_to(pkg)), m.group(0).decode("latin1")))
-if hits:
-    print("ERROR: Anonymity leak detected in staged supplementary archive:", hits, file=sys.stderr)
-    sys.exit(1)
-print("Binary + text anonymity scan: 0 hits across all staged files.")
-PY
-
-# Hard LaTeX compilation gate: fail closed if tectonic is unavailable or if staged compilation fails!
+# Fail-closed LaTeX compilation directly inside staged package so the freshly verified PDF IS packaged
 TECTONIC="${TECTONIC:-$(command -v tectonic || echo "${ROOT}/.venv/bin/tectonic")}"
 if [[ ! -x "${TECTONIC}" ]]; then
   echo "ERROR: tectonic binary not found; cannot verify staged LaTeX compilation." >&2
   exit 1
 fi
-TEST_BUILD="${STAGE}/tex_compile_check"
-cp -R "${PKG}/paper" "${TEST_BUILD}"
-(cd "${TEST_BUILD}" && "${TECTONIC}" -X compile --only-cached main_anonymous.tex >/dev/null)
-echo "Staged LaTeX compile gate PASSED (exit 0)."
+(cd "${PKG}/paper" && "${TECTONIC}" -X compile --only-cached main_anonymous.tex >/dev/null)
+rm -f "${PKG}/paper/"*.aux "${PKG}/paper/"*.bbl "${PKG}/paper/"*.blg "${PKG}/paper/"*.log "${PKG}/paper/"*.out
+if [[ ! -f "${PKG}/paper/main_anonymous.pdf" ]]; then
+  echo "ERROR: staged compile did not produce paper/main_anonymous.pdf." >&2
+  exit 1
+fi
+echo "Staged LaTeX compile gate PASSED (exit 0) and packaged verified paper/main_anonymous.pdf."
 
-rm -f "${ARCHIVE}"
-(cd "${STAGE}" && zip -rq "${ARCHIVE}" "lmf-clp-anonymous")
+# Hard binary + text + decoded PDF FlateDecode stream anonymity scan across FINAL packaged file set
+python3 - "${PKG}" <<'PY'
+import pathlib, re, sys, zlib
+
+pkg = pathlib.Path(sys.argv[1])
+pat = re.compile(rb"mahimn|patel|utoronto|university of toronto|/users/|anonymous\.example", re.I)
+stream_re = re.compile(rb"stream\r?\n(.*?)\r?\nendstream", re.S)
+
+hits = []
+for p in sorted(pkg.rglob("*")):
+    if not p.is_file():
+        continue
+    rel = str(p.relative_to(pkg))
+    data = p.read_bytes()
+    m = pat.search(data)
+    if m:
+        hits.append((rel, "raw", m.group(0).decode("latin1")))
+    if p.suffix.lower() == ".pdf":
+        for sm in stream_re.finditer(data):
+            raw_s = sm.group(1)
+            for candidate in (raw_s,):
+                try:
+                    dec = zlib.decompress(candidate)
+                except Exception:
+                    continue
+                dm = pat.search(dec)
+                if dm:
+                    hits.append((rel, "pdf-stream", dm.group(0).decode("latin1")))
+if hits:
+    print("ERROR: Anonymity leak detected in final staged files:", hits, file=sys.stderr)
+    sys.exit(1)
+print("Final binary + text + decoded-PDF-stream anonymity scan: 0 hits across all packaged files.")
+PY
+
+# -X strips Unix UID/GID extra fields; atomic move after clean archive creation
+(cd "${STAGE}" && zip -rXq "${ARCHIVE_TMP}" "lmf-clp-anonymous")
+mv "${ARCHIVE_TMP}" "${ARCHIVE}"
 echo "Verified ZERO identity leaks & clean LaTeX compile. Built ${ARCHIVE} ($(du -h "${ARCHIVE}" | cut -f1))"

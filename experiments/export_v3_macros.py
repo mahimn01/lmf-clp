@@ -1,7 +1,7 @@
-"""Export verified LaTeX macros from committed JSON artifacts (Exp1 + Exp2 v3 H100 bf16 + v2 audit trail).
+"""Export LaTeX macros from committed JSON artifacts (Exp1 + Exp2 v3 H100 bf16 + v4 controls + v2 audit trail).
 
-Every statistic cited in prose or tables is auto-generated from primary JSON files (zero hand-typed numbers,
-zero cross-arm p-value attribution).
+Computes statistics, paired McNemar/Holm families, exact sign-flip sensitivities, and scoring
+diagnostics directly from primary JSON logs and cached PR/query manifests.
 """
 
 from __future__ import annotations
@@ -10,11 +10,27 @@ import json
 import math
 import re
 from collections import defaultdict
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from scipy import stats as sp_stats
+
+
+def _round_half_up_str(val: float, places: int) -> str:
+    q = Decimal("1") if places == 0 else Decimal("1." + "0" * places)
+    return str(Decimal(str(val)).quantize(q, rounding=ROUND_HALF_UP))
+
+
+def _extract_plain_final(raw_text: str) -> str:
+    """Exact production FINAL: extractor shared with exp2_v2_overhaul_mlx.extract_plain_final."""
+    txt = raw_text.strip()
+    matches = list(re.finditer(r"FINAL\s*:\s*(.+)$", txt, flags=re.IGNORECASE | re.MULTILINE))
+    if matches:
+        return matches[-1].group(1).strip()
+    lines = [ln.strip() for ln in txt.splitlines() if ln.strip()]
+    return lines[-1] if lines else ""
 
 
 def _holm(pvals: dict[str, float]) -> dict[str, float]:
@@ -56,11 +72,6 @@ def _paired_boot_ci_pct(a: list[bool], b: list[bool], n_boot: int = 10000, seed:
 
 def _round_half_up_int(val: float) -> int:
     return int(math.floor(val + 0.5))
-
-
-def _extract_plain_final_light(text: str) -> str:
-    m = re.search(r"FINAL\s*:\s*(.+)", text, re.I)
-    return m.group(1).strip() if m else text.strip()
 
 
 def _fmt_p(p: float) -> str:
@@ -117,6 +128,41 @@ def main() -> None:
         ("kubernetes-sigs/cluster-api", "prow_owners_leaf_only"): "CapiLeaf",
         ("knative/serving", "prow_owners_leaf_only"): "KnatLeaf",
     }
+    # Recompute exact single-rounded native Mono@3 and evaluated-file explicit coverage from raw PR traces
+    exact_native_mono3: dict[tuple[str, str], float] = {}
+    exact_eval_cov: dict[tuple[str, str], float] = {}
+    raw_prs_p = root / "experiments" / "data" / "real_codeowners_prs.json"
+    if raw_prs_p.exists():
+        import sys as _sys
+        _sys.path.insert(0, str(root / "experiments"))
+        import exp1_codeowners_trace as _e1
+        for spec in json.loads(raw_prs_p.read_text(encoding="utf-8")):
+            repo = spec["repo"]
+            is_co = spec["kind"] == "github_codeowners"
+            mode = "github_codeowners_native" if is_co else "prow_owners_inherited"
+            acl, all_u, _ = _e1.build_acl_for_repo(
+                spec, inherit_parents=(not is_co), codeowners_mode="native_last_match"
+            )
+            eval_files: set[str] = set()
+            narrow_slots = 0
+            tot_slots = 0
+            for pr in spec["prs"]:
+                ft = tuple(pr["files"][:15])
+                if len(ft) < 2:
+                    continue
+                eval_files.update(ft)
+                meet = set.intersection(*(set(acl.audience(d, all_u)) for d in ft))
+                tot_slots += len(ft)
+                if len(meet) <= 3:
+                    narrow_slots += len(ft)
+            exact_native_mono3[(repo, mode)] = 100.0 * narrow_slots / max(1, tot_slots)
+            if is_co:
+                rules = spec["rules"]
+                ev_matched = sum(1 for fp in eval_files if any(_e1._match_codeowners_pattern(rl["pattern"], fp) for rl in rules))
+                exact_eval_cov[(repo, mode)] = 100.0 * ev_matched / max(1, len(eval_files))
+            else:
+                exact_eval_cov[(repo, mode)] = 100.0
+
     for r in exp1["repositories"]:
         tag = repo_tags.get((r["repo"], r["mode"]))
         if not tag:
@@ -127,14 +173,19 @@ def main() -> None:
         lines.append(f"{p}EvalFiles}}{{{r['evaluated_distinct_files']}}}")
         lines.append(f"{p}RawFiles}}{{{r['raw_distinct_files']}}}")
         lines.append(f"{p}ExpCov}}{{{r.get('explicit_rule_file_cov_pct', 100.0):.1f}}}")
+        eval_cov = exact_eval_cov.get((r["repo"], r["mode"]), r.get("explicit_rule_file_cov_pct", 100.0))
+        lines.append(f"{p}EvalCov}}{{{eval_cov:.1f}}}")
         lines.append(f"{p}RMin}}{{{r.get('rmin_retention_weighted_pct', 100.0):.1f}}}")
-        lines.append(f"{p}MeanK}}{{{r['mean_k']:.2f}}}")
+        # Single-rounded half-up mean_k from exact total_arity_units / multi_file_prs (e.g. 657/120 = 5.475 -> 5.48)
+        raw_mk = r["total_arity_units"] / max(1, r["multi_file_prs"])
+        lines.append(f"{p}MeanK}}{{{_round_half_up_str(raw_mk, 2)}}}")
         lines.append(f"{p}RhoStarPct}}{{{100.0 * r.get('rho_breakeven', 0.0):.1f}}}")
         lines.append(f"{p}MedDoc}}{{{int(r['median_doc_audience'])}}}")
         lines.append(f"{p}MedMeet}}{{{int(r['median_meet_audience'])}}}")
         lines.append(f"{p}EmptyMeet}}{{{r['empty_meet_pr_pct']:.1f}}}")
         lines.append(f"{p}EmptyW}}{{{r.get('empty_meet_weighted_pct', 0.0):.1f}}}")
-        lines.append(f"{p}MonoW}}{{{r['mono_narrow_weighted_pct']:.1f}}}")
+        mono_w = exact_native_mono3.get((r["repo"], r["mode"]), r["mono_narrow_weighted_pct"])
+        lines.append(f"{p}MonoW}}{{{mono_w:.1f}}}")
         lines.append(f"{p}MOne}}{{{r['doc_floor_m1_weighted_pct']:.1f}}}")
         lines.append(f"{p}AuthInMeet}}{{{r.get('author_in_meet_pr_pct', 0.0):.1f}}}")
         lines.append(f"{p}RevInMeet}}{{{r.get('reviewer_in_meet_pr_pct', 0.0):.1f}}}")
@@ -428,7 +479,7 @@ def main() -> None:
                     for r in by_arm[pa]:
                         if (not r["answerable"]) and r["unlabelled_err_forced"]:
                             plain_tot_null += 1
-                            fin = _extract_plain_final_light(r["pred_forced"])
+                            fin = _extract_plain_final(r["pred_forced"])
                             if re_not_ment.fullmatch(fin):
                                 plain_nm_null += 1
                             if re_short4.fullmatch(fin):
@@ -442,32 +493,41 @@ def main() -> None:
                     cert_rows = [r for r in by_arm[ga] if (not r["answerable"]) and r["certified_forced"]]
                     den_cnt = sum(
                         1 for r in cert_rows
-                        if re_short4.fullmatch(_extract_plain_final_light(r["pred_forced"]))
-                        or re_long_den.match(_extract_plain_final_light(r["pred_forced"]))
+                        if re_short4.fullmatch(_extract_plain_final(r["pred_forced"]))
+                        or re_long_den.match(_extract_plain_final(r["pred_forced"]))
                     )
                     lines.append(f"\\newcommand{{\\Sa{mtag}{gtag}UnansDenF}}{{{den_cnt}}}")
                     lines.append(f"\\newcommand{{\\Sa{mtag}{gtag}UnansConcF}}{{{len(cert_rows) - den_cnt}}}")
 
-                # Re-run full 13-test Holm family under narrow "not mentioned" rule (Tier NM)
-                p_nm = dict(pr)
-                for a_arm, b_arm, pk, psuf in (
-                    ("Isolated-Full", "Isolated-Full+Gate", "ferr_fullgate_vs_full", "FullG"),
-                    ("LMF-CLP-NoGate", "LMF-CLP", "ferr_clp_vs_nogate", "ClpNg"),
+                # Re-run full 13-test Holm family under narrow "not mentioned", 4-form, and 4-form+long-denial rules
+                for tier_tag, tier_fn in (
+                    ("Nm", lambda fin: bool(re_not_ment.fullmatch(fin))),
+                    ("SFour", lambda fin: bool(re_short4.fullmatch(fin))),
+                    ("Long", lambda fin: bool(re_short4.fullmatch(fin) or re_long_den.match(fin))),
                 ):
-                    def _err_nm(r: dict[str, Any]) -> bool:
-                        if not r["unlabelled_err_forced"]:
-                            return False
-                        if r["answerable"]:
-                            return True
-                        return not bool(re_not_ment.fullmatch(_extract_plain_final_light(r["pred_forced"])))
-                    xa = [_err_nm(r) for r in by_arm[a_arm]]
-                    xb = [_err_nm(r) for r in by_arm[b_arm]]
-                    p_nm[pk] = _mcnemar_p([not v for v in xa], [not v for v in xb])
-                    lines.append(f"\\newcommand{{\\Sa{mtag}NmErrA{psuf}}}{{{sum(xa)}}}")
-                    lines.append(f"\\newcommand{{\\Sa{mtag}NmErrB{psuf}}}{{{sum(xb)}}}")
-                h_nm = _holm(p_nm)
-                lines.append(f"\\newcommand{{\\Sa{mtag}NmPHolmFullG}}{{{_fmt_p(h_nm['ferr_fullgate_vs_full'])}}}")
-                lines.append(f"\\newcommand{{\\Sa{mtag}NmPHolmClpNg}}{{{_fmt_p(h_nm['ferr_clp_vs_nogate'])}}}")
+                    p_tier = dict(pr)
+                    for a_arm, b_arm, pk, psuf in (
+                        ("Isolated-Full", "Isolated-Full+Gate", "ferr_fullgate_vs_full", "FullG"),
+                        ("LMF-CLP-NoGate", "LMF-CLP", "ferr_clp_vs_nogate", "ClpNg"),
+                    ):
+                        def _err_t(r: dict[str, Any]) -> bool:
+                            if not r["unlabelled_err_forced"]:
+                                return False
+                            if r["answerable"]:
+                                return True
+                            return not tier_fn(_extract_plain_final(r["pred_forced"]))
+                        xa = [_err_t(r) for r in by_arm[a_arm]]
+                        xb = [_err_t(r) for r in by_arm[b_arm]]
+                        p_tier[pk] = _mcnemar_p([not v for v in xa], [not v for v in xb])
+                        lines.append(f"\\newcommand{{\\Sa{mtag}{tier_tag}ErrA{psuf}}}{{{sum(xa)}}}")
+                        lines.append(f"\\newcommand{{\\Sa{mtag}{tier_tag}ErrB{psuf}}}{{{sum(xb)}}}")
+                    h_tier = _holm(p_tier)
+                    lines.append(f"\\newcommand{{\\Sa{mtag}{tier_tag}PHolmFullG}}{{{_fmt_p(h_tier['ferr_fullgate_vs_full'])}}}")
+                    lines.append(f"\\newcommand{{\\Sa{mtag}{tier_tag}PHolmClpNg}}{{{_fmt_p(h_tier['ferr_clp_vs_nogate'])}}}")
+                    # Also export correct forced answerables denominator (for 3/112, 5/118)
+                for ga, gtag in (("Isolated-Full+Gate", "FullG"), ("LMF-CLP", "Clp")):
+                    n_corr_f = sum(1 for r in by_arm[ga] if r["answerable"] and r["correct_forced"])
+                    lines.append(f"\\newcommand{{\\Sa{mtag}{gtag}CorrFAns}}{{{n_corr_f}}}")
 
     # Historical v2 cap-210 audit & original 11-test Holm outcomes (Appendix C & Finding 4)
     v2_rows_p = root / "experiments" / "results" / "exp2_v2_overhaul_results_rows.json"
@@ -542,7 +602,7 @@ def main() -> None:
             ns_c = sum(ns_vec)
             bm_c = sum(bm_vec)
             n_ans_mh = len(ns_vec)
-            # Recompute exact mean context chars from saved texts for MonoS 4B (avoids double-rounding 2296.5125 -> 2296)
+            # Export v4 arms with half-up integer rounding on saved context-char means and discordant W/L counts
             for aname, rec in v4["arms"][mid].items():
                 atag = v4_arm_tags[aname]
                 p = f"\\newcommand{{\\vFour{mtag}{atag}"
@@ -554,7 +614,7 @@ def main() -> None:
                 lines.append(f"{p}A}}{{{rec['abstained_ans']}}}")
                 lines.append(f"{p}W}}{{{rec['wrong_ans']}}}")
                 lines.append(f"{p}Joint}}{{{rec['joint_160_acc_pct']:.1f}}}")
-                # Direct half-up integer rounding from saved mean (2296.5 -> 2297 instead of banker's 2296)
+                # Half-up integer rounding from saved mean (2296.5 -> 2297)
                 lines.append(f"{p}CtxC}}{{{_round_half_up_int(rec['avg_context_chars'])}}}")
                 lines.append(f"{p}IngCap}}{{{rec['ingest_cap_hits']}}}")
                 lines.append(f"{p}IngCalls}}{{{rec['ingest_calls']}}}")
@@ -567,6 +627,12 @@ def main() -> None:
                 lines.append(f"{p}DiffBmNo}}{{{diff_bm:+.1f}}}")
                 av_rows = [r for r in v4_rows[mid][aname] if r["answerable"]]
                 av = [r["correct_allowed"] for r in av_rows]
+                w_ns = sum(1 for a, b in zip(ns_vec, av) if a and not b)
+                l_ns = sum(1 for a, b in zip(ns_vec, av) if b and not a)
+                w_bm = sum(1 for a, b in zip(bm_vec, av) if a and not b)
+                l_bm = sum(1 for a, b in zip(bm_vec, av) if b and not a)
+                lines.append(f"{p}WLNs}}{{{w_ns}/{l_ns}}}")
+                lines.append(f"{p}WLBmNo}}{{{w_bm}/{l_bm}}}")
                 p_ns = _mcnemar_p(ns_vec, av)
                 p_bm = _mcnemar_p(bm_vec, av)
                 lines.append(f"{p}PNs}}{{{_fmt_p(p_ns)}}}")
@@ -683,6 +749,71 @@ def main() -> None:
                     cmp_sums[comp_id[qid]] += d
                 lines.append(f"\\newcommand{{\\vFourNineBMonoUTupP{rsuf}}}{{{_fmt_p(_exact_sign_flip_p(list(tup_sums.values())))}}}")
                 lines.append(f"\\newcommand{{\\vFourNineBMonoUCmpP{rsuf}}}{{{_fmt_p(_exact_sign_flip_p(list(cmp_sums.values())))}}}")
+
+        # 9B MultiHop-RAG scoring diagnostic sensitivity (normalized equality, 2 named aliases, + mh_043 negation rejection)
+        def _norm_s(s: str) -> str:
+            return " ".join(re.findall(r"[a-z0-9]+", s.lower()))
+
+        def _g_strict(row: dict[str, Any]) -> bool:
+            return _norm_s(_extract_plain_final(row["pred_allowed"])) == _norm_s(row["gold"])
+
+        def _g_alias(row: dict[str, Any]) -> bool:
+            p, g = _norm_s(_extract_plain_final(row["pred_allowed"])), _norm_s(row["gold"])
+            return bool(row["correct_allowed"]) or ({p, g} in ({"true", "yes"}, {"alameda", "alameda research"}))
+
+        def _g_alias_neg(row: dict[str, Any]) -> bool:
+            return _g_alias(row) and not (
+                row["qid"] == "mh_043" and "do not align" in _norm_s(_extract_plain_final(row["pred_allowed"]))
+            )
+
+        # Raw paired p-values for 9B Must-Answer No-Context vs BM25-NoOverlap and NoSup under released grader
+        mh9_by = {}
+        for r in v3_mh_by_m["Qwen/Qwen3.5-9B"]:
+            if r["answerable"]:
+                mh9_by.setdefault(r["arm"], []).append(r)
+        for aname, rows_v4 in v4_rows["Qwen/Qwen3.5-9B"].items():
+            mh9_by[aname] = [r for r in rows_v4 if r["answerable"]]
+        mh4_by = {}
+        for r in v3_mh_by_m["Qwen/Qwen3.5-4B"]:
+            if r["answerable"]:
+                mh4_by.setdefault(r["arm"], []).append(r)
+        for aname, rows_v4 in v4_rows["Qwen/Qwen3.5-4B"].items():
+            mh4_by[aname] = [r for r in rows_v4 if r["answerable"]]
+
+        nc9_vec = [bool(r["correct_allowed"]) for r in mh9_by["No-Context"]]
+        b9_vec = [bool(r["correct_allowed"]) for r in mh9_by["LMF-BM25-NoOverlap"]]
+        n9_vec = [bool(r["correct_allowed"]) for r in mh9_by["LMF-CLP-NoSup"]]
+        lines.append(f"\\newcommand{{\\MhNineBNoCtxVsBmNoRawP}}{{{_fmt_p(_mcnemar_p(nc9_vec, b9_vec))}}}")
+        lines.append(f"\\newcommand{{\\MhNineBNoCtxVsNsRawP}}{{{_fmt_p(_mcnemar_p(nc9_vec, n9_vec))}}}")
+
+        for g_tag, g_fn in (("Strict", _g_strict), ("Alias", _g_alias), ("AliasNeg", _g_alias_neg)):
+            fam8: dict[str, float] = {}
+            for mtag_g, mdict in (("FourB", mh4_by), ("NineB", mh9_by)):
+                for ref_a, ref_t in (("LMF-BM25-NoOverlap", "BmNo"), ("LMF-CLP-NoSup", "Ns")):
+                    rv = [g_fn(r) for r in mdict[ref_a]]
+                    for dos_a, dos_t in (("Mono-Lattice-Untrunc", "MonoU"), ("Mono-Lattice-Short", "MonoS")):
+                        dv = [g_fn(r) for r in mdict[dos_a]]
+                        fam8[f"{mtag_g}_{dos_t}_{ref_t}"] = _mcnemar_p(rv, dv)
+            h8_g = _holm(fam8)
+            for ak, at in (
+                ("No-Context", "NoCtx"),
+                ("No-Context-AllowAbstain", "NoCtxAb"),
+                ("LMF-BM25-NoOverlap", "BmNo"),
+                ("LMF-CLP-NoSup", "Ns"),
+                ("Mono-Lattice-Untrunc", "MonoU"),
+            ):
+                lines.append(f"\\newcommand{{\\MhNineBSens{g_tag}{at}}}{{{sum(g_fn(r) for r in mh9_by[ak])}}}")
+            lines.append(f"\\newcommand{{\\MhNineBSens{g_tag}HolmBmNo}}{{{_fmt_p(h8_g['NineB_MonoU_BmNo'])}}}")
+            lines.append(f"\\newcommand{{\\MhNineBSens{g_tag}HolmNs}}{{{_fmt_p(h8_g['NineB_MonoU_Ns'])}}}")
+            if g_tag == "Alias":
+                inf_ab = sum(g_fn(r) for r in mh9_by["No-Context-AllowAbstain"] if r["category"] == "inference_query")
+                ret_infs = [
+                    sum(g_fn(r) for r in mh9_by[ra] if r["category"] == "inference_query")
+                    for ra in ("LMF-BM25", "LMF-BM25-NoOverlap", "LMF-CLP-NoSup", "LMF-CLP-NoGate")
+                ]
+                lines.append(f"\\newcommand{{\\MhNineBSensAliasInfAb}}{{{inf_ab}}}")
+                lines.append(f"\\newcommand{{\\MhNineBSensAliasInfMin}}{{{min(ret_infs)}}}")
+                lines.append(f"\\newcommand{{\\MhNineBSensAliasInfMax}}{{{max(ret_infs)}}}")
 
     dedup: list[str] = []
     seen: set[str] = set()

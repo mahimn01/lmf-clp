@@ -1,8 +1,7 @@
-"""Export verified LaTeX macros from committed JSON artifacts (Exp1, Exp2 v2, and Follow-up v2.1).
+"""Export LaTeX macros from historical v2 JSON artifacts (Exp1, Exp2 v2, and Follow-up v2.1; archival).
 
-Computes all per-arm paired McNemar, Holm-Bonferroni, and template-clustered Wilcoxon tests directly
-from the per-question row files so every arm cited in prose carries its OWN exact test statistic
-(zero cross-arm attribution, zero hand-typed numbers).
+Computes per-arm paired McNemar, Holm-Bonferroni, and template-clustered Wilcoxon tests directly
+from the per-question row files.
 """
 
 from __future__ import annotations
@@ -371,11 +370,11 @@ def main() -> None:
                         lines.append(f"\\newcommand{{\\{stag}{mtag}TplT{csuf}Mono}}{{{tw['ties']}}}")
                         lines.append(f"\\newcommand{{\\{stag}{mtag}TplRawP{csuf}Mono}}{{{_fmt_p(tw['p_raw'])}}}")
 
-                # LMF-Summary vs Mono-Lattice exact McNemar (B4)
+                # LMF-Summary vs Mono-Lattice exact McNemar
                 p_sum_mono = _mcnemar_p(_aflags("Mono-Lattice"), _aflags("LMF-Summary"))
                 lines.append(f"\\newcommand{{\\{stag}{mtag}SumMonoRawP}}{{{_fmt_p(p_sum_mono)}}}")
 
-                # Suite A v2 uncapped forced answerable errors (B6: excluding queries where either arm hit 210 cap)
+                # Suite A v2 uncapped forced answerable errors (excluding queries where either arm hit 210 cap)
                 if skey == "suite_a_v2":
                     r_full = {r["qid"]: r for r in rows_by_arm["Isolated-Full"] if r["answerable"]}
                     r_fg = {r["qid"]: r for r in rows_by_arm["Isolated-Full+Gate"] if r["answerable"]}
@@ -393,7 +392,7 @@ def main() -> None:
                     lines.append(f"\\newcommand{{\\Sa{mtag}UncapFullGErrFAns}}{{{uncap_fg_err}}}")
                     lines.append(f"\\newcommand{{\\Sa{mtag}UncapFullGP}}{{{_fmt_p(p_uncap)}}}")
 
-                # MultiHop-RAG No-Context correct overlap with the 4 retrieval arms (B5)
+                # MultiHop-RAG No-Context correct overlap with the 4 retrieval arms
                 if skey == "suite_b_multihop_v2":
                     noctx_ok = {r["qid"] for r in rows_by_arm["No-Context"] if r["answerable"] and r["correct_allowed"]}
                     ret_overlaps = [
@@ -439,7 +438,7 @@ def main() -> None:
                     lines.append(f"\\newcommand{{\\Mh{mtag}{csuf}QPer}}{{{ca_q:,.0f}}}")
                     lines.append(f"\\newcommand{{\\Mh{mtag}MonoBe{csuf}}}{{{be:.1f}}}")
 
-        # Follow-up v2.1 macros (B3, B4, B5, B6) when present
+        # Follow-up v2.1 macros when present
         if mid in fu_by_m:
             frun = fu_by_m[mid]
             frows = fu_rows_by_m.get(mid, {})
