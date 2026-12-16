@@ -331,7 +331,7 @@ def main() -> None:
                         lines.append(f"{p}{gsuf}}}{{{val}}}")
                     lines.append(f"{p}GOther}}{{{int(sum(gfin.values()) - named_sum)}}}")
 
-            # Planned Holm p-values from exp2_v2_overhaul_results.json
+            # Executed 11-contrast Holm p-values from exp2_v2_overhaul_results.json
             ph = sdata["p_holm"]
             pr = sdata.get("p_raw", {})
             p_map = {

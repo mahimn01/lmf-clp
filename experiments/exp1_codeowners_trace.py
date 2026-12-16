@@ -588,7 +588,7 @@ def evaluate_repo_ownership(
             mono_doc_work += k
             lmf_join_arity_work += k
 
-    # Also compute active-reader work ratio from actual PR actors (author + reviewers) augmented with team co-readers
+    # Also compute active-actor (author + reviewer, doc) pair count from PR trace actors
     active_per_user_pairs: set[tuple[str, str]] = set()
     for pr in prs:
         ft = tuple(pr["files"][:15])
@@ -596,7 +596,7 @@ def evaluate_repo_ownership(
             continue
         actors = {pr["author"], *pr["reviewers"]}
         for d in ft:
-            # Actual PR actors who are in Aud(d), plus any owner who reviewed at least one PR in the trace Window
+            # Record all PR actors (author + reviewers) touching file d in the trace window
             for u in actors:
                 active_per_user_pairs.add((u, d))
 
@@ -618,7 +618,7 @@ def evaluate_repo_ownership(
             (len(seen_lmf_docs) + rho * lmf_join_arity_work) / mono_doc_work, 3
         )
 
-    # Empirical CDF at audience thresholds 0..30 (arity-weighted), including tau=4, 5, 8, 10
+    # Empirical CDF at 11 selected audience thresholds over 0..30 (arity-weighted; plotter computes full 0..30 integer grid)
     cdf_thresholds = [0, 1, 2, 3, 4, 5, 8, 10, 15, 20, 30]
     cdf_doc = {
         str(t): round(100.0 * sum(1 for s in doc_aud_sizes_weighted if s <= t) / total_units, 2)

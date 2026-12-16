@@ -772,7 +772,7 @@ def _aggregate_v3(
             rec["ingest_sharing_speedup_x"] = round(iso_ing / max(1, ing_t), 2)
         summary[arm] = rec
 
-    # Paired exact McNemar + Holm correction across EVERY planned & named contrast
+    # Paired exact McNemar + Holm correction across the configured 13-contrast v3 family
     def _mcnemar(a_flags: list[bool], b_flags: list[bool]) -> float:
         b01 = sum(1 for a, b in zip(a_flags, b_flags) if (not a) and b)
         b10 = sum(1 for a, b in zip(a_flags, b_flags) if a and (not b))
@@ -817,7 +817,7 @@ def _aggregate_v3(
     }
     p_holm = _holm(p_raw)
 
-    # Template-clustered Wilcoxon tests on Suite A (24 templates) for EVERY named arm!
+    # Template-clustered Wilcoxon tests on Suite A (24 templates) across the configured 8-contrast family
     tpl_tests: dict[str, Any] = {}
     if suite_name == "suite_a_v3":
         pairs_tpl = {

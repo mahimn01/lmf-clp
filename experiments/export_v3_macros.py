@@ -140,9 +140,10 @@ def main() -> None:
             repo = spec["repo"]
             is_co = spec["kind"] == "github_codeowners"
             mode = "github_codeowners_native" if is_co else "prow_owners_inherited"
-            acl, all_u, _ = _e1.build_acl_for_repo(
+            acl, _, _ = _e1.build_acl_for_repo(
                 spec, inherit_parents=(not is_co), codeowners_mode="native_last_match"
             )
+            all_u = acl.users()
             eval_files: set[str] = set()
             narrow_slots = 0
             tot_slots = 0
@@ -185,6 +186,17 @@ def main() -> None:
         lines.append(f"{p}EmptyMeet}}{{{r['empty_meet_pr_pct']:.1f}}}")
         lines.append(f"{p}EmptyW}}{{{r.get('empty_meet_weighted_pct', 0.0):.1f}}}")
         mono_w = exact_native_mono3.get((r["repo"], r["mode"]), r["mono_narrow_weighted_pct"])
+        if (r["repo"], r["mode"]) in exact_native_mono3:
+            cdf3 = float(cdf_m.get("3", mono_w))
+            cdf5 = float(cdf_m.get("5", mono_w))
+            assert abs(mono_w - cdf3) <= 0.06, (
+                f"Native Mono@3 mismatch for {r['repo']} ({r['mode']}): "
+                f"recomputed {mono_w:.4f}% vs JSON cdf_mono_weighted_pct['3']={cdf3:.4f}%"
+            )
+            assert mono_w <= cdf5 + 0.06, (
+                f"Monotonicity violation for {r['repo']} ({r['mode']}): "
+                f"Mono@3={mono_w:.4f}% > Mono@5={cdf5:.4f}%"
+            )
         lines.append(f"{p}MonoW}}{{{mono_w:.1f}}}")
         lines.append(f"{p}MOne}}{{{r['doc_floor_m1_weighted_pct']:.1f}}}")
         lines.append(f"{p}AuthInMeet}}{{{r.get('author_in_meet_pr_pct', 0.0):.1f}}}")
@@ -353,7 +365,7 @@ def main() -> None:
                 diff = 100.0 * (an_c - mono_c) / max(1, n_ans_s)
                 lines.append(f"\\newcommand{{\\{stag}{mtag}Diff{suf}Mono}}{{{diff:+.1f}}}")
 
-            # Holm & raw p-values for EVERY named arm
+            # Holm & raw p-values for the configured 13-contrast v3 family
             ph, pr = sdata["p_holm"], sdata["p_raw"]
             p_map = {
                 "PAccNgNs": "acc_clpng_vs_nosup",

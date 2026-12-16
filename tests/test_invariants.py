@@ -414,3 +414,56 @@ def test_default_hides_cache_status_and_three_op_bool_verifier_and_nonoverlap_bm
     assert len(nc.chunks) == 2
     assert "Line3." in nc.chunks[0].text and "Line3." not in nc.chunks[1].text
     assert "Line4." in nc.chunks[1].text and "Title: Market Update" in nc.chunks[0].text
+
+
+def test_exp1_native_narrow_work_matches_raw_trace_fractions() -> None:
+    """Regression guard: exported native M_mono(3) macros must match raw PR meet-audience fractions."""
+    import json
+    import re
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    raw_prs_p = root / "experiments" / "data" / "real_codeowners_prs.json"
+    metrics_p = root / "paper" / "v3_metrics.tex"
+    exp1_p = root / "experiments" / "results" / "exp1_codeowners_results.json"
+    assert raw_prs_p.exists() and metrics_p.exists() and exp1_p.exists()
+
+    sys.path.insert(0, str(root / "experiments"))
+    import exp1_codeowners_trace as e1
+
+    expected_fracs = {
+        "vllm-project/vllm": (602, 657, "Vllm"),
+        "envoyproxy/envoy": (867, 1039, "Env"),
+        "apache/airflow": (285, 635, "Air"),
+        "kubernetes/kubernetes": (25, 706, "Kube"),
+        "kubernetes-sigs/cluster-api": (0, 804, "Capi"),
+        "knative/serving": (0, 562, "Knat"),
+    }
+    macros = dict(re.findall(r"\\newcommand\{\\(\w+)\}\{([^}]*)\}", metrics_p.read_text(encoding="utf-8")))
+    exp1 = json.loads(exp1_p.read_text(encoding="utf-8"))
+    exp1_by_key = {(r["repo"], r["mode"]): r for r in exp1["repositories"]}
+
+    for spec in json.loads(raw_prs_p.read_text(encoding="utf-8")):
+        repo = spec["repo"]
+        is_co = spec["kind"] == "github_codeowners"
+        mode = "github_codeowners_native" if is_co else "prow_owners_inherited"
+        acl, _, _ = e1.build_acl_for_repo(spec, inherit_parents=(not is_co), codeowners_mode="native_last_match")
+        all_u = acl.users()
+        assert len(all_u) > 0, f"{repo}: acl.users() must be non-empty"
+        narrow = 0
+        total = 0
+        for pr in spec["prs"]:
+            ft = tuple(pr["files"][:15])
+            if len(ft) < 2:
+                continue
+            meet = set.intersection(*(set(acl.audience(d, all_u)) for d in ft))
+            total += len(ft)
+            if len(meet) <= 3:
+                narrow += len(ft)
+        exp_n, exp_tot, tag = expected_fracs[repo]
+        assert (narrow, total) == (exp_n, exp_tot), f"{repo}: got {narrow}/{total}, expected {exp_n}/{exp_tot}"
+        pct_str = f"{100.0 * narrow / total:.1f}"
+        assert macros[f"rp{tag}MonoW"] == pct_str, f"rp{tag}MonoW={macros[f'rp{tag}MonoW']} != {pct_str}"
+        cdf5 = float(exp1_by_key[(repo, mode)]["cdf_mono_weighted_pct"]["5"])
+        assert float(macros[f"rp{tag}MonoW"]) <= cdf5 + 0.06, f"{repo}: Mono@3 > Mono@5 ({cdf5})"

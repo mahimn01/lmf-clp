@@ -91,10 +91,10 @@ def make_fig1(root: Path, exp1: dict, out_pdf: Path) -> None:
     ax1.annotate(
         "k8s 5-owner\nsubtree ring",
         xy=(5, exact_cdfs[("kubernetes/kubernetes", "prow_owners_inherited")][5]),
-        xytext=(16.5, 55.5),
+        xytext=(16.0, 53.8),
         fontsize=7.1,
         color="#1f77b4",
-        arrowprops={"arrowstyle": "->", "color": "#1f77b4", "lw": 0.9},
+        arrowprops={"arrowstyle": "->", "color": "#1f77b4", "lw": 0.9, "relpos": (0, 0.60)},
     )
     ax1.set_xlabel(r"Tuple-intersection audience threshold $\tau$")
     ax1.set_ylabel("Arity-weighted work $\\leq \\tau$ (%)")
@@ -278,7 +278,7 @@ def make_fig2(exp3: dict, out_pdf: Path) -> None:
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(
         handles, labels, loc="lower center", ncol=3, frameon=True, framealpha=0.95,
-        bbox_to_anchor=(0.5, -0.05), fontsize=7.6, columnspacing=1.0, handletextpad=0.4,
+        bbox_to_anchor=(0.5, -0.068), fontsize=7.6, columnspacing=1.0, handletextpad=0.4,
     )
     fig.tight_layout(rect=(0, 0.06, 1, 1), h_pad=1.1, w_pad=1.0)
     fig.savefig(out_pdf, bbox_inches="tight", metadata={"Creator": "", "Producer": "", "CreationDate": None})

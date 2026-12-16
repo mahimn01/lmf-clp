@@ -5,7 +5,7 @@ Arms (all executed in one process per model):
   1. No-Context          (question-only prior floor)
   2. Isolated-Full       (per-user raw full documents, no gate)
   3. Isolated-Full+Gate  (per-user raw full documents + deterministic verifier gate)
-  4. Mono-Lattice        (tuple-scoped multi-doc dossier, matched context budget)
+  4. Mono-Lattice        (tuple-scoped multi-doc dossier; nominal target; realized v2 contexts were 17-44% shorter than retrieval)
   5. LMF-Summary         (shared per-document 80-word abstractive summary)
   6. LMF-BM25            (overlapping 3-segment chunks, matched char budget, 0 ingest tokens)
   7. LMF-BM25-NoOverlap  (non-overlapping 3-segment chunks, matched char budget, 0 ingest tokens)
@@ -19,7 +19,7 @@ Suites:
     postmortem.md) at 1,400-char retrieval budget, uniform max_tokens=210, balanced Yes/No within every template,
     and symmetric forced-mode prompting.
   - Suite B v2: External MultiHop-RAG (Tang & Yang, COLM 2024), N=160 (40 inference, 40 comparison, 40 temporal,
-    40 null), max_body_chars=12,000, article frequency capped <= 6, matched 4,800-char budget.
+    40 null), max_body_chars=12,000, answerable article frequency capped <= 6 (up to 14 incl. nulls), nominal 4,800-char budget.
 """
 
 from __future__ import annotations
@@ -819,7 +819,7 @@ def build_multihop_rag_v2_suite(
     max_queries_per_article: int = 6,
 ) -> tuple[InMemoryAcl, dict[str, str], list[EvalQuery], dict[str, Any]]:
     """Load external MultiHop-RAG (Tang & Yang, COLM 2024) with expanded pool (<=12k body chars)
-    and capped article reuse (<=6 queries/article) to prevent single-article dominance.
+    and capped answerable article reuse (<=6 answerable queries/article; up to 14 including nulls).
     """
     rng = random.Random(seed)
     qs_raw = json.loads((root / "experiments" / "data" / "multihop_rag" / "MultiHopRAG.json").read_text(encoding="utf-8"))
