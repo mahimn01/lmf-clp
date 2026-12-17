@@ -25,10 +25,12 @@ rsync -a \
   --exclude='__pycache__/' \
   --exclude='.pytest_cache/' \
   --exclude='*.egg-info/' \
+  --exclude='.DS_Store' \
   --exclude='dist/' \
   --exclude='paper/main_preprint.pdf' \
   --exclude='paper/main_preprint.tex' \
   --exclude='paper/main_anonymous.pdf' \
+  --exclude='paper/Patel*.pdf' \
   --exclude='paper/workshop_2027.sty' \
   --exclude='paper/stageb_metrics.tex' \
   --exclude='paper/v2_metrics.tex' \

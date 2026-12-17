@@ -2,7 +2,7 @@
 
 Studying when multi-source derived agent memory suffers audience collapse across real repository governance rules, and running an exploratory 11-arm unquantized `bfloat16` H100 ablation + v4 untruncated/cross-swap/compact controls comparing per-document representations (`LMF-Summary`, `LMF-BM25`, `LMF-BM25-NoOverlap`, `LMF-CLP-NoSup`, `LMF-CLP-NoGate`, `LMF-CLP`) against larger-budget, untruncated, and compact tuple dossiers (`Mono-Lattice`), raw full text (`Isolated-Full`), and closed-book controls (`No-Context`, `No-Context-AllowAbstain`).
 
-Working paper (8-page COLING 2027 main body + Limitations, References, and Appendices): **[`paper/main_preprint.pdf`](paper/main_preprint.pdf)** (*When Does Multi-Source Agent Memory Collapse? Ownership Inheritance, Per-Document Factoring, and Verification Limits*).
+Working paper (7-page COLING 2027 main body + Limitations on p. 8, References, and Appendices): **[`paper/main_preprint.pdf`](paper/main_preprint.pdf)** (*When Does Multi-Source Agent Memory Collapse? Ownership Inheritance, Per-Document Factoring, and Verification Limits*).
 
 ## Key findings
 
