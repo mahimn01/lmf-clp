@@ -150,7 +150,7 @@ Our main evaluation and news summary-budget controls are exploratory extensions 
 \end{enumerate}
 
 \paragraph{Matching the retrieval budget.}
-The four ungated retrieval methods share the same Okapi BM25 scorer on document IDs and passage text \citep{robertson2009bm25}. Each packs passages as close as possible to a target $B$ of 1,400 characters for specifications or 4,800 for news. Keeping a passage intact can take the context over budget.
+The four unverified retrieval methods share the same Okapi BM25 scorer on document IDs and passage text \citep{robertson2009bm25}. Each packs passages as close as possible to a target $B$ of 1,400 characters for specifications or 4,800 for news. Keeping a passage intact can take the context over budget.
 
 \paragraph{Checking an answer.}
 The verifier checks quoted text, named targets, and arithmetic. Plain readers get one attempt; verified readers may try one repair. After a failed repair, the system abstains if permitted and otherwise flags the guess. Appendix~\ref{app:protocol} details the packing rules, prompt instructions, token caps, retries, and checks.
@@ -284,7 +284,7 @@ We use exact paired McNemar tests \citep{mcnemar1947note} with Holm correction \
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/fig2_v3_pareto.pdf}
-  \caption{\textbf{Per-file retrieval uses fewer tokens than initial joint summaries, with a significant accuracy gain only on 9B news.} Panel~d shows an apparent closed-book lead when 9B must answer, but it abstains on zero unanswerable items; allowing abstention puts it behind. Points show answerable accuracy with $95\%$ bootstrap intervals against relative total tokens. Plot labels map to closed-book (\texttt{NoCtx}), full text (\texttt{Full}), joint summary (\texttt{Mono}), per-file summaries (\texttt{Summary}), chunks (\texttt{BM25-NO}), spans (\texttt{CLP-NoSup}), and verifiers (\texttt{+Gate}); overlapping chunks and the stale-claim filter are omitted for readability. Table~\ref{tab:v4_main} tests aligned long and compact summary budgets.}
+  \caption{\textbf{Per-file retrieval uses fewer tokens than initial joint summaries, with a significant accuracy gain only on 9B news.} Panel~d shows an apparent closed-book lead when 9B must answer, but it abstains on zero unanswerable items; allowing abstention puts it behind. Points show answerable accuracy with $95\%$ bootstrap intervals against relative total tokens. Overlapping chunks and the stale-claim filter are omitted for readability. Table~\ref{tab:v4_main} tests aligned long and compact summary budgets.}
   \label{fig:exp2}
 \end{figure*}
 
@@ -335,14 +335,14 @@ Answerable news accuracy falls to $\MhFourBNoCtxAbAcc\%$ on 4B and $\MhNineBNoCt
 
 \smallskip\noindent
 \textbf{Articles help most on comparison questions.}
-With abstention allowed, closed-book accuracy on comparisons ranges from $\MhNineBNoCtxAbCatComparisonQuery\%$ to $\MhFourBNoCtxAbCatComparisonQuery\%$. Across all four ungated retrieval methods it ranges from $\MhFourBBmCatComparisonQuery\%$ to $\MhNineBClpNgCatComparisonQuery\%$ (Table~\ref{tab:multihop_cats}). Full text and retrieval also lead both closed-book prompts across all 160 questions combined; only verified 4B methods and the initial 9B joint summary fall below must-answer closed book.
+With abstention allowed, closed-book accuracy on comparisons ranges from $\MhNineBNoCtxAbCatComparisonQuery\%$ to $\MhFourBNoCtxAbCatComparisonQuery\%$. Across all four unverified retrieval methods it ranges from $\MhFourBBmCatComparisonQuery\%$ to $\MhNineBClpNgCatComparisonQuery\%$ (Table~\ref{tab:multihop_cats}). Full text and retrieval also lead both closed-book prompts across all 160 questions combined; only verified 4B methods and the initial 9B joint summary fall below must-answer closed book.
 
 \paragraph{Finding 4. Verification does not significantly reduce unflagged errors on answerable questions when models must answer.}
 On specifications, adding the verifier lowers forced answerable errors for both full text and spans on both models (Table~\ref{tab:suitea}). None of the four reductions survives Holm correction, and the verifier also flags some correct answers.
 
 \smallskip\noindent
 \textbf{Refusal wording changes the result.}
-Including unanswerable items gives significant reductions in three of four pairs under the released parser. Yet 326 of 374 errors on those items across ungated document methods are variants of ``not mentioned''. Counting that phrase as a refusal in a post-hoc check removes all three significant reductions.
+Including unanswerable items gives significant reductions in three of four pairs under the released parser. Yet 326 of 374 errors on those items across unverified document methods are variants of ``not mentioned''. Counting that phrase as a refusal in a post-hoc check removes all three significant reductions.
 
 \smallskip\noindent
 \textbf{The verifier certifies guesses on unanswerable items.}
@@ -659,7 +659,7 @@ Missing identifiers average $\rtMissUs\,\mu\mathrm{s}$, which is $\rtMissDiffNs\
 \section{Protocol, Sensitivity Checks and Research Record}
 \label{app:audit}
 
-\textbf{The internal plan covers v2.} We designed the v3 experiment and v4 controls after inspecting earlier results. The following notes separate planned contrasts, subsequent analyses and checks on the saved outputs.
+\textbf{The internal plan covers v2.} In the appendices and archived logs, \emph{dossier} denotes a joint summary; \emph{Suite A} and \emph{Suite B} denote Specifications and MultiHop-RAG News; and \emph{v2}, \emph{v3}, and \emph{v4} denote our 4-bit MLX pilot, main H100 runs, and aligned news summary-budget controls, respectively. We designed the v3 experiment and v4 controls after inspecting earlier results. The following notes separate planned contrasts, subsequent analyses and checks on the saved outputs.
 
 \subsection{Detailed Protocol, Implementation, and Sensitivity Notes}
 \label{app:protocol}
@@ -718,6 +718,10 @@ Chunks (overlapping) & \texttt{LMF-BM25}\\
 Spans & \texttt{LMF-CLP-NoSup}\\
 Spans + stale-claim filter & \texttt{LMF-CLP-NoGate}\\
 Spans + verifier & \texttt{LMF-CLP}\\
+\midrule
+Joint summary & \texttt{dossier}\\
+Pilot / main / budget runs & \texttt{v2} / \texttt{v3} / \texttt{v4}\\
+Specifications / News & \texttt{Suite A} / \texttt{Suite B}\\
 \bottomrule
 \end{tabular*}
 \end{minipage}\par\smallskip
@@ -900,7 +904,7 @@ Within each reader, H4 adjusts four tests covering long versus separate notes, l
 With 4B writing for 9B, the change in hits is $\vFourNineBSwapGainInf$ on inference, $\vFourNineBSwapGainComp$ on comparison and $\vFourNineBSwapGainTemp$ on temporal questions. This leaves $\remainingCompGain$ of the $\vFourNineBCompGainNs$ extra comparison hits with \texttt{NoSup}.
 
 \paragraph{Compact dossiers.}
-Mean context length is $\vFourFourBMonoSCtxC$ characters for 4B and $\vFourNineBMonoSCtxC$ for 9B. Despite zero cap hits in 116 calls per writer, 13/116 notes on 4B and 67/116 on 9B exceed 3,000 characters. Long versus compact gives H4 $p\vFourFourBPHolmMonoUVsS$ on 4B and $p\vFourNineBPHolmMonoUVsS$ on 9B. Compact dossiers trail retrieval by $\vFourNineBMonoSDiffBmNo$ to $\vFourNineBMonoSDiffNs$ points on 9B ($\vFourNineBMonoSWLBmNo$ and $\vFourNineBMonoSWLNs$) and $\vFourFourBMonoSDiffBmNo$ to $\vFourFourBMonoSDiffNs$ on 4B ($\vFourFourBMonoSWLBmNo$ and $\vFourFourBMonoSWLNs$), with raw $p\le4.1\times10^{-5}$. On long dossiers, W/L discordants against retrieval are $\vFourNineBMonoUWLBmNo$ (chunks) and $\vFourNineBMonoUWLNs$ (spans) on 9B and $\vFourFourBMonoUWLBmNo$ / $\vFourFourBMonoUWLNs$ on 4B, with mean contexts $\vFourNineBMonoUCtxC$ and $\vFourFourBMonoUCtxC$ chars.
+Mean context length is $\vFourFourBMonoSCtxC$ characters for 4B and $\vFourNineBMonoSCtxC$ for 9B. Despite zero cap hits in 116 calls per writer, 13/116 notes on 4B and 67/116 on 9B exceed 3,000 characters. Long versus compact gives H4 $p\vFourFourBPHolmMonoUVsS$ on 4B and $p\vFourNineBPHolmMonoUVsS$ on 9B. Compact dossiers trail retrieval by $\vFourNineBMonoSDiffBmNo$ to $\vFourNineBMonoSDiffNs$ points on 9B ($\vFourNineBMonoSWLBmNo$ and $\vFourNineBMonoSWLNs$) and by $\vFourFourBMonoSDiffBmNo$ points on 4B for both chunks ($\vFourFourBMonoSWLBmNo$) and spans ($\vFourFourBMonoSWLNs$), with raw $p\le4.1\times10^{-5}$. On long dossiers, W/L discordants against retrieval are $\vFourNineBMonoUWLBmNo$ (chunks) and $\vFourNineBMonoUWLNs$ (spans) on 9B and $\vFourFourBMonoUWLBmNo$ / $\vFourFourBMonoUWLNs$ on 4B, with mean contexts $\vFourNineBMonoUCtxC$ and $\vFourFourBMonoUCtxC$ chars.
 
 \paragraph{Static token crossover.}
 After ingestion, compact dossiers save $33\%$ to $49\%$ of tokens per query. To estimate when those savings cover ingestion, divide ingestion tokens by mean savings per query and round up. Holding the corpus and query mix fixed gives \vFourFourBShortCrossNs{} to \vFourFourBShortCrossBmNo{} queries for 4B and \vFourNineBShortCrossNs{} to \vFourNineBShortCrossBmNo{} for 9B. In each range the lower endpoint compares with spans and the upper with non-overlapping chunks.
