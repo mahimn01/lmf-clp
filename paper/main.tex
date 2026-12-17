@@ -77,9 +77,9 @@ The agent can reuse its work on the Python file if it stores each document's con
 
   Under GitHub's last matching \texttt{CODEOWNERS} rule, no reviewer covers every file in $\rpEnvEmptyMeet\%$ of PRs in \texttt{envoy} and $\rpVllmEmptyMeet\%$ in \texttt{vllm}, compared with $\rpAirEmptyMeet\%$ in \texttt{airflow}. Prow \texttt{OWNERS} inherits reviewers from parent directories. In \texttt{kubernetes}, a \kEightCommonSubtree-person roster spans the largest subtrees. Removing the root roster leaves \kEightEmptyRootUnchanged{} of \prsPerRepo{} intersections unchanged.
 
-  \item \textbf{What evidence should the agent keep?} We compare retrieving chunks or structured text spans from individual files with writing a joint summary, or \emph{dossier}, for each file set (Section~\ref{sec:exp2}). Neither retrieval method uses a language model during indexing. Our exploratory tests cover synthetic specifications and MultiHop-RAG news questions.
+  \item \textbf{What evidence should the agent keep?} We compare retrieving chunks or structured text spans from individual files with writing a joint summary for each file set (Section~\ref{sec:exp2}). Neither retrieval method uses a language model during indexing. Our exploratory tests cover synthetic specifications and MultiHop-RAG news questions.
 
-  Given the relevant articles, Qwen3.5-9B correctly answers \MhNineBBmNoAnsCorrCnt{} and \MhNineBClpNsAnsCorrCnt{} of \newsAnswerables{} answerable news questions with chunks and spans, respectively, versus \vFourNineBMonoUC{} with untruncated dossiers. Both gains survive correction for the paired retrieval--dossier tests but lose significance across the \mhNumComponents{} clusters linked by shared articles. The Qwen3.5-4B comparison is inconclusive. Retrieval beats compact dossiers on both models, yet full text outperforms span retrieval in \fullTextLead{} model--benchmark pairs.
+  Given the relevant articles, Qwen3.5-9B correctly answers \MhNineBBmNoAnsCorrCnt{} and \MhNineBClpNsAnsCorrCnt{} of \newsAnswerables{} answerable news questions with chunks and spans, respectively, versus \vFourNineBMonoUC{} with longer joint summaries. Both gains survive paired-test correction but lose significance across the \mhNumComponents{} clusters linked by shared articles. The Qwen3.5-4B comparison is inconclusive. Retrieval clearly beats compact joint summaries on both models, yet full text outperforms span retrieval in \fullTextLead{} model--benchmark pairs.
 
   \item \textbf{How sensitive are the results?} Flagging superseded statements adds no measurable gain where span retrieval already scores perfectly. Without articles, 9B accuracy on answerable news questions rises from $\MhNineBNoCtxAbAcc\%$ to $\MhNineBNoCtxAcc\%$ when we require an answer. Crediting answer aliases turns the apparent lead over span retrieval into a tie.
 
@@ -129,31 +129,31 @@ Callers may probe revoked, restricted or nonexistent identifiers to infer conten
 \paragraph{Revocation.}
 A lease records the user and document epoch counters at approval time, a local analogue of Zanzibar tokens \citep{pang2019zanzibar}. Its lifetime $\tau_{\mathrm{lease}}>0$ bounds stale reads. Under simulated churn among 10,000 users, scoped counters let us renew $\chScopedPct\%$ of eligible leases in constant time. A global epoch permits $\chGlobalPct\%$ by construction. Appendix~\ref{app:micro} reports the timing and revocation tests.
 
-\section{How the 11 Methods Use Evidence}
+\section{How the Methods Use Evidence}
 \label{sec:arch}
 
 \textbf{We vary what the reader sees and whether a verifier checks its answer.}
-Our main experiment, v3, and its news follow-up, v4, are exploratory extensions of v2. \emph{Zero ingestion} means indexing uses no language model tokens. It still costs CPU time.
+Our main evaluation and news summary-budget controls are exploratory extensions of an earlier pilot (Appendix~\ref{app:audit}). \emph{Zero ingestion} means indexing uses no language model tokens, though it still uses CPU time. Appendix~\ref{app:protocol} maps each plain method name below to its code identifier.
 
-\begin{enumerate}[leftmargin=1.3em,itemsep=0.2em,topsep=0.3em]
-  \item \textbf{Question only.} \texttt{No-Context} requires an answer. The \texttt{-AllowAbstain} variant lets the same model decline.
+\begin{enumerate}[leftmargin=1.3em,itemsep=0.15em,topsep=0.25em]
+  \item \textbf{Closed-book.} The model sees only the question. The \emph{must-answer} prompt requires a response; the \emph{may-abstain} prompt lets it decline.
 
-  \item \textbf{Full text.} \texttt{Isolated-Full} supplies every authorized document in the tuple. Its \texttt{+Gate} variant checks the model's citations and calculations.
+  \item \textbf{Full text.} The reader receives every authorized document in the query. \emph{Full text + verifier} adds checks on its citations and calculations.
 
-  \item \textbf{One joint summary.} \texttt{Mono-Lattice} writes one dossier per tuple. It models joint storage without implementing MAP-Graph or AkasicMEM.
+  \item \textbf{Joint summary.} One model-written summary covers all documents in the query. It models joint storage without implementing MAP-Graph or AkasicMEM. We test an initial version alongside aligned long and compact versions.
 
-  \item \textbf{One summary per file.} \texttt{LMF-Summary} concatenates notes written independently. In v3 the two summary methods differ in prompts, clipping and budgets. In v4 we align instructions, remove clipping and also test a compact dossier.
+  \item \textbf{Per-file summaries.} Separate summaries are written per file and concatenated at query time, using aligned instructions in our budget controls.
 
-  \item \textbf{Chunks.} \texttt{LMF-BM25} retrieves overlapping groups of three text segments. The \texttt{-NoOverlap} variant uses disjoint groups. Both use zero ingestion.
+  \item \textbf{Chunks.} A zero-ingestion index retrieves disjoint groups of three text segments. Appendix~\ref{app:micro} also reports overlapping chunks.
 
-  \item \textbf{Structured spans.} \texttt{LMF-CLP-NoSup} indexes Python syntax, YAML keys and prose in a Merkle ledger \citep{merkle1987digital} with zero ingestion. \texttt{-NoGate} adds a model pass to flag outdated claims. \texttt{LMF-CLP} also verifies the reader's answer.
+  \item \textbf{Spans.} A zero-ingestion Merkle ledger \citep{merkle1987digital} indexes Python syntax, YAML keys, and prose. \emph{Spans + stale-claim filter} adds a pass to flag outdated claims; \emph{spans + verifier} also checks answers deterministically.
 \end{enumerate}
 
 \paragraph{Matching the retrieval budget.}
-The four ungated retrieval methods use the same Okapi BM25 scorer on document IDs and passage text \citep{robertson2009bm25}. Each packs passages as close as possible to a target $B$ of 1,400 characters for specifications or 4,800 for news. Keeping a passage intact can take the context over budget.
+The four ungated retrieval methods share the same Okapi BM25 scorer on document IDs and passage text \citep{robertson2009bm25}. Each packs passages as close as possible to a target $B$ of 1,400 characters for specifications or 4,800 for news. Keeping a passage intact can take the context over budget.
 
 \paragraph{Checking an answer.}
-The gate checks quoted text, named targets and arithmetic. Plain readers get one attempt. Gated readers may try one repair. After a failed repair, the system abstains if permitted and otherwise flags the guess. Appendix~\ref{app:protocol} details the packing rules, prompt instructions, token caps, retries and checks.
+The verifier checks quoted text, named targets, and arithmetic. Plain readers get one attempt; verified readers may try one repair. After a failed repair, the system abstains if permitted and otherwise flags the guess. Appendix~\ref{app:protocol} details the packing rules, prompt instructions, token caps, retries, and checks.
 
 \section{Empirical Evaluation}
 \label{sec:eval}
@@ -165,7 +165,7 @@ The replay measures who can share an answer. The QA experiments measure what the
 \label{sec:exp1}
 
 \textbf{Disjoint local rosters often leave no common reviewer, while shared subtree rosters preserve overlap.}
-Review rosters approximate subsystem boundaries \citep{bird2011ownership}. They do not measure enterprise read permissions. An empty intersection leaves no eligible requester for the whole tuple. A service enforcing the rule would reject the request before building a dossier.
+Review rosters approximate subsystem boundaries \citep{bird2011ownership}. They do not measure enterprise read permissions. An empty intersection leaves no eligible requester for the whole tuple. A service enforcing the rule would reject the request before building a joint summary.
 
 \paragraph{Replay.}
 We select \prsPerRepo{} merged multi-file PRs per repository in last-updated order. We apply December 2026 ownership files to at most 15 sorted paths per PR. The merge dates span two days in \texttt{vllm} and over three years in \texttt{kubernetes}. Appendix~\ref{app:proofs} gives the fetch limits, coverage and dates.
@@ -218,40 +218,23 @@ Under the cold-cache assumptions of Section~\ref{sec:model}, the break-even cost
 
 \begin{table*}[t]
   \centering
-  \scriptsize
-  \setlength{\tabcolsep}{3.6pt}
-  \begin{tabular}{@{}lccccccc@{}}
+  \footnotesize
+  \setlength{\tabcolsep}{4.8pt}
+  \begin{tabular}{@{}lcccc@{\hspace{1.1em}}cccc@{}}
     \toprule
-    Arm (Uniform \texttt{max\_tokens=512}) & Ans.\ Acc.\ (95\% CI) & Prec.\ & Unans. & Chars & Unmk.\ (F/FA) & Unans.\ Cert.\ (F) & Tot.\ Tok.\ (Rel.) \\
+    & \multicolumn{4}{c}{Qwen3.5-4B (Specifications)} & \multicolumn{4}{c}{Qwen3.5-9B (Specifications)} \\
+    \cmidrule(lr){2-5}\cmidrule(lr){6-9}
+    Method & Acc. & Err.\ (All/Ans.) & Cert. & Tok. & Acc. & Err.\ (All/Ans.) & Cert. & Tok. \\
     \midrule
-    \multicolumn{8}{@{}l}{\emph{\texttt{Qwen/Qwen3.5-4B} (\texttt{bfloat16} H100) --- Suite A v3 ($n{=}120$ ans., $30$ unans.; 60 probes, 0 leaks)}} \\
-    \texttt{No-Context}              & $\SaFourBNoCtxAcc\%$ [$\SaFourBNoCtxCiLo, \SaFourBNoCtxCiHi$]     & $\SaFourBNoCtxPrecAns\%$   & $\SaFourBNoCtxUnansAbst\%$   & $\SaFourBNoCtxCtxC$   & --- / --- & --- & $\SaFourBNoCtxTotK\text{k}$ ($\SaFourBNoCtxTokR\times$) \\
-    \texttt{No-Context-AllowAbstain} & $\SaFourBNoCtxAbAcc\%$ [$\SaFourBNoCtxAbCiLo, \SaFourBNoCtxAbCiHi$] & $\SaFourBNoCtxAbPrecAns\%$ & $\SaFourBNoCtxAbUnansAbst\%$ & $\SaFourBNoCtxAbCtxC$ & --- / --- & --- & $\SaFourBNoCtxAbTotK\text{k}$ ($\SaFourBNoCtxAbTokR\times$) \\
-    \texttt{Isolated-Full}           & $\SaFourBFullAcc\%$ [$\SaFourBFullCiLo, \SaFourBFullCiHi$]        & $\SaFourBFullPrecAns\%$    & $\SaFourBFullUnansAbst\%$    & $\SaFourBFullCtxC$    & $\SaFourBFullErrF$ / $\SaFourBFullErrFAns$       & $\SaFourBFullUnansCertF$    & $\SaFourBFullTotK\text{k}$ ($1.00\times$) \\
-    \texttt{Isolated-Full+Gate}      & $\SaFourBFullGAcc\%$ [$\SaFourBFullGCiLo, \SaFourBFullGCiHi$]     & $\SaFourBFullGPrecAns\%$   & $\SaFourBFullGUnansAbst\%$   & $\SaFourBFullGCtxC$   & $\SaFourBFullGErrF$ / $\SaFourBFullGErrFAns$     & $\SaFourBFullGUnansCertF$   & $\SaFourBFullGTotK\text{k}$ ($\SaFourBFullGTokR\times$) \\
-    \texttt{Mono-Lattice}            & $\SaFourBMonoAcc\%$ [$\SaFourBMonoCiLo, \SaFourBMonoCiHi$]        & $\SaFourBMonoPrecAns\%$    & $\SaFourBMonoUnansAbst\%$    & $\SaFourBMonoCtxC$    & $\SaFourBMonoErrF$ / $\SaFourBMonoErrFAns$       & $\SaFourBMonoUnansCertF$    & $\SaFourBMonoTotK\text{k}$ ($\SaFourBMonoTokR\times$) \\
-    \texttt{LMF-Summary}             & $\SaFourBSumAcc\%$ [$\SaFourBSumCiLo, \SaFourBSumCiHi$]           & $\SaFourBSumPrecAns\%$     & $\SaFourBSumUnansAbst\%$     & $\SaFourBSumCtxC$     & $\SaFourBSumErrF$ / $\SaFourBSumErrFAns$         & $\SaFourBSumUnansCertF$     & $\SaFourBSumTotK\text{k}$ ($\SaFourBSumTokR\times$) \\
-    \texttt{LMF-BM25}                & $\SaFourBBmAcc\%$ [$\SaFourBBmCiLo, \SaFourBBmCiHi$]              & $\SaFourBBmPrecAns\%$      & $\SaFourBBmUnansAbst\%$      & $\SaFourBBmCtxC$      & $\SaFourBBmErrF$ / $\SaFourBBmErrFAns$           & $\SaFourBBmUnansCertF$      & $\SaFourBBmTotK\text{k}$ ($\SaFourBBmTokR\times$) \\
-    \texttt{LMF-BM25-NoOverlap}      & $\SaFourBBmNoAcc\%$ [$\SaFourBBmNoCiLo, \SaFourBBmNoCiHi$]        & $\SaFourBBmNoPrecAns\%$    & $\SaFourBBmNoUnansAbst\%$    & $\SaFourBBmNoCtxC$    & $\SaFourBBmNoErrF$ / $\SaFourBBmNoErrFAns$       & $\SaFourBBmNoUnansCertF$    & $\SaFourBBmNoTotK\text{k}$ ($\SaFourBBmNoTokR\times$) \\
-    \texttt{LMF-CLP-NoSup}           & $\SaFourBClpNsAcc\%$ [$\SaFourBClpNsCiLo, \SaFourBClpNsCiHi$]     & $\SaFourBClpNsPrecAns\%$   & $\SaFourBClpNsUnansAbst\%$   & $\SaFourBClpNsCtxC$   & $\SaFourBClpNsErrF$ / $\SaFourBClpNsErrFAns$     & $\SaFourBClpNsUnansCertF$   & $\SaFourBClpNsTotK\text{k}$ ($\SaFourBClpNsTokR\times$) \\
-    \texttt{LMF-CLP-NoGate}          & $\SaFourBClpNgAcc\%$ [$\SaFourBClpNgCiLo, \SaFourBClpNgCiHi$]     & $\SaFourBClpNgPrecAns\%$   & $\SaFourBClpNgUnansAbst\%$   & $\SaFourBClpNgCtxC$   & $\SaFourBClpNgErrF$ / $\SaFourBClpNgErrFAns$     & $\SaFourBClpNgUnansCertF$   & $\SaFourBClpNgTotK\text{k}$ ($\SaFourBClpNgTokR\times$) \\
-    \texttt{LMF-CLP}                 & $\SaFourBClpAcc\%$ [$\SaFourBClpCiLo, \SaFourBClpCiHi$]           & $\SaFourBClpPrecAns\%$     & $\SaFourBClpUnansAbst\%$     & $\SaFourBClpCtxC$     & $\SaFourBClpErrF$ / $\SaFourBClpErrFAns$         & $\SaFourBClpUnansCertF$     & $\SaFourBClpTotK\text{k}$ ($\SaFourBClpTokR\times$) \\
-    \midrule
-    \multicolumn{8}{@{}l}{\emph{\texttt{Qwen/Qwen3.5-9B} (\texttt{bfloat16} H100) --- Suite A v3 ($n{=}120$ ans., $30$ unans.; 60 probes, 0 leaks)}} \\
-    \texttt{No-Context}              & $\SaNineBNoCtxAcc\%$ [$\SaNineBNoCtxCiLo, \SaNineBNoCtxCiHi$]     & $\SaNineBNoCtxPrecAns\%$   & $\SaNineBNoCtxUnansAbst\%$   & $\SaNineBNoCtxCtxC$   & --- / --- & --- & $\SaNineBNoCtxTotK\text{k}$ ($\SaNineBNoCtxTokR\times$) \\
-    \texttt{No-Context-AllowAbstain} & $\SaNineBNoCtxAbAcc\%$ [$\SaNineBNoCtxAbCiLo, \SaNineBNoCtxAbCiHi$] & $\SaNineBNoCtxAbPrecAns\%$ & $\SaNineBNoCtxAbUnansAbst\%$ & $\SaNineBNoCtxAbCtxC$ & --- / --- & --- & $\SaNineBNoCtxAbTotK\text{k}$ ($\SaNineBNoCtxAbTokR\times$) \\
-    \texttt{Isolated-Full}           & $\SaNineBFullAcc\%$ [$\SaNineBFullCiLo, \SaNineBFullCiHi$]        & $\SaNineBFullPrecAns\%$    & $\SaNineBFullUnansAbst\%$    & $\SaNineBFullCtxC$    & $\SaNineBFullErrF$ / $\SaNineBFullErrFAns$       & $\SaNineBFullUnansCertF$    & $\SaNineBFullTotK\text{k}$ ($1.00\times$) \\
-    \texttt{Isolated-Full+Gate}      & $\SaNineBFullGAcc\%$ [$\SaNineBFullGCiLo, \SaNineBFullGCiHi$]     & $\SaNineBFullGPrecAns\%$   & $\SaNineBFullGUnansAbst\%$   & $\SaNineBFullGCtxC$   & $\SaNineBFullGErrF$ / $\SaNineBFullGErrFAns$     & $\SaNineBFullGUnansCertF$   & $\SaNineBFullGTotK\text{k}$ ($\SaNineBFullGTokR\times$) \\
-    \texttt{Mono-Lattice}            & $\SaNineBMonoAcc\%$ [$\SaNineBMonoCiLo, \SaNineBMonoCiHi$]        & $\SaNineBMonoPrecAns\%$    & $\SaNineBMonoUnansAbst\%$    & $\SaNineBMonoCtxC$    & $\SaNineBMonoErrF$ / $\SaNineBMonoErrFAns$       & $\SaNineBMonoUnansCertF$    & $\SaNineBMonoTotK\text{k}$ ($\SaNineBMonoTokR\times$) \\
-    \texttt{LMF-Summary}             & $\SaNineBSumAcc\%$ [$\SaNineBSumCiLo, \SaNineBSumCiHi$]           & $\SaNineBSumPrecAns\%$     & $\SaNineBSumUnansAbst\%$     & $\SaNineBSumCtxC$     & $\SaNineBSumErrF$ / $\SaNineBSumErrFAns$         & $\SaNineBSumUnansCertF$     & $\SaNineBSumTotK\text{k}$ ($\SaNineBSumTokR\times$) \\
-    \texttt{LMF-BM25}                & $\SaNineBBmAcc\%$ [$\SaNineBBmCiLo, \SaNineBBmCiHi$]              & $\SaNineBBmPrecAns\%$      & $\SaNineBBmUnansAbst\%$      & $\SaNineBBmCtxC$      & $\SaNineBBmErrF$ / $\SaNineBBmErrFAns$           & $\SaNineBBmUnansCertF$      & $\SaNineBBmTotK\text{k}$ ($\SaNineBBmTokR\times$) \\
-    \texttt{LMF-BM25-NoOverlap}      & $\SaNineBBmNoAcc\%$ [$\SaNineBBmNoCiLo, \SaNineBBmNoCiHi$]        & $\SaNineBBmNoPrecAns\%$    & $\SaNineBBmNoUnansAbst\%$    & $\SaNineBBmNoCtxC$    & $\SaNineBBmNoErrF$ / $\SaNineBBmNoErrFAns$       & $\SaNineBBmNoUnansCertF$    & $\SaNineBBmNoTotK\text{k}$ ($\SaNineBBmNoTokR\times$) \\
-    \texttt{LMF-CLP-NoSup}           & $\SaNineBClpNsAcc\%$ [$\SaNineBClpNsCiLo, \SaNineBClpNsCiHi$]     & $\SaNineBClpNsPrecAns\%$   & $\SaNineBClpNsUnansAbst\%$   & $\SaNineBClpNsCtxC$   & $\SaNineBClpNsErrF$ / $\SaNineBClpNsErrFAns$     & $\SaNineBClpNsUnansCertF$   & $\SaNineBClpNsTotK\text{k}$ ($\SaNineBClpNsTokR\times$) \\
-    \texttt{LMF-CLP-NoGate}          & $\SaNineBClpNgAcc\%$ [$\SaNineBClpNgCiLo, \SaNineBClpNgCiHi$]     & $\SaNineBClpNgPrecAns\%$   & $\SaNineBClpNgUnansAbst\%$   & $\SaNineBClpNgCtxC$   & $\SaNineBClpNgErrF$ / $\SaNineBClpNgErrFAns$     & $\SaNineBClpNgUnansCertF$   & $\SaNineBClpNgTotK\text{k}$ ($\SaNineBClpNgTokR\times$) \\
-    \texttt{LMF-CLP}                 & $\SaNineBClpAcc\%$ [$\SaNineBClpCiLo, \SaNineBClpCiHi$]           & $\SaNineBClpPrecAns\%$     & $\SaNineBClpUnansAbst\%$     & $\SaNineBClpCtxC$     & $\SaNineBClpErrF$ / $\SaNineBClpErrFAns$         & $\SaNineBClpUnansCertF$     & $\SaNineBClpTotK\text{k}$ ($\SaNineBClpTokR\times$) \\
+    Full text            & $\SaFourBFullAcc\%$  & $\SaFourBFullErrF$/$\SaFourBFullErrFAns$   & $\SaFourBFullUnansCertF$  & $1.00\times$               & $\SaNineBFullAcc\%$  & $\SaNineBFullErrF$/$\SaNineBFullErrFAns$   & $\SaNineBFullUnansCertF$  & $1.00\times$ \\
+    Full text + verifier & $\SaFourBFullGAcc\%$ & $\SaFourBFullGErrF$/$\SaFourBFullGErrFAns$ & $\SaFourBFullGUnansCertF$ & $\SaFourBFullGTokR\times$  & $\SaNineBFullGAcc\%$ & $\SaNineBFullGErrF$/$\SaNineBFullGErrFAns$ & $\SaNineBFullGUnansCertF$ & $\SaNineBFullGTokR\times$ \\
+    Joint summary        & $\SaFourBMonoAcc\%$  & $\SaFourBMonoErrF$/$\SaFourBMonoErrFAns$   & $\SaFourBMonoUnansCertF$  & $\SaFourBMonoTokR\times$   & $\SaNineBMonoAcc\%$  & $\SaNineBMonoErrF$/$\SaNineBMonoErrFAns$   & $\SaNineBMonoUnansCertF$  & $\SaNineBMonoTokR\times$ \\
+    Chunks               & $\SaFourBBmNoAcc\%$  & $\SaFourBBmNoErrF$/$\SaFourBBmNoErrFAns$   & $\SaFourBBmNoUnansCertF$  & $\SaFourBBmNoTokR\times$   & $\SaNineBBmNoAcc\%$  & $\SaNineBBmNoErrF$/$\SaNineBBmNoErrFAns$   & $\SaNineBBmNoUnansCertF$  & $\SaNineBBmNoTokR\times$ \\
+    Spans                & $\SaFourBClpNsAcc\%$ & $\SaFourBClpNsErrF$/$\SaFourBClpNsErrFAns$ & $\SaFourBClpNsUnansCertF$ & $\SaFourBClpNsTokR\times$  & $\SaNineBClpNsAcc\%$ & $\SaNineBClpNsErrF$/$\SaNineBClpNsErrFAns$ & $\SaNineBClpNsUnansCertF$ & $\SaNineBClpNsTokR\times$ \\
+    Spans + verifier     & $\SaFourBClpAcc\%$   & $\SaFourBClpErrF$/$\SaFourBClpErrFAns$     & $\SaFourBClpUnansCertF$   & $\SaFourBClpTokR\times$    & $\SaNineBClpAcc\%$   & $\SaNineBClpErrF$/$\SaNineBClpErrFAns$     & $\SaNineBClpUnansCertF$   & $\SaNineBClpTokR\times$ \\
     \bottomrule
   \end{tabular}
-  \caption{\textbf{On specifications, the gate reduces unflagged errors on answerable items in all four pairs, but none of the reductions is significant after Holm correction.} Suite A v3 uses 30 templates across five seeds. Precision counts only answered, answerable items. F and FA count forced errors under the literal parser on all 150 and on 120 answerable items, respectively. Dashes mark missing forced runs. Plain methods automatically certify all 30 forced unanswerables. Finding~4 examines refusals. Table~\ref{tab:suitea_cats} gives categories and cap hits.}
+  \caption{\textbf{On specifications, adding the verifier lowers forced unflagged errors on answerable items in all four pairs, but no drop is significant after Holm correction.} We report answerable accuracy on 120 items, forced unflagged errors on all 150 / 120 answerable items under the literal parser, unanswerables certified out of 30 when forced, and total tokens relative to full text. Closed-book baselines score $\SaFourBNoCtxAcc\%$ when forced to answer and $\SaNineBNoCtxAbAcc\%$--$\SaFourBNoCtxAbAcc\%$ when allowed to abstain. Table~\ref{tab:suitea_full} gives all 11 methods, 95\% CIs, precision, and context lengths; Table~\ref{tab:suitea_cats} breaks down categories.}
   \label{tab:suitea}
 \end{table*}
 
@@ -259,150 +242,117 @@ Under the cold-cache assumptions of Section~\ref{sec:model}, the break-even cost
 \label{sec:exp2}
 
 \textbf{Full text beats span retrieval in \fullTextLead{} model--benchmark pairs.}
-The exception is 4B on specifications, where full text gets $\SaFourBFullAnsCorrCnt$ correct and spans get $\SaFourBClpNsAnsCorrCnt$. Tables~\ref{tab:suitea} and~\ref{tab:multihop} report all 11 v3 methods. Table~\ref{tab:v4_main} tests the revised dossier budgets in v4.
+The exception is 4B on specifications, where full text gets $\SaFourBFullAnsCorrCnt$ correct and spans get $\SaFourBClpNsAnsCorrCnt$. Tables~\ref{tab:suitea} and~\ref{tab:multihop} summarize the key methods on each benchmark; Tables~\ref{tab:suitea_full} and~\ref{tab:multihop_full} report all 11. Table~\ref{tab:v4_main} compares aligned long and compact joint summaries.
 
 \paragraph{Exploratory scope.}
-We designed v3 and v4 after seeing the 4-bit MLX \citep{hannun2023mlx} v2 results. The v2 plan named \texttt{NoGate} versus \texttt{Mono-Lattice} as a focal test. Appendix~\ref{app:audit} separates the plan from later tests.
+We designed the main GPU runs and summary-budget controls after inspecting an earlier 4-bit MLX pilot \citep{hannun2023mlx}. Appendix~\ref{app:audit} separates the initial analysis plan from later runs and maps plain names to code identifiers. We ran unquantized Qwen3.5-4B and 9B \citep{qwen35team2026} once each with greedy decoding in \texttt{bfloat16} on H100 GPUs.
 
-We ran unquantized Qwen3.5-4B and 9B \citep{qwen35team2026} once each with greedy decoding in \texttt{bfloat16} on H100 GPUs. Unless stated otherwise, \emph{chunks} refers to \texttt{BM25-NoOverlap} and \emph{spans} to \texttt{NoSup}.
+\paragraph{Specifications.}
+We ask 120 answerable and 30 unanswerable questions about revisions, arithmetic, comparisons, and edits. Some mix units. Each query supplies two or three files, but 11 of 24 answerable templates need only one. Both files fit the retrieval budget on 80 queries. The prototype store refuses all 60 unauthorized probes before cache lookup.
 
-\paragraph{Suite A. Synthetic specifications.}
-We ask 120 answerable and 30 unanswerable questions about revisions, arithmetic, comparisons and edits. Some mix units. Each query supplies two or three files, but 11 of 24 answerable templates need only one. Both files fit the retrieval budget on 80 queries. The CLP store refuses all 60 unauthorized probes before cache lookup.
-
-\paragraph{Suite B. News.}
-For MultiHop-RAG \citep{tang2024multihoprag}, we supply the relevant articles for 40 questions each on inference, comparison and time. We give each of 40 unanswerable questions three distractors. We test compression and passage selection without corpus search.
+\paragraph{News.}
+For MultiHop-RAG \citep{tang2024multihoprag}, we supply the relevant articles for 40 questions each on inference, comparison, and time. We give each of 40 unanswerable questions three distractors. We test compression and passage selection without corpus search.
 
 \paragraph{How we compare methods.}
 We score answerable accuracy and abstention on unanswerable items separately. Joint accuracy credits both correct answers and correct abstentions. In a second run on specifications, readers with documents must answer. An unflagged error is a wrong response with no warning or recognized refusal.
 
-We use exact paired McNemar tests \citep{mcnemar1947note} with Holm correction \citep{holm1979simple} over 13 comparisons per model and suite in v3. One template can generate several similar questions. Two news questions can rely on the same article. To check how much that dependence matters, we also group results by template or shared articles. Appendix~\ref{app:protocol} gives the tests and scoring rules.
+We use exact paired McNemar tests \citep{mcnemar1947note} with Holm correction \citep{holm1979simple} across the paired comparisons per model and benchmark. One template can generate several similar questions, and two news questions can rely on the same article. To check how much that dependence matters, we also group results by template or shared articles (Appendix~\ref{app:protocol}).
 
 \begin{table*}[t]
   \centering
-  \scriptsize
-  \setlength{\tabcolsep}{4.0pt}
-  \begin{tabular}{@{}lcccccc@{}}
+  \footnotesize
+  \setlength{\tabcolsep}{4.8pt}
+  \begin{tabular}{@{}lcccc@{\hspace{1.1em}}cccc@{}}
     \toprule
-    Arm (MultiHop-RAG v3, $N{=}160$) & Ans.\ Acc.\ (95\% CI) & C / A / W & Prec. & Null Abst. & Chars & Ingest / Tot.\ Tok.\ (Rel.) \\
+    & \multicolumn{4}{c}{Qwen3.5-4B (MultiHop-RAG News)} & \multicolumn{4}{c}{Qwen3.5-9B (MultiHop-RAG News)} \\
+    \cmidrule(lr){2-5}\cmidrule(lr){6-9}
+    Method & Acc. & Prec. & Null Abst. & Tok. & Acc. & Prec. & Null Abst. & Tok. \\
     \midrule
-    \multicolumn{7}{@{}l}{\emph{\texttt{Qwen/Qwen3.5-4B} (\texttt{bfloat16} H100) --- MultiHop-RAG v3 ($n{=}120$ ans., $40$ null; \texttt{Always-Yes} $= \mhAlwaysYes\%$)}} \\
-    \texttt{No-Context}              & $\MhFourBNoCtxAcc\%$ [$\MhFourBNoCtxCiLo, \MhFourBNoCtxCiHi$]     & $\MhFourBNoCtxAnsCorrCnt$/$\MhFourBNoCtxAnsAbstCnt$/$\MhFourBNoCtxAnsWrongCnt$     & $\MhFourBNoCtxPrecAns\%$   & $\MhFourBNoCtxUnansAbst\%$   & $\MhFourBNoCtxCtxC$   & $0$ / $\MhFourBNoCtxTotK\text{k}$ ($\MhFourBNoCtxTokR\times$) \\
-    \texttt{No-Context-AllowAbstain} & $\MhFourBNoCtxAbAcc\%$ [$\MhFourBNoCtxAbCiLo, \MhFourBNoCtxAbCiHi$] & $\MhFourBNoCtxAbAnsCorrCnt$/$\MhFourBNoCtxAbAnsAbstCnt$/$\MhFourBNoCtxAbAnsWrongCnt$ & $\MhFourBNoCtxAbPrecAns\%$ & $\MhFourBNoCtxAbUnansAbst\%$ & $\MhFourBNoCtxAbCtxC$ & $0$ / $\MhFourBNoCtxAbTotK\text{k}$ ($\MhFourBNoCtxAbTokR\times$) \\
-    \texttt{Isolated-Full}           & $\MhFourBFullAcc\%$ [$\MhFourBFullCiLo, \MhFourBFullCiHi$]        & $\MhFourBFullAnsCorrCnt$/$\MhFourBFullAnsAbstCnt$/$\MhFourBFullAnsWrongCnt$        & $\MhFourBFullPrecAns\%$    & $\MhFourBFullUnansAbst\%$    & $\MhFourBFullCtxC$    & $0$ / $\MhFourBFullTotK\text{k}$ ($1.00\times$) \\
-    \texttt{Isolated-Full+Gate}      & $\MhFourBFullGAcc\%$ [$\MhFourBFullGCiLo, \MhFourBFullGCiHi$]     & $\MhFourBFullGAnsCorrCnt$/$\MhFourBFullGAnsAbstCnt$/$\MhFourBFullGAnsWrongCnt$     & $\MhFourBFullGPrecAns\%$   & $\MhFourBFullGUnansAbst\%$   & $\MhFourBFullGCtxC$   & $0$ / $\MhFourBFullGTotK\text{k}$ ($\MhFourBFullGTokR\times$) \\
-    \texttt{Mono-Lattice}            & $\MhFourBMonoAcc\%$ [$\MhFourBMonoCiLo, \MhFourBMonoCiHi$]        & $\MhFourBMonoAnsCorrCnt$/$\MhFourBMonoAnsAbstCnt$/$\MhFourBMonoAnsWrongCnt$        & $\MhFourBMonoPrecAns\%$    & $\MhFourBMonoUnansAbst\%$    & $\MhFourBMonoCtxC$    & $\MhFourBMonoIngK\text{k}$ / $\MhFourBMonoTotK\text{k}$ ($\MhFourBMonoTokR\times$) \\
-    \texttt{LMF-Summary}             & $\MhFourBSumAcc\%$ [$\MhFourBSumCiLo, \MhFourBSumCiHi$]           & $\MhFourBSumAnsCorrCnt$/$\MhFourBSumAnsAbstCnt$/$\MhFourBSumAnsWrongCnt$           & $\MhFourBSumPrecAns\%$     & $\MhFourBSumUnansAbst\%$     & $\MhFourBSumCtxC$     & $\MhFourBSumIngK\text{k}$ / $\MhFourBSumTotK\text{k}$ ($\MhFourBSumTokR\times$) \\
-    \texttt{LMF-BM25}                & $\MhFourBBmAcc\%$ [$\MhFourBBmCiLo, \MhFourBBmCiHi$]              & $\MhFourBBmAnsCorrCnt$/$\MhFourBBmAnsAbstCnt$/$\MhFourBBmAnsWrongCnt$              & $\MhFourBBmPrecAns\%$      & $\MhFourBBmUnansAbst\%$      & $\MhFourBBmCtxC$      & $0$ / $\MhFourBBmTotK\text{k}$ ($\MhFourBBmTokR\times$) \\
-    \texttt{LMF-BM25-NoOverlap}      & $\MhFourBBmNoAcc\%$ [$\MhFourBBmNoCiLo, \MhFourBBmNoCiHi$]        & $\MhFourBBmNoAnsCorrCnt$/$\MhFourBBmNoAnsAbstCnt$/$\MhFourBBmNoAnsWrongCnt$        & $\MhFourBBmNoPrecAns\%$    & $\MhFourBBmNoUnansAbst\%$    & $\MhFourBBmNoCtxC$    & $0$ / $\MhFourBBmNoTotK\text{k}$ ($\MhFourBBmNoTokR\times$) \\
-    \texttt{LMF-CLP-NoSup}           & $\MhFourBClpNsAcc\%$ [$\MhFourBClpNsCiLo, \MhFourBClpNsCiHi$]     & $\MhFourBClpNsAnsCorrCnt$/$\MhFourBClpNsAnsAbstCnt$/$\MhFourBClpNsAnsWrongCnt$     & $\MhFourBClpNsPrecAns\%$   & $\MhFourBClpNsUnansAbst\%$   & $\MhFourBClpNsCtxC$   & $0$ / $\MhFourBClpNsTotK\text{k}$ ($\MhFourBClpNsTokR\times$) \\
-    \texttt{LMF-CLP-NoGate}          & $\MhFourBClpNgAcc\%$ [$\MhFourBClpNgCiLo, \MhFourBClpNgCiHi$]     & $\MhFourBClpNgAnsCorrCnt$/$\MhFourBClpNgAnsAbstCnt$/$\MhFourBClpNgAnsWrongCnt$     & $\MhFourBClpNgPrecAns\%$   & $\MhFourBClpNgUnansAbst\%$   & $\MhFourBClpNgCtxC$   & $\MhFourBClpNgIngK\text{k}$ / $\MhFourBClpNgTotK\text{k}$ ($\MhFourBClpNgTokR\times$) \\
-    \texttt{LMF-CLP}                 & $\MhFourBClpAcc\%$ [$\MhFourBClpCiLo, \MhFourBClpCiHi$]           & $\MhFourBClpAnsCorrCnt$/$\MhFourBClpAnsAbstCnt$/$\MhFourBClpAnsWrongCnt$           & $\MhFourBClpPrecAns\%$     & $\MhFourBClpUnansAbst\%$     & $\MhFourBClpCtxC$     & $\MhFourBClpIngK\text{k}$ / $\MhFourBClpTotK\text{k}$ ($\MhFourBClpTokR\times$) \\
-    \midrule
-    \multicolumn{7}{@{}l}{\emph{\texttt{Qwen/Qwen3.5-9B} (\texttt{bfloat16} H100) --- MultiHop-RAG v3 ($n{=}120$ ans., $40$ null; \texttt{Always-Yes} $= \mhAlwaysYes\%$)}} \\
-    \texttt{No-Context}              & $\MhNineBNoCtxAcc\%$ [$\MhNineBNoCtxCiLo, \MhNineBNoCtxCiHi$]     & $\MhNineBNoCtxAnsCorrCnt$/$\MhNineBNoCtxAnsAbstCnt$/$\MhNineBNoCtxAnsWrongCnt$     & $\MhNineBNoCtxPrecAns\%$   & $\MhNineBNoCtxUnansAbst\%$   & $\MhNineBNoCtxCtxC$   & $0$ / $\MhNineBNoCtxTotK\text{k}$ ($\MhNineBNoCtxTokR\times$) \\
-    \texttt{No-Context-AllowAbstain} & $\MhNineBNoCtxAbAcc\%$ [$\MhNineBNoCtxAbCiLo, \MhNineBNoCtxAbCiHi$] & $\MhNineBNoCtxAbAnsCorrCnt$/$\MhNineBNoCtxAbAnsAbstCnt$/$\MhNineBNoCtxAbAnsWrongCnt$ & $\MhNineBNoCtxAbPrecAns\%$ & $\MhNineBNoCtxAbUnansAbst\%$ & $\MhNineBNoCtxAbCtxC$ & $0$ / $\MhNineBNoCtxAbTotK\text{k}$ ($\MhNineBNoCtxAbTokR\times$) \\
-    \texttt{Isolated-Full}           & $\MhNineBFullAcc\%$ [$\MhNineBFullCiLo, \MhNineBFullCiHi$]        & $\MhNineBFullAnsCorrCnt$/$\MhNineBFullAnsAbstCnt$/$\MhNineBFullAnsWrongCnt$        & $\MhNineBFullPrecAns\%$    & $\MhNineBFullUnansAbst\%$    & $\MhNineBFullCtxC$    & $0$ / $\MhNineBFullTotK\text{k}$ ($1.00\times$) \\
-    \texttt{Isolated-Full+Gate}      & $\MhNineBFullGAcc\%$ [$\MhNineBFullGCiLo, \MhNineBFullGCiHi$]     & $\MhNineBFullGAnsCorrCnt$/$\MhNineBFullGAnsAbstCnt$/$\MhNineBFullGAnsWrongCnt$     & $\MhNineBFullGPrecAns\%$   & $\MhNineBFullGUnansAbst\%$   & $\MhNineBFullGCtxC$   & $0$ / $\MhNineBFullGTotK\text{k}$ ($\MhNineBFullGTokR\times$) \\
-    \texttt{Mono-Lattice}            & $\MhNineBMonoAcc\%$ [$\MhNineBMonoCiLo, \MhNineBMonoCiHi$]        & $\MhNineBMonoAnsCorrCnt$/$\MhNineBMonoAnsAbstCnt$/$\MhNineBMonoAnsWrongCnt$        & $\MhNineBMonoPrecAns\%$    & $\MhNineBMonoUnansAbst\%$    & $\MhNineBMonoCtxC$    & $\MhNineBMonoIngK\text{k}$ / $\MhNineBMonoTotK\text{k}$ ($\MhNineBMonoTokR\times$) \\
-    \texttt{LMF-Summary}             & $\MhNineBSumAcc\%$ [$\MhNineBSumCiLo, \MhNineBSumCiHi$]           & $\MhNineBSumAnsCorrCnt$/$\MhNineBSumAnsAbstCnt$/$\MhNineBSumAnsWrongCnt$           & $\MhNineBSumPrecAns\%$     & $\MhNineBSumUnansAbst\%$     & $\MhNineBSumCtxC$     & $\MhNineBSumIngK\text{k}$ / $\MhNineBSumTotK\text{k}$ ($\MhNineBSumTokR\times$) \\
-    \texttt{LMF-BM25}                & $\MhNineBBmAcc\%$ [$\MhNineBBmCiLo, \MhNineBBmCiHi$]              & $\MhNineBBmAnsCorrCnt$/$\MhNineBBmAnsAbstCnt$/$\MhNineBBmAnsWrongCnt$              & $\MhNineBBmPrecAns\%$      & $\MhNineBBmUnansAbst\%$      & $\MhNineBBmCtxC$      & $0$ / $\MhNineBBmTotK\text{k}$ ($\MhNineBBmTokR\times$) \\
-    \texttt{LMF-BM25-NoOverlap}      & $\MhNineBBmNoAcc\%$ [$\MhNineBBmNoCiLo, \MhNineBBmNoCiHi$]        & $\MhNineBBmNoAnsCorrCnt$/$\MhNineBBmNoAnsAbstCnt$/$\MhNineBBmNoAnsWrongCnt$        & $\MhNineBBmNoPrecAns\%$    & $\MhNineBBmNoUnansAbst\%$    & $\MhNineBBmNoCtxC$    & $0$ / $\MhNineBBmNoTotK\text{k}$ ($\MhNineBBmNoTokR\times$) \\
-    \texttt{LMF-CLP-NoSup}           & $\MhNineBClpNsAcc\%$ [$\MhNineBClpNsCiLo, \MhNineBClpNsCiHi$]     & $\MhNineBClpNsAnsCorrCnt$/$\MhNineBClpNsAnsAbstCnt$/$\MhNineBClpNsAnsWrongCnt$     & $\MhNineBClpNsPrecAns\%$   & $\MhNineBClpNsUnansAbst\%$   & $\MhNineBClpNsCtxC$   & $0$ / $\MhNineBClpNsTotK\text{k}$ ($\MhNineBClpNsTokR\times$) \\
-    \texttt{LMF-CLP-NoGate}          & $\MhNineBClpNgAcc\%$ [$\MhNineBClpNgCiLo, \MhNineBClpNgCiHi$]     & $\MhNineBClpNgAnsCorrCnt$/$\MhNineBClpNgAnsAbstCnt$/$\MhNineBClpNgAnsWrongCnt$     & $\MhNineBClpNgPrecAns\%$   & $\MhNineBClpNgUnansAbst\%$   & $\MhNineBClpNgCtxC$   & $\MhNineBClpNgIngK\text{k}$ / $\MhNineBClpNgTotK\text{k}$ ($\MhNineBClpNgTokR\times$) \\
-    \texttt{LMF-CLP}                 & $\MhNineBClpAcc\%$ [$\MhNineBClpCiLo, \MhNineBClpCiHi$]           & $\MhNineBClpAnsCorrCnt$/$\MhNineBClpAnsAbstCnt$/$\MhNineBClpAnsWrongCnt$           & $\MhNineBClpPrecAns\%$     & $\MhNineBClpUnansAbst\%$     & $\MhNineBClpCtxC$     & $\MhNineBClpIngK\text{k}$ / $\MhNineBClpTotK\text{k}$ ($\MhNineBClpTokR\times$) \\
+    Closed-book (must answer) & $\MhFourBNoCtxAcc\%$   & $\MhFourBNoCtxPrecAns\%$   & $\MhFourBNoCtxUnansAbst\%$   & $\MhFourBNoCtxTokR\times$   & $\MhNineBNoCtxAcc\%$   & $\MhNineBNoCtxPrecAns\%$   & $\MhNineBNoCtxUnansAbst\%$   & $\MhNineBNoCtxTokR\times$ \\
+    Closed-book (may abstain) & $\MhFourBNoCtxAbAcc\%$ & $\MhFourBNoCtxAbPrecAns\%$ & $\MhFourBNoCtxAbUnansAbst\%$ & $\MhFourBNoCtxAbTokR\times$ & $\MhNineBNoCtxAbAcc\%$ & $\MhNineBNoCtxAbPrecAns\%$ & $\MhNineBNoCtxAbUnansAbst\%$ & $\MhNineBNoCtxAbTokR\times$ \\
+    Full text                 & $\MhFourBFullAcc\%$    & $\MhFourBFullPrecAns\%$    & $\MhFourBFullUnansAbst\%$    & $1.00\times$                & $\MhNineBFullAcc\%$    & $\MhNineBFullPrecAns\%$    & $\MhNineBFullUnansAbst\%$    & $1.00\times$ \\
+    Joint summary (initial)   & $\MhFourBMonoAcc\%$    & $\MhFourBMonoPrecAns\%$    & $\MhFourBMonoUnansAbst\%$    & $\MhFourBMonoTokR\times$    & $\MhNineBMonoAcc\%$    & $\MhNineBMonoPrecAns\%$    & $\MhNineBMonoUnansAbst\%$    & $\MhNineBMonoTokR\times$ \\
+    Chunks                    & $\MhFourBBmNoAcc\%$    & $\MhFourBBmNoPrecAns\%$    & $\MhFourBBmNoUnansAbst\%$    & $\MhFourBBmNoTokR\times$    & $\MhNineBBmNoAcc\%$    & $\MhNineBBmNoPrecAns\%$    & $\MhNineBBmNoUnansAbst\%$    & $\MhNineBBmNoTokR\times$ \\
+    Spans                     & $\MhFourBClpNsAcc\%$   & $\MhFourBClpNsPrecAns\%$   & $\MhFourBClpNsUnansAbst\%$   & $\MhFourBClpNsTokR\times$   & $\MhNineBClpNsAcc\%$   & $\MhNineBClpNsPrecAns\%$   & $\MhNineBClpNsUnansAbst\%$   & $\MhNineBClpNsTokR\times$ \\
+    Spans + verifier          & $\MhFourBClpAcc\%$     & $\MhFourBClpPrecAns\%$     & $\MhFourBClpUnansAbst\%$     & $\MhFourBClpTokR\times$     & $\MhNineBClpAcc\%$     & $\MhNineBClpPrecAns\%$     & $\MhNineBClpUnansAbst\%$     & $\MhNineBClpTokR\times$ \\
     \bottomrule
   \end{tabular}
-  \caption{\textbf{On news, full text leads both models and verification sharply reduces accuracy.} Suite B v3 uses 40 inference, 40 comparison, 40 temporal and 40 null queries across $\mhDocCount$ articles and $\mhUniqueTuples$ tuples from MultiHop-RAG \citep{tang2024multihoprag}. C, A and W count correct answers, abstentions and errors on the 120 answerable items. Plain readers have 128 tokens per attempt and gated readers have 384. Table~\ref{tab:multihop_cats} gives category scores and wall times.}
+  \caption{\textbf{On MultiHop-RAG news, full text leads both models and verification sharply reduces accuracy.} We report accuracy on 120 answerable questions, precision on answered items, abstention on 40 unanswerable questions, and total tokens relative to full text across $\mhDocCount$ articles and $\mhUniqueTuples$ tuples \citep{tang2024multihoprag}. Full text + verifier scores $\MhFourBFullGAcc\%$ on 4B and $\MhNineBFullGAcc\%$ on 9B. Table~\ref{tab:multihop_full} gives all 11 methods with 95\% CIs, counts, and ingestion tokens; Table~\ref{tab:multihop_cats} gives category scores.}
   \label{tab:multihop}
 \end{table*}
 
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/fig2_v3_pareto.pdf}
-  \caption{\textbf{Retrieval uses fewer tokens than v3 dossiers, with a significant accuracy gain only on 9B news.} Panel~d shows an apparent closed-book lead over retrieval when 9B must answer. The parser recognizes no refusals on unanswerable items. Allowing abstention puts it behind. Points show answerable accuracy with $95\%$ bootstrap intervals against total tokens relative to full text. We show nine of 11 methods, omitting overlapping \texttt{LMF-BM25} and \texttt{NoGate}, which matches \texttt{NoSup} in accuracy. Table~\ref{tab:v4_main} tests revised budgets.}
+  \caption{\textbf{Per-file retrieval uses fewer tokens than initial joint summaries, with a significant accuracy gain only on 9B news.} Panel~d shows an apparent closed-book lead when 9B must answer, but it abstains on zero unanswerable items; allowing abstention puts it behind. Points show answerable accuracy with $95\%$ bootstrap intervals against relative total tokens. Plot labels map to closed-book (\texttt{NoCtx}), full text (\texttt{Full}), joint summary (\texttt{Mono}), per-file summaries (\texttt{Summary}), chunks (\texttt{BM25-NO}), spans (\texttt{CLP-NoSup}), and verifiers (\texttt{+Gate}); overlapping chunks and the stale-claim filter are omitted for readability. Table~\ref{tab:v4_main} tests aligned long and compact summary budgets.}
   \label{fig:exp2}
 \end{figure*}
 
 \begin{table*}[t]
   \centering
-  \scriptsize
-  \setlength{\tabcolsep}{1.5pt}
-  \begin{tabular}{@{}lcccccc@{}}
+  \footnotesize
+  \setlength{\tabcolsep}{2.4pt}
+  \begin{tabular}{@{}lccccc@{}}
     \toprule
-    v4 Control Arm ($0/116$ Caps) & Hits & Acc.\ & \texttt{BM25-NoOv} $-$ Arm (W/L, raw $p$) & \texttt{NoSup} $-$ Arm (W/L, raw $p$) & Chars & Tot.\ Tok. \\
+    Joint Summary Control & Hits & Acc.\ & Chunks $-$ Summary & Spans $-$ Summary & Tot.\ Tok. \\
     \midrule
-    9B \texttt{Mono-Untrunc} & $\vFourNineBMonoUC/120$ & $\vFourNineBMonoUAcc\%$ & $\vFourNineBMonoUDiffBmNo$ ($\vFourNineBMonoUWLBmNo$; $p \vFourNineBMonoUPBmNo$, H8 $p \vFourNineBMonoUHolmEightBmNo$) & $\vFourNineBMonoUDiffNs$ ($\vFourNineBMonoUWLNs$; $p \vFourNineBMonoUPNs$, H8 $p \vFourNineBMonoUHolmEightNs$) & $\vFourNineBMonoUCtxC$ & $\vFourNineBMonoUTotK\text{k}$ \\
-    9B \texttt{Swap-Mono} (4B$\to$9B) & $\vFourNineBSwapMonoC/120$ & $\vFourNineBSwapMonoAcc\%$ & $\vFourNineBSwapMonoDiffBmNo$ ($\vFourNineBSwapMonoWLBmNo$; $p \vFourNineBSwapMonoPBmNo$) & $\vFourNineBSwapMonoDiffNs$ ($\vFourNineBSwapMonoWLNs$; $p \vFourNineBSwapMonoPNs$) & $\vFourNineBSwapMonoCtxC$ & $\vFourNineBSwapMonoTotK\text{k}$ \\
-    9B \texttt{Mono-Short} & $\vFourNineBMonoSC/120$ & $\vFourNineBMonoSAcc\%$ & $\vFourNineBMonoSDiffBmNo$ ($\vFourNineBMonoSWLBmNo$; $p \vFourNineBMonoSPBmNo$) & $\vFourNineBMonoSDiffNs$ ($\vFourNineBMonoSWLNs$; $p \vFourNineBMonoSPNs$) & $\vFourNineBMonoSCtxC$ & $\vFourNineBMonoSTotK\text{k}$ \\
-    4B \texttt{Mono-Untrunc} & $\vFourFourBMonoUC/120$ & $\vFourFourBMonoUAcc\%$ & $\vFourFourBMonoUDiffBmNo$ ($\vFourFourBMonoUWLBmNo$; $p \vFourFourBMonoUPBmNo$) & $\vFourFourBMonoUDiffNs$ ($\vFourFourBMonoUWLNs$; $p \vFourFourBMonoUPNs$) & $\vFourFourBMonoUCtxC$ & $\vFourFourBMonoUTotK\text{k}$ \\
-    4B \texttt{Mono-Short} & $\vFourFourBMonoSC/120$ & $\vFourFourBMonoSAcc\%$ & $\vFourFourBMonoSDiffBmNo$ ($\vFourFourBMonoSWLBmNo$; $p \vFourFourBMonoSPBmNo$) & $\vFourFourBMonoSDiffNs$ ($\vFourFourBMonoSWLNs$; $p \vFourFourBMonoSPNs$) & $\vFourFourBMonoSCtxC$ & $\vFourFourBMonoSTotK\text{k}$ \\
+    9B long summary    & $\vFourNineBMonoUC/120$ & $\vFourNineBMonoUAcc\%$ & $\vFourNineBMonoUDiffBmNo$ ($p\vFourNineBMonoUPBmNo$, adj.\ $\vFourNineBMonoUHolmEightBmNo$) & $\vFourNineBMonoUDiffNs$ ($p\vFourNineBMonoUPNs$, adj.\ $\vFourNineBMonoUHolmEightNs$) & $\vFourNineBMonoUTotK\text{k}$ \\
+    9B compact summary & $\vFourNineBMonoSC/120$ & $\vFourNineBMonoSAcc\%$ & $\vFourNineBMonoSDiffBmNo$ ($p\vFourNineBMonoSPBmNo$) & $\vFourNineBMonoSDiffNs$ ($p\vFourNineBMonoSPNs$) & $\vFourNineBMonoSTotK\text{k}$ \\
+    4B long summary    & $\vFourFourBMonoUC/120$ & $\vFourFourBMonoUAcc\%$ & $\vFourFourBMonoUDiffBmNo$ ($p\vFourFourBMonoUPBmNo$) & $\vFourFourBMonoUDiffNs$ ($p\vFourFourBMonoUPNs$) & $\vFourFourBMonoUTotK\text{k}$ \\
+    4B compact summary & $\vFourFourBMonoSC/120$ & $\vFourFourBMonoSAcc\%$ & $\vFourFourBMonoSDiffBmNo$ ($p\vFourFourBMonoSPBmNo$) & $\vFourFourBMonoSDiffNs$ ($p\vFourFourBMonoSPNs$) & $\vFourFourBMonoSTotK\text{k}$ \\
     \bottomrule
   \end{tabular}
-  \caption{\textbf{Both retrieval methods beat compact news dossiers. Only 9B shows a significant advantage over untruncated dossiers in the item-level tests.} Differences are percentage points for saved v3 retrieval minus v4 dossiers. W/L counts wins and losses on discordant pairs. We report raw McNemar $p$ and, for 9B untruncated dossiers, Holm adjustment over eight comparisons across two budgets, two retrieval methods and two models. Grouping by shared articles removes significance. See Appendix~\ref{app:protocol} and Table~\ref{tab:v4_controls} for all ten controls.}
+  \caption{\textbf{Per-file retrieval clearly beats compact joint summaries on both models; the advantage over long joint summaries is smaller and holds only on 9B at the item level.} Every aligned summary finishes without hitting its token cap (0/116). Differences are percentage points for retrieval minus each summary. We report paired McNemar $p$-values and, for 9B long summaries, Holm-adjusted $p$-values across the eight budget, retrieval, and model comparisons. Grouping by $\mhNumComponents$ shared-article clusters removes significance. Table~\ref{tab:v4_controls} reports all ten controls, including per-file summaries and writer swaps.}
   \label{tab:v4_main}
 \end{table*}
 
-\paragraph{Finding 1. Retrieval beats compact news dossiers on both models.}
-Both models score $\vFourFourBMonoSAcc\%$ with compact v4 dossiers. Table~\ref{tab:v4_main} shows retrieval ahead by 23.3 to 25.0 percentage points on the same questions.
-
-Compact notes cost fewer tokens to read. Including the cost of writing them, they use $3.1$ to $3.4$ times as many tokens as retrieval over 160 queries. Appendix~\ref{app:budgets} estimates when reuse pays off.
+\paragraph{Finding 1. Per-file retrieval clearly beats compact joint summaries, while the gain over longer summaries is weaker.}
+With compact joint summaries, both models score $\vFourFourBMonoSAcc\%$ on news. Table~\ref{tab:v4_main} shows chunks and spans ahead by 23.3 to 25.0 percentage points on the same questions, while using less than one-third as many total tokens including summary generation.
 
 \smallskip\noindent
-\textbf{Budget choices matter.}
-In v3, news dossiers nearly exhaust the output budget and some inputs are clipped. Retrieval leads by over 30 points on 9B news in Figure~\ref{fig:exp2}. The lack of a significant gap on specifications and 4B news cannot establish equivalence at 120 answerable items per suite.
+\textbf{Longer summaries narrow the gap and depend on shared articles.}
+With longer, untruncated joint summaries, 9B improves from $\MhNineBMonoAnsCorrCnt$ to $\vFourNineBMonoUC$ correct out of \newsAnswerables{}, versus $\MhNineBBmNoAnsCorrCnt$ for chunks and $\MhNineBClpNsAnsCorrCnt$ for spans. Both 9B item-level gains survive Holm correction across the eight main budget comparisons, but neither stays significant across the $\mhNumComponents$ clusters linked by shared articles. On 4B, the comparison with longer summaries is inconclusive.
 
 \smallskip\noindent
-\textbf{The gap narrows in v4.}
-With untruncated dossiers, 9B improves from $\MhNineBMonoAnsCorrCnt$ to $\vFourNineBMonoUC$ correct out of \newsAnswerables{}. No dossier hits its cap. Changing instructions, clipping and caps together prevents us from isolating the effect of length. The 4B comparison with untruncated dossiers remains inconclusive.
-
-\smallskip\noindent
-\textbf{Shared articles weaken the 9B evidence.}
-On the same questions, 9B gets $\MhNineBBmNoAnsCorrCnt$ right with chunks and $\MhNineBClpNsAnsCorrCnt$ with spans. Both gains survive Holm correction over eight item-level comparisons. Across $\mhNumComponents$ shared-article clusters, neither is significant at $5\%$. Both gains stay positive if we omit any one cluster. Against long 9B dossiers, only the span gain survives a broader item-level correction covering all v4 controls.
-
-\smallskip\noindent
-\textbf{Most gains come from comparisons.}
-Of $\vFourNineBNetGainNs$ extra correct answers with spans, $\vFourNineBCompGainNs$ come from comparing articles. Having 4B write the dossiers for 9B leaves $\remainingCompGain$ of those $\vFourNineBCompGainNs$ intact. Neither writer swap is significant after correction.
-
-Separate summaries beat untruncated dossiers on 9B and trail on 4B. Neither difference in Table~\ref{tab:v4_controls} is significant.
+\textbf{Most of the 9B gain comes from comparison questions.}
+Of $\vFourNineBNetGainNs$ extra correct answers with spans over long joint summaries, $\vFourNineBCompGainNs$ come from comparing multiple articles. Appendix~\ref{app:budgets} reports initial budget exhaustion, broader family corrections, writer swaps, per-file summaries, and token-reuse crossovers.
 
 \paragraph{Finding 2. Flagging stale claims adds no measurable gain when retrieval already scores perfectly.}
-Without a preprocessing pass, each model answers all 30 questions about superseded prose correctly using \texttt{NoSup}. Adding the pass leaves all 24 answerable template scores tied. The ceiling prevents us from measuring any benefit.
+Without a stale-claim filter, each model already answers all 30 superseded-prose questions correctly using spans. Adding the filter leaves all 24 answerable template scores tied, so the ceiling prevents measuring any benefit.
 
-During preprocessing, the model returns an empty \texttt{active} list for $\supFourBPmEmptyAct/\supFourBPmTotal$ postmortems on 4B and $\supNineBPmEmptyAct/\supNineBPmTotal$ on 9B. The system discards these outputs but still pays for the pass.
+During preprocessing, the filter returns an empty active-claim list for $\supFourBPmEmptyAct/\supFourBPmTotal$ postmortems on 4B and $\supNineBPmEmptyAct/\supNineBPmTotal$ on 9B. The system discards these empty outputs but still pays for the extra pass.
 
 \paragraph{Finding 3. Abstention rules and aliases change the closed-book news ranking.}
-When required to answer from the question alone, 9B scores $\MhNineBNoCtxAcc\%$ on answerable news items under the released grader. Its leads over chunks and spans are not significant. The parser recognizes no abstentions on unanswerable items.
+When required to answer from the question alone, 9B scores $\MhNineBNoCtxAcc\%$ on answerable news under the released grader. Its leads over chunks and spans are not significant, and it abstains on zero unanswerable items.
 
 \smallskip\noindent
 \textbf{Two aliases erase the lead.}
-When we accept ``Alameda'' for ``Alameda Research'' and ``Yes'' for ``True'', \texttt{NoSup} ties closed-book 9B at $\MhNineBSensAliasNs$ correct. The grader also credits ``do not align'' for ``Align'' on \texttt{mh\_043}. Rejecting that negation puts spans ahead by one. The 9B retrieval gains over dossiers persist in these post-hoc checks.
+Accepting ``Alameda'' for ``Alameda Research'' and ``Yes'' for ``True'' ties spans with must-answer closed-book 9B at $\MhNineBSensAliasNs$ correct. The grader also credits ``do not align'' for ``Align'' on \texttt{mh\_043}; rejecting that negation puts spans ahead by one. The 9B retrieval gains over joint summaries persist in these post-hoc checks.
 
 \smallskip\noindent
 \textbf{Closed-book models trail when allowed to abstain.}
-Accuracy on answerable news falls to $\MhFourBNoCtxAbAcc\%$ on 4B and $\MhNineBNoCtxAbAcc\%$ on 9B. Each model still matches or beats retrieval on temporal questions. Always answering ``no'' gets 17 of 40 temporal questions right, one more than either closed-book model with permission to abstain.
+Answerable news accuracy falls to $\MhFourBNoCtxAbAcc\%$ on 4B and $\MhNineBNoCtxAbAcc\%$ on 9B. Each model still matches or beats retrieval on temporal questions, where always answering ``no'' gets 17 of 40 right, one more than either abstain-permitted closed-book model.
 
 \smallskip\noindent
 \textbf{Articles help most on comparison questions.}
-With abstention allowed, closed-book accuracy on comparisons ranges from $\MhNineBNoCtxAbCatComparisonQuery\%$ to $\MhFourBNoCtxAbCatComparisonQuery\%$. Across all four ungated retrieval methods it ranges from $\MhFourBBmCatComparisonQuery\%$ to $\MhNineBClpNgCatComparisonQuery\%$. Table~\ref{tab:multihop_cats} breaks down the scores.
-
-Full text and retrieval also lead both closed-book prompts when we score all 160 questions together. Both gated 4B methods and the v3 joint dossier on 9B fall below their respective must-answer closed-book baselines on that measure.
+With abstention allowed, closed-book accuracy on comparisons ranges from $\MhNineBNoCtxAbCatComparisonQuery\%$ to $\MhFourBNoCtxAbCatComparisonQuery\%$. Across all four ungated retrieval methods it ranges from $\MhFourBBmCatComparisonQuery\%$ to $\MhNineBClpNgCatComparisonQuery\%$ (Table~\ref{tab:multihop_cats}). Full text and retrieval also lead both closed-book prompts across all 160 questions combined; only verified 4B methods and the initial 9B joint summary fall below must-answer closed book.
 
 \paragraph{Finding 4. Verification does not significantly reduce unflagged errors on answerable questions when models must answer.}
-On specifications, adding \texttt{+Gate} lowers these counts for both full text and spans on both models. None of the four reductions survives Holm correction. The gate also flags some correct answers. Table~\ref{tab:suitea} separates answerable errors from totals.
+On specifications, adding the verifier lowers forced answerable errors for both full text and spans on both models (Table~\ref{tab:suitea}). None of the four reductions survives Holm correction, and the verifier also flags some correct answers.
 
 \smallskip\noindent
 \textbf{Refusal wording changes the result.}
 Including unanswerable items gives significant reductions in three of four pairs under the released parser. Yet 326 of 374 errors on those items across ungated document methods are variants of ``not mentioned''. Counting that phrase as a refusal in a post-hoc check removes all three significant reductions.
 
 \smallskip\noindent
-\textbf{The gate certifies guesses on unanswerable items.}
-On 9B, the gate accepts $\SaNineBFullGUnansCertF$ of 30 responses with full text, all concrete guesses. With spans it accepts $\SaNineBClpUnansCertF$ of 30, including $\SaNineBClpUnansConcF$ concrete guesses and $\SaNineBClpUnansDenF$ denials.
+\textbf{The verifier certifies guesses on unanswerable items.}
+On 9B, it accepts $\SaNineBFullGUnansCertF$ of 30 forced responses with full text, all concrete guesses. With spans it accepts $\SaNineBClpUnansCertF$ of 30, including $\SaNineBClpUnansConcF$ concrete guesses and $\SaNineBClpUnansDenF$ denials.
 
-One question asks for a Kafka consumer rebalance grace period in milliseconds. The documents omit it. The full-text reader quotes \texttt{SOCKET\_KEEPALIVE\_MS = 3125}. The gate accepts 3125 because the number appears in the quote, even though it describes a different setting.
+For example, one question asks for a Kafka consumer rebalance grace period in milliseconds that the documents omit. The full-text reader quotes \texttt{SOCKET\_KEEPALIVE\_MS = 3125}. The verifier accepts 3125 because the number appears in the quote, even though it describes a different setting.
 
 \smallskip\noindent
 \textbf{Verification sharply reduces news accuracy.}
-Across gated methods, accuracy on answerable news items falls to $\MhFourBFullGAcc\%$--$\MhNineBClpAcc\%$. With full text, 4B fails the verbatim quote check on $\MhFourBFullGGNonVerb$ of 120 items. Table~\ref{tab:gate_reasons} gives all decisions. Appendix~\ref{app:refusals} reports the effects of token limits, false flags and alternative refusal rules.
+Across verified methods, accuracy on answerable news items falls to $\MhFourBFullGAcc\%$--$\MhNineBClpAcc\%$. With full text, 4B fails the verbatim quote check on $\MhFourBFullGGNonVerb$ of 120 items (Table~\ref{tab:gate_reasons}). Appendix~\ref{app:refusals} reports the effects of token limits, false flags, and alternative refusal rules.
 
 \section{Related Work}
 \label{sec:related}
@@ -413,7 +363,7 @@ Across gated methods, accuracy on answerable news items falls to $\MhFourBFullGA
 FIDES applies Denning's lattice within sessions \citep{denning1976lattice,costa2025fides}. For reuse across users, Section~\ref{sec:intro} contrasts provenance checks in Collaborative Memory, the writer fallback in MAP-Graph and sanctioned declassification in AkasicMEM. PACMI and CoAgent study invalidation and concurrency \citep{pacmi2026,coagent2026}. The timing attacks in Section~\ref{sec:model} motivate cross-tenant cache isolation \citep{chu2025safekv,pennas2026cachesolidarity,wu2026cacheprune,addagada2026kvgov,tessera2026ucsc}.
 
 \paragraph{Retrieval, summarization, and selective QA.}
-Prior work studies memory and compression within a single tenant \citep{packer2023memgpt,sarthi2024raptor,eyuboglu2025cartridges,zhang2025rlm} and uses model feedback to assess retrieval \citep{asai2024selfrag,yan2024crag}. We compare BM25 chunks, structured spans, summaries and dossiers at several budgets. Following work on selective QA \citep{geifman2017selective,kamath2020selective,kadavath2022know}, we test which answers pass deterministic checks when readers may abstain or must answer.
+Prior work studies memory and compression within a single tenant \citep{packer2023memgpt,sarthi2024raptor,eyuboglu2025cartridges,zhang2025rlm} and uses model feedback to assess retrieval \citep{asai2024selfrag,yan2024crag}. We compare chunks, structured spans, per-file summaries, and joint summaries at several budgets. Following work on selective QA \citep{geifman2017selective,kamath2020selective,kadavath2022know}, we test which answers pass deterministic checks when readers may abstain or must answer.
 
 \section{Conclusion}
 \label{sec:conclusion}
@@ -421,7 +371,7 @@ Prior work studies memory and compression within a single tenant \citep{packer20
 \textbf{Store evidence under each file's permissions and benchmark against full text.}
 A joint answer may have no common reader, as the \texttt{vllm} and \texttt{envoy} traces illustrate. In \texttt{kubernetes}, inherited subtree rosters preserve overlap even when we remove the root roster.
 
-With relevant news articles supplied, retrieval beats compact dossiers on both models. For untruncated dossiers, 4B remains inconclusive and the 9B advantage loses significance across $\mhNumComponents$ shared-article clusters. Full text beats spans in \fullTextLead{} settings, trailing only on 4B specifications.
+With relevant news articles supplied, retrieval clearly beats compact joint summaries on both models. For longer joint summaries, 4B remains inconclusive and the 9B advantage loses significance across $\mhNumComponents$ shared-article clusters. Full text beats spans in \fullTextLead{} settings, trailing only on 4B specifications.
 
 Both models answer all stale-claim questions correctly with spans alone. Closed-book rankings depend on aliases and abstention rules. Verification accepts unsupported guesses. On answerable items it yields no significant reduction in unflagged errors when readers must answer. Apparent gains overall depend on how we count refusals.
 
@@ -432,22 +382,21 @@ Both models answer all stale-claim questions correctly with spans alone. Closed-
 Review rosters are proxies for subsystem boundaries.
 We do not observe enterprise read permissions. We apply a December 2026 snapshot to historical PRs, fetch at most 40 paths and evaluate up to 15. Some Envoy rosters rely on keywords. Empty intersections imply no eligible caller, so they cannot measure wasted cache work. Flat permissions resemble the single-team control until a request includes restricted files.
 
-\paragraph{Caching economics and dossier budgets.}
-Cross-user savings require costly preparation and reuse by authorized colleagues. Cheap BM25 and syntax indices mainly avoid building $O(|\mathcal T|)$ dossiers. Our token ratios depend on generation targets and query counts. The v4 controls address v3's high budget use, clipping and prompt differences together. The token crossover assumes a fixed query mix. \texttt{Mono-Lattice} models joint storage without implementing other memory systems.
+\paragraph{Caching economics and summary budgets.}
+Cross-user savings require costly preparation and reuse by authorized colleagues. Cheap BM25 and syntax indices mainly avoid building $O(|\mathcal T|)$ joint summaries. Our token ratios depend on generation targets and query counts. Our aligned budget controls address the initial runs' cap pressure, clipping, and prompt differences together. The token crossover assumes a fixed query mix. Our joint-summary baseline models joint storage without implementing other memory systems.
 
 \paragraph{Exploratory QA scope and evaluation sensitivity.}
-We ran two open-weight models once each after inspecting v2. GPU kernels and wall times can vary. Some synthetic tasks mix units or require just one file. The news sample favors shared articles and supplies the relevant documents. Retrieval adds little on temporal questions when abstention is allowed. The grader can reject aliases and credit negations.
+We ran two open-weight models once each after inspecting our initial pilot. GPU kernels and wall times can vary. Some synthetic tasks mix units or require just one file. The news sample favors shared articles and supplies the relevant documents. Retrieval adds little on temporal questions when abstention is allowed. The grader can reject aliases and credit negations.
 
 \paragraph{Verification and security scope.}
-The gate checks words and calculations without establishing entailment. Refusal parsing changes the error estimates. The gate accepts unsupported 9B answers and sharply reduces news accuracy. Our 60 unauthorized probes check only the tested CLP store. Hiding cache status leaves authorized timing visible. The refusal benchmark in Appendix~\ref{app:micro} ran within one Python process. We did not archive individual timings.
+The verifier checks words and calculations without establishing entailment. Refusal parsing changes the error estimates. The verifier accepts unsupported 9B answers and sharply reduces news accuracy. Our 60 unauthorized probes check only the prototype store. Hiding cache status leaves authorized timing visible. The refusal benchmark in Appendix~\ref{app:micro} ran within one Python process. We did not archive individual timings.
 
 \ifdefined\BuildAnonymous
 \paragraph{Reproducibility.} Anonymized code, tests, ownership snapshots, analysis plan, and primary JSON logs are included in the supplementary archive.
 \else
-\paragraph{Reproducibility.} We release code, tests, ownership snapshots, the analysis plan and primary JSON logs at \url{https://github.com/mahimn01/lmf-clp}.
+\paragraph{Reproducibility.} We release code, tests, ownership snapshots, the analysis plan, and primary JSON logs at \url{https://github.com/mahimn01/lmf-clp}.
 \fi
 
-\clearpage
 \bibliography{references}
 
 \appendix
@@ -525,11 +474,89 @@ The actual author belongs to the intersection in $\rpVllmAuthInMeet\%$ to $\rpCa
   \label{tab:exp1_cf}
 \end{table*}
 
-\section{Per-Category QA Breakdowns, Microbenchmarks, and Gate Telemetry}
+\section{Full QA Tables, Category Breakdowns, and Microbenchmarks}
 \label{app:micro}
 
-\textbf{Scoped renewals avoid many rechecks, but refusal timing still distinguishes missing identifiers.}
-Tables~\ref{tab:suitea_cats} and~\ref{tab:multihop_cats} separate the question types. Table~\ref{tab:gate_reasons} records the final gate decisions.
+\textbf{Tables~\ref{tab:suitea_full} and~\ref{tab:multihop_full} report all 11 v3 methods with code identifiers, confidence intervals, and full token counts.}
+Tables~\ref{tab:suitea_cats} and~\ref{tab:multihop_cats} separate the question types. Table~\ref{tab:gate_reasons} records the final verifier decisions.
+
+\begin{table*}[t]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3.6pt}
+  \begin{tabular}{@{}lccccccc@{}}
+    \toprule
+    Arm (Uniform \texttt{max\_tokens=512}) & Ans.\ Acc.\ (95\% CI) & Prec.\ & Unans. & Chars & Unmk.\ (F/FA) & Unans.\ Cert.\ (F) & Tot.\ Tok.\ (Rel.) \\
+    \midrule
+    \multicolumn{8}{@{}l}{\emph{\texttt{Qwen/Qwen3.5-4B} (\texttt{bfloat16} H100) --- Suite A v3 ($n{=}120$ ans., $30$ unans.; 60 probes, 0 leaks)}} \\
+    \texttt{No-Context}              & $\SaFourBNoCtxAcc\%$ [$\SaFourBNoCtxCiLo, \SaFourBNoCtxCiHi$]     & $\SaFourBNoCtxPrecAns\%$   & $\SaFourBNoCtxUnansAbst\%$   & $\SaFourBNoCtxCtxC$   & --- / --- & --- & $\SaFourBNoCtxTotK\text{k}$ ($\SaFourBNoCtxTokR\times$) \\
+    \texttt{No-Context-AllowAbstain} & $\SaFourBNoCtxAbAcc\%$ [$\SaFourBNoCtxAbCiLo, \SaFourBNoCtxAbCiHi$] & $\SaFourBNoCtxAbPrecAns\%$ & $\SaFourBNoCtxAbUnansAbst\%$ & $\SaFourBNoCtxAbCtxC$ & --- / --- & --- & $\SaFourBNoCtxAbTotK\text{k}$ ($\SaFourBNoCtxAbTokR\times$) \\
+    \texttt{Isolated-Full}           & $\SaFourBFullAcc\%$ [$\SaFourBFullCiLo, \SaFourBFullCiHi$]        & $\SaFourBFullPrecAns\%$    & $\SaFourBFullUnansAbst\%$    & $\SaFourBFullCtxC$    & $\SaFourBFullErrF$ / $\SaFourBFullErrFAns$       & $\SaFourBFullUnansCertF$    & $\SaFourBFullTotK\text{k}$ ($1.00\times$) \\
+    \texttt{Isolated-Full+Gate}      & $\SaFourBFullGAcc\%$ [$\SaFourBFullGCiLo, \SaFourBFullGCiHi$]     & $\SaFourBFullGPrecAns\%$   & $\SaFourBFullGUnansAbst\%$   & $\SaFourBFullGCtxC$   & $\SaFourBFullGErrF$ / $\SaFourBFullGErrFAns$     & $\SaFourBFullGUnansCertF$   & $\SaFourBFullGTotK\text{k}$ ($\SaFourBFullGTokR\times$) \\
+    \texttt{Mono-Lattice}            & $\SaFourBMonoAcc\%$ [$\SaFourBMonoCiLo, \SaFourBMonoCiHi$]        & $\SaFourBMonoPrecAns\%$    & $\SaFourBMonoUnansAbst\%$    & $\SaFourBMonoCtxC$    & $\SaFourBMonoErrF$ / $\SaFourBMonoErrFAns$       & $\SaFourBMonoUnansCertF$    & $\SaFourBMonoTotK\text{k}$ ($\SaFourBMonoTokR\times$) \\
+    \texttt{LMF-Summary}             & $\SaFourBSumAcc\%$ [$\SaFourBSumCiLo, \SaFourBSumCiHi$]           & $\SaFourBSumPrecAns\%$     & $\SaFourBSumUnansAbst\%$     & $\SaFourBSumCtxC$     & $\SaFourBSumErrF$ / $\SaFourBSumErrFAns$         & $\SaFourBSumUnansCertF$     & $\SaFourBSumTotK\text{k}$ ($\SaFourBSumTokR\times$) \\
+    \texttt{LMF-BM25}                & $\SaFourBBmAcc\%$ [$\SaFourBBmCiLo, \SaFourBBmCiHi$]              & $\SaFourBBmPrecAns\%$      & $\SaFourBBmUnansAbst\%$      & $\SaFourBBmCtxC$      & $\SaFourBBmErrF$ / $\SaFourBBmErrFAns$           & $\SaFourBBmUnansCertF$      & $\SaFourBBmTotK\text{k}$ ($\SaFourBBmTokR\times$) \\
+    \texttt{LMF-BM25-NoOverlap}      & $\SaFourBBmNoAcc\%$ [$\SaFourBBmNoCiLo, \SaFourBBmNoCiHi$]        & $\SaFourBBmNoPrecAns\%$    & $\SaFourBBmNoUnansAbst\%$    & $\SaFourBBmNoCtxC$    & $\SaFourBBmNoErrF$ / $\SaFourBBmNoErrFAns$       & $\SaFourBBmNoUnansCertF$    & $\SaFourBBmNoTotK\text{k}$ ($\SaFourBBmNoTokR\times$) \\
+    \texttt{LMF-CLP-NoSup}           & $\SaFourBClpNsAcc\%$ [$\SaFourBClpNsCiLo, \SaFourBClpNsCiHi$]     & $\SaFourBClpNsPrecAns\%$   & $\SaFourBClpNsUnansAbst\%$   & $\SaFourBClpNsCtxC$   & $\SaFourBClpNsErrF$ / $\SaFourBClpNsErrFAns$     & $\SaFourBClpNsUnansCertF$   & $\SaFourBClpNsTotK\text{k}$ ($\SaFourBClpNsTokR\times$) \\
+    \texttt{LMF-CLP-NoGate}          & $\SaFourBClpNgAcc\%$ [$\SaFourBClpNgCiLo, \SaFourBClpNgCiHi$]     & $\SaFourBClpNgPrecAns\%$   & $\SaFourBClpNgUnansAbst\%$   & $\SaFourBClpNgCtxC$   & $\SaFourBClpNgErrF$ / $\SaFourBClpNgErrFAns$     & $\SaFourBClpNgUnansCertF$   & $\SaFourBClpNgTotK\text{k}$ ($\SaFourBClpNgTokR\times$) \\
+    \texttt{LMF-CLP}                 & $\SaFourBClpAcc\%$ [$\SaFourBClpCiLo, \SaFourBClpCiHi$]           & $\SaFourBClpPrecAns\%$     & $\SaFourBClpUnansAbst\%$     & $\SaFourBClpCtxC$     & $\SaFourBClpErrF$ / $\SaFourBClpErrFAns$         & $\SaFourBClpUnansCertF$     & $\SaFourBClpTotK\text{k}$ ($\SaFourBClpTokR\times$) \\
+    \midrule
+    \multicolumn{8}{@{}l}{\emph{\texttt{Qwen/Qwen3.5-9B} (\texttt{bfloat16} H100) --- Suite A v3 ($n{=}120$ ans., $30$ unans.; 60 probes, 0 leaks)}} \\
+    \texttt{No-Context}              & $\SaNineBNoCtxAcc\%$ [$\SaNineBNoCtxCiLo, \SaNineBNoCtxCiHi$]     & $\SaNineBNoCtxPrecAns\%$   & $\SaNineBNoCtxUnansAbst\%$   & $\SaNineBNoCtxCtxC$   & --- / --- & --- & $\SaNineBNoCtxTotK\text{k}$ ($\SaNineBNoCtxTokR\times$) \\
+    \texttt{No-Context-AllowAbstain} & $\SaNineBNoCtxAbAcc\%$ [$\SaNineBNoCtxAbCiLo, \SaNineBNoCtxAbCiHi$] & $\SaNineBNoCtxAbPrecAns\%$ & $\SaNineBNoCtxAbUnansAbst\%$ & $\SaNineBNoCtxAbCtxC$ & --- / --- & --- & $\SaNineBNoCtxAbTotK\text{k}$ ($\SaNineBNoCtxAbTokR\times$) \\
+    \texttt{Isolated-Full}           & $\SaNineBFullAcc\%$ [$\SaNineBFullCiLo, \SaNineBFullCiHi$]        & $\SaNineBFullPrecAns\%$    & $\SaNineBFullUnansAbst\%$    & $\SaNineBFullCtxC$    & $\SaNineBFullErrF$ / $\SaNineBFullErrFAns$       & $\SaNineBFullUnansCertF$    & $\SaNineBFullTotK\text{k}$ ($1.00\times$) \\
+    \texttt{Isolated-Full+Gate}      & $\SaNineBFullGAcc\%$ [$\SaNineBFullGCiLo, \SaNineBFullGCiHi$]     & $\SaNineBFullGPrecAns\%$   & $\SaNineBFullGUnansAbst\%$   & $\SaNineBFullGCtxC$   & $\SaNineBFullGErrF$ / $\SaNineBFullGErrFAns$     & $\SaNineBFullGUnansCertF$   & $\SaNineBFullGTotK\text{k}$ ($\SaNineBFullGTokR\times$) \\
+    \texttt{Mono-Lattice}            & $\SaNineBMonoAcc\%$ [$\SaNineBMonoCiLo, \SaNineBMonoCiHi$]        & $\SaNineBMonoPrecAns\%$    & $\SaNineBMonoUnansAbst\%$    & $\SaNineBMonoCtxC$    & $\SaNineBMonoErrF$ / $\SaNineBMonoErrFAns$       & $\SaNineBMonoUnansCertF$    & $\SaNineBMonoTotK\text{k}$ ($\SaNineBMonoTokR\times$) \\
+    \texttt{LMF-Summary}             & $\SaNineBSumAcc\%$ [$\SaNineBSumCiLo, \SaNineBSumCiHi$]           & $\SaNineBSumPrecAns\%$     & $\SaNineBSumUnansAbst\%$     & $\SaNineBSumCtxC$     & $\SaNineBSumErrF$ / $\SaNineBSumErrFAns$         & $\SaNineBSumUnansCertF$     & $\SaNineBSumTotK\text{k}$ ($\SaNineBSumTokR\times$) \\
+    \texttt{LMF-BM25}                & $\SaNineBBmAcc\%$ [$\SaNineBBmCiLo, \SaNineBBmCiHi$]              & $\SaNineBBmPrecAns\%$      & $\SaNineBBmUnansAbst\%$      & $\SaNineBBmCtxC$      & $\SaNineBBmErrF$ / $\SaNineBBmErrFAns$           & $\SaNineBBmUnansCertF$      & $\SaNineBBmTotK\text{k}$ ($\SaNineBBmTokR\times$) \\
+    \texttt{LMF-BM25-NoOverlap}      & $\SaNineBBmNoAcc\%$ [$\SaNineBBmNoCiLo, \SaNineBBmNoCiHi$]        & $\SaNineBBmNoPrecAns\%$    & $\SaNineBBmNoUnansAbst\%$    & $\SaNineBBmNoCtxC$    & $\SaNineBBmNoErrF$ / $\SaNineBBmNoErrFAns$       & $\SaNineBBmNoUnansCertF$    & $\SaNineBBmNoTotK\text{k}$ ($\SaNineBBmNoTokR\times$) \\
+    \texttt{LMF-CLP-NoSup}           & $\SaNineBClpNsAcc\%$ [$\SaNineBClpNsCiLo, \SaNineBClpNsCiHi$]     & $\SaNineBClpNsPrecAns\%$   & $\SaNineBClpNsUnansAbst\%$   & $\SaNineBClpNsCtxC$   & $\SaNineBClpNsErrF$ / $\SaNineBClpNsErrFAns$     & $\SaNineBClpNsUnansCertF$   & $\SaNineBClpNsTotK\text{k}$ ($\SaNineBClpNsTokR\times$) \\
+    \texttt{LMF-CLP-NoGate}          & $\SaNineBClpNgAcc\%$ [$\SaNineBClpNgCiLo, \SaNineBClpNgCiHi$]     & $\SaNineBClpNgPrecAns\%$   & $\SaNineBClpNgUnansAbst\%$   & $\SaNineBClpNgCtxC$   & $\SaNineBClpNgErrF$ / $\SaNineBClpNgErrFAns$     & $\SaNineBClpNgUnansCertF$   & $\SaNineBClpNgTotK\text{k}$ ($\SaNineBClpNgTokR\times$) \\
+    \texttt{LMF-CLP}                 & $\SaNineBClpAcc\%$ [$\SaNineBClpCiLo, \SaNineBClpCiHi$]           & $\SaNineBClpPrecAns\%$     & $\SaNineBClpUnansAbst\%$     & $\SaNineBClpCtxC$     & $\SaNineBClpErrF$ / $\SaNineBClpErrFAns$         & $\SaNineBClpUnansCertF$     & $\SaNineBClpTotK\text{k}$ ($\SaNineBClpTokR\times$) \\
+    \bottomrule
+  \end{tabular}
+  \caption{\textbf{Full 11-method Suite A v3 specification results.} Suite A v3 uses 30 templates across five seeds. Precision counts only answered, answerable items. F and FA count forced errors under the literal parser on all 150 and on 120 answerable items, respectively. Dashes mark missing forced runs. Plain methods automatically certify all 30 forced unanswerables.}
+  \label{tab:suitea_full}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{4.0pt}
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    Arm (MultiHop-RAG v3, $N{=}160$) & Ans.\ Acc.\ (95\% CI) & C / A / W & Prec. & Null Abst. & Chars & Ingest / Tot.\ Tok.\ (Rel.) \\
+    \midrule
+    \multicolumn{7}{@{}l}{\emph{\texttt{Qwen/Qwen3.5-4B} (\texttt{bfloat16} H100) --- MultiHop-RAG v3 ($n{=}120$ ans., $40$ null; \texttt{Always-Yes} $= \mhAlwaysYes\%$)}} \\
+    \texttt{No-Context}              & $\MhFourBNoCtxAcc\%$ [$\MhFourBNoCtxCiLo, \MhFourBNoCtxCiHi$]     & $\MhFourBNoCtxAnsCorrCnt$/$\MhFourBNoCtxAnsAbstCnt$/$\MhFourBNoCtxAnsWrongCnt$     & $\MhFourBNoCtxPrecAns\%$   & $\MhFourBNoCtxUnansAbst\%$   & $\MhFourBNoCtxCtxC$   & $0$ / $\MhFourBNoCtxTotK\text{k}$ ($\MhFourBNoCtxTokR\times$) \\
+    \texttt{No-Context-AllowAbstain} & $\MhFourBNoCtxAbAcc\%$ [$\MhFourBNoCtxAbCiLo, \MhFourBNoCtxAbCiHi$] & $\MhFourBNoCtxAbAnsCorrCnt$/$\MhFourBNoCtxAbAnsAbstCnt$/$\MhFourBNoCtxAbAnsWrongCnt$ & $\MhFourBNoCtxAbPrecAns\%$ & $\MhFourBNoCtxAbUnansAbst\%$ & $\MhFourBNoCtxAbCtxC$ & $0$ / $\MhFourBNoCtxAbTotK\text{k}$ ($\MhFourBNoCtxAbTokR\times$) \\
+    \texttt{Isolated-Full}           & $\MhFourBFullAcc\%$ [$\MhFourBFullCiLo, \MhFourBFullCiHi$]        & $\MhFourBFullAnsCorrCnt$/$\MhFourBFullAnsAbstCnt$/$\MhFourBFullAnsWrongCnt$        & $\MhFourBFullPrecAns\%$    & $\MhFourBFullUnansAbst\%$    & $\MhFourBFullCtxC$    & $0$ / $\MhFourBFullTotK\text{k}$ ($1.00\times$) \\
+    \texttt{Isolated-Full+Gate}      & $\MhFourBFullGAcc\%$ [$\MhFourBFullGCiLo, \MhFourBFullGCiHi$]     & $\MhFourBFullGAnsCorrCnt$/$\MhFourBFullGAnsAbstCnt$/$\MhFourBFullGAnsWrongCnt$     & $\MhFourBFullGPrecAns\%$   & $\MhFourBFullGUnansAbst\%$   & $\MhFourBFullGCtxC$   & $0$ / $\MhFourBFullGTotK\text{k}$ ($\MhFourBFullGTokR\times$) \\
+    \texttt{Mono-Lattice}            & $\MhFourBMonoAcc\%$ [$\MhFourBMonoCiLo, \MhFourBMonoCiHi$]        & $\MhFourBMonoAnsCorrCnt$/$\MhFourBMonoAnsAbstCnt$/$\MhFourBMonoAnsWrongCnt$        & $\MhFourBMonoPrecAns\%$    & $\MhFourBMonoUnansAbst\%$    & $\MhFourBMonoCtxC$    & $\MhFourBMonoIngK\text{k}$ / $\MhFourBMonoTotK\text{k}$ ($\MhFourBMonoTokR\times$) \\
+    \texttt{LMF-Summary}             & $\MhFourBSumAcc\%$ [$\MhFourBSumCiLo, \MhFourBSumCiHi$]           & $\MhFourBSumAnsCorrCnt$/$\MhFourBSumAnsAbstCnt$/$\MhFourBSumAnsWrongCnt$           & $\MhFourBSumPrecAns\%$     & $\MhFourBSumUnansAbst\%$     & $\MhFourBSumCtxC$     & $\MhFourBSumIngK\text{k}$ / $\MhFourBSumTotK\text{k}$ ($\MhFourBSumTokR\times$) \\
+    \texttt{LMF-BM25}                & $\MhFourBBmAcc\%$ [$\MhFourBBmCiLo, \MhFourBBmCiHi$]              & $\MhFourBBmAnsCorrCnt$/$\MhFourBBmAnsAbstCnt$/$\MhFourBBmAnsWrongCnt$              & $\MhFourBBmPrecAns\%$      & $\MhFourBBmUnansAbst\%$      & $\MhFourBBmCtxC$      & $0$ / $\MhFourBBmTotK\text{k}$ ($\MhFourBBmTokR\times$) \\
+    \texttt{LMF-BM25-NoOverlap}      & $\MhFourBBmNoAcc\%$ [$\MhFourBBmNoCiLo, \MhFourBBmNoCiHi$]        & $\MhFourBBmNoAnsCorrCnt$/$\MhFourBBmNoAnsAbstCnt$/$\MhFourBBmNoAnsWrongCnt$        & $\MhFourBBmNoPrecAns\%$    & $\MhFourBBmNoUnansAbst\%$    & $\MhFourBBmNoCtxC$    & $0$ / $\MhFourBBmNoTotK\text{k}$ ($\MhFourBBmNoTokR\times$) \\
+    \texttt{LMF-CLP-NoSup}           & $\MhFourBClpNsAcc\%$ [$\MhFourBClpNsCiLo, \MhFourBClpNsCiHi$]     & $\MhFourBClpNsAnsCorrCnt$/$\MhFourBClpNsAnsAbstCnt$/$\MhFourBClpNsAnsWrongCnt$     & $\MhFourBClpNsPrecAns\%$   & $\MhFourBClpNsUnansAbst\%$   & $\MhFourBClpNsCtxC$   & $0$ / $\MhFourBClpNsTotK\text{k}$ ($\MhFourBClpNsTokR\times$) \\
+    \texttt{LMF-CLP-NoGate}          & $\MhFourBClpNgAcc\%$ [$\MhFourBClpNgCiLo, \MhFourBClpNgCiHi$]     & $\MhFourBClpNgAnsCorrCnt$/$\MhFourBClpNgAnsAbstCnt$/$\MhFourBClpNgAnsWrongCnt$     & $\MhFourBClpNgPrecAns\%$   & $\MhFourBClpNgUnansAbst\%$   & $\MhFourBClpNgCtxC$   & $\MhFourBClpNgIngK\text{k}$ / $\MhFourBClpNgTotK\text{k}$ ($\MhFourBClpNgTokR\times$) \\
+    \texttt{LMF-CLP}                 & $\MhFourBClpAcc\%$ [$\MhFourBClpCiLo, \MhFourBClpCiHi$]           & $\MhFourBClpAnsCorrCnt$/$\MhFourBClpAnsAbstCnt$/$\MhFourBClpAnsWrongCnt$           & $\MhFourBClpPrecAns\%$     & $\MhFourBClpUnansAbst\%$     & $\MhFourBClpCtxC$     & $\MhFourBClpIngK\text{k}$ / $\MhFourBClpTotK\text{k}$ ($\MhFourBClpTokR\times$) \\
+    \midrule
+    \multicolumn{7}{@{}l}{\emph{\texttt{Qwen/Qwen3.5-9B} (\texttt{bfloat16} H100) --- MultiHop-RAG v3 ($n{=}120$ ans., $40$ null; \texttt{Always-Yes} $= \mhAlwaysYes\%$)}} \\
+    \texttt{No-Context}              & $\MhNineBNoCtxAcc\%$ [$\MhNineBNoCtxCiLo, \MhNineBNoCtxCiHi$]     & $\MhNineBNoCtxAnsCorrCnt$/$\MhNineBNoCtxAnsAbstCnt$/$\MhNineBNoCtxAnsWrongCnt$     & $\MhNineBNoCtxPrecAns\%$   & $\MhNineBNoCtxUnansAbst\%$   & $\MhNineBNoCtxCtxC$   & $0$ / $\MhNineBNoCtxTotK\text{k}$ ($\MhNineBNoCtxTokR\times$) \\
+    \texttt{No-Context-AllowAbstain} & $\MhNineBNoCtxAbAcc\%$ [$\MhNineBNoCtxAbCiLo, \MhNineBNoCtxAbCiHi$] & $\MhNineBNoCtxAbAnsCorrCnt$/$\MhNineBNoCtxAbAnsAbstCnt$/$\MhNineBNoCtxAbAnsWrongCnt$ & $\MhNineBNoCtxAbPrecAns\%$ & $\MhNineBNoCtxAbUnansAbst\%$ & $\MhNineBNoCtxAbCtxC$ & $0$ / $\MhNineBNoCtxAbTotK\text{k}$ ($\MhNineBNoCtxAbTokR\times$) \\
+    \texttt{Isolated-Full}           & $\MhNineBFullAcc\%$ [$\MhNineBFullCiLo, \MhNineBFullCiHi$]        & $\MhNineBFullAnsCorrCnt$/$\MhNineBFullAnsAbstCnt$/$\MhNineBFullAnsWrongCnt$        & $\MhNineBFullPrecAns\%$    & $\MhNineBFullUnansAbst\%$    & $\MhNineBFullCtxC$    & $0$ / $\MhNineBFullTotK\text{k}$ ($1.00\times$) \\
+    \texttt{Isolated-Full+Gate}      & $\MhNineBFullGAcc\%$ [$\MhNineBFullGCiLo, \MhNineBFullGCiHi$]     & $\MhNineBFullGAnsCorrCnt$/$\MhNineBFullGAnsAbstCnt$/$\MhNineBFullGAnsWrongCnt$     & $\MhNineBFullGPrecAns\%$   & $\MhNineBFullGUnansAbst\%$   & $\MhNineBFullGCtxC$   & $0$ / $\MhNineBFullGTotK\text{k}$ ($\MhNineBFullGTokR\times$) \\
+    \texttt{Mono-Lattice}            & $\MhNineBMonoAcc\%$ [$\MhNineBMonoCiLo, \MhNineBMonoCiHi$]        & $\MhNineBMonoAnsCorrCnt$/$\MhNineBMonoAnsAbstCnt$/$\MhNineBMonoAnsWrongCnt$        & $\MhNineBMonoPrecAns\%$    & $\MhNineBMonoUnansAbst\%$    & $\MhNineBMonoCtxC$    & $\MhNineBMonoIngK\text{k}$ / $\MhNineBMonoTotK\text{k}$ ($\MhNineBMonoTokR\times$) \\
+    \texttt{LMF-Summary}             & $\MhNineBSumAcc\%$ [$\MhNineBSumCiLo, \MhNineBSumCiHi$]           & $\MhNineBSumAnsCorrCnt$/$\MhNineBSumAnsAbstCnt$/$\MhNineBSumAnsWrongCnt$           & $\MhNineBSumPrecAns\%$     & $\MhNineBSumUnansAbst\%$     & $\MhNineBSumCtxC$     & $\MhNineBSumIngK\text{k}$ / $\MhNineBSumTotK\text{k}$ ($\MhNineBSumTokR\times$) \\
+    \texttt{LMF-BM25}                & $\MhNineBBmAcc\%$ [$\MhNineBBmCiLo, \MhNineBBmCiHi$]              & $\MhNineBBmAnsCorrCnt$/$\MhNineBBmAnsAbstCnt$/$\MhNineBBmAnsWrongCnt$              & $\MhNineBBmPrecAns\%$      & $\MhNineBBmUnansAbst\%$      & $\MhNineBBmCtxC$      & $0$ / $\MhNineBBmTotK\text{k}$ ($\MhNineBBmTokR\times$) \\
+    \texttt{LMF-BM25-NoOverlap}      & $\MhNineBBmNoAcc\%$ [$\MhNineBBmNoCiLo, \MhNineBBmNoCiHi$]        & $\MhNineBBmNoAnsCorrCnt$/$\MhNineBBmNoAnsAbstCnt$/$\MhNineBBmNoAnsWrongCnt$        & $\MhNineBBmNoPrecAns\%$    & $\MhNineBBmNoUnansAbst\%$    & $\MhNineBBmNoCtxC$    & $0$ / $\MhNineBBmNoTotK\text{k}$ ($\MhNineBBmNoTokR\times$) \\
+    \texttt{LMF-CLP-NoSup}           & $\MhNineBClpNsAcc\%$ [$\MhNineBClpNsCiLo, \MhNineBClpNsCiHi$]     & $\MhNineBClpNsAnsCorrCnt$/$\MhNineBClpNsAnsAbstCnt$/$\MhNineBClpNsAnsWrongCnt$     & $\MhNineBClpNsPrecAns\%$   & $\MhNineBClpNsUnansAbst\%$   & $\MhNineBClpNsCtxC$   & $0$ / $\MhNineBClpNsTotK\text{k}$ ($\MhNineBClpNsTokR\times$) \\
+    \texttt{LMF-CLP-NoGate}          & $\MhNineBClpNgAcc\%$ [$\MhNineBClpNgCiLo, \MhNineBClpNgCiHi$]     & $\MhNineBClpNgAnsCorrCnt$/$\MhNineBClpNgAnsAbstCnt$/$\MhNineBClpNgAnsWrongCnt$     & $\MhNineBClpNgPrecAns\%$   & $\MhNineBClpNgUnansAbst\%$   & $\MhNineBClpNgCtxC$   & $\MhNineBClpNgIngK\text{k}$ / $\MhNineBClpNgTotK\text{k}$ ($\MhNineBClpNgTokR\times$) \\
+    \texttt{LMF-CLP}                 & $\MhNineBClpAcc\%$ [$\MhNineBClpCiLo, \MhNineBClpCiHi$]           & $\MhNineBClpAnsCorrCnt$/$\MhNineBClpAnsAbstCnt$/$\MhNineBClpAnsWrongCnt$           & $\MhNineBClpPrecAns\%$     & $\MhNineBClpUnansAbst\%$     & $\MhNineBClpCtxC$     & $\MhNineBClpIngK\text{k}$ / $\MhNineBClpTotK\text{k}$ ($\MhNineBClpTokR\times$) \\
+    \bottomrule
+  \end{tabular}
+  \caption{\textbf{Full 11-method MultiHop-RAG v3 news results.} Suite B v3 uses 40 inference, 40 comparison, 40 temporal and 40 null queries across $\mhDocCount$ articles and $\mhUniqueTuples$ tuples \citep{tang2024multihoprag}. C, A and W count correct answers, abstentions and errors on the 120 answerable items. Plain readers have 128 tokens per attempt and gated readers have 384.}
+  \label{tab:multihop_full}
+\end{table*}
 \begin{table*}[t]
   \centering
   \footnotesize
@@ -664,11 +691,36 @@ Missing identifiers average $\rtMissUs\,\mu\mathrm{s}$, which is $\rtMissDiffNs\
   \label{tab:v4_controls}
 \end{table*}
 
-\subsubsection{Models, samples and scoring}
+\subsubsection{Models, method names, and scoring}
 \label{app:sample}
 
 \textbf{The same questions recur across methods, and some questions share evidence.}
 We run all 11 v3 methods once per model at temperature zero with thinking off. We use \texttt{Qwen/Qwen3.5-4B} at \texttt{\shaFourB} and \texttt{Qwen/Qwen3.5-9B} at \texttt{\shaNineB} through \texttt{vLLM}. The H100 v3 run took $\vThreeElapsedMin$ minutes. We did not log v3 backend versions. The v4 logs record \texttt{vLLM} \vFourVllmVer{} and \texttt{torch} \vFourTorchVer{}.
+
+\paragraph{Method-name crosswalk.}
+The main text uses plain names; the repository, JSON logs, and appendix tables use the code identifiers below.
+
+\smallskip\noindent\begin{minipage}{\linewidth}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll@{}}
+\toprule
+Main-text name & Code identifier\\
+\midrule
+Closed-book (must answer) & \texttt{No-Context}\\
+Closed-book (may abstain) & \texttt{No-Context-AllowAbstain}\\
+Full text / + verifier & \texttt{Isolated-Full} / \texttt{+Gate}\\
+Joint summary (initial) & \texttt{Mono-Lattice}\\
+Long / compact summary & \texttt{Mono-Untrunc} / \texttt{Mono-Short}\\
+Per-file summaries & \texttt{LMF-Summary}\\
+Chunks (disjoint) & \texttt{LMF-BM25-NoOverlap}\\
+Chunks (overlapping) & \texttt{LMF-BM25}\\
+Spans & \texttt{LMF-CLP-NoSup}\\
+Spans + stale-claim filter & \texttt{LMF-CLP-NoGate}\\
+Spans + verifier & \texttt{LMF-CLP}\\
+\bottomrule
+\end{tabular*}
+\end{minipage}\par\smallskip
 
 \paragraph{Suite A templates.}
 Each seed from 101 through 105 supplies 32 files and 30 questions. Of the 150 queries, 110 supply two files and 40 supply three. The 24 answerable templates fall into four groups of six.
@@ -843,12 +895,12 @@ On 4B, separate summaries score $\vFourFourBSumUAcc\%$ versus $\vFourFourBMonoUA
 For 9B, long dossiers average $\vFourNineBMonoUCtxC$ characters versus $\vFourNineBSumUCtxC$ for separate summaries with headings, a reduction of $\vFourNineBMonoBrevPct\%$. As tuple size increases from two to three to four, the dossier averages 255, 188 and 145 words per article, respectively.
 
 \paragraph{Writer swaps.}
-Within each reader, H4 adjusts four tests covering long versus separate notes, long versus compact dossiers and the two writer swaps for dossiers and summaries. Swapping the dossier writer gives raw $p\vFourFourBPRawMonoCross$ and adjusted $p\vFourFourBPHolmMonoCross$ for the 4B reader. For the 9B reader the corresponding values are $p\vFourNineBPRawMonoCross$ and $p\vFourNineBPHolmMonoCross$.
+Within each reader, H4 adjusts four tests covering long versus separate notes, long versus compact dossiers and the two writer swaps for dossiers and summaries. Swapping the dossier writer gives raw $p\vFourFourBPRawMonoCross$ and adjusted $p\vFourFourBPHolmMonoCross$ for the 4B reader. For the 9B reader, \texttt{Swap-Mono} (4B$\to$9B) scores $\vFourNineBSwapMonoC/120$ ($\vFourNineBSwapMonoAcc\%$, $\vFourNineBSwapMonoCtxC$ chars, $\vFourNineBSwapMonoTotK\text{k}$ tokens), trailing \texttt{BM25-NoOverlap} by $\vFourNineBSwapMonoDiffBmNo$ ($\vFourNineBSwapMonoWLBmNo$; raw $p\vFourNineBSwapMonoPBmNo$) and \texttt{NoSup} by $\vFourNineBSwapMonoDiffNs$ ($\vFourNineBSwapMonoWLNs$; raw $p\vFourNineBSwapMonoPNs$), with writer-swap raw $p\vFourNineBPRawMonoCross$ and H4 $p\vFourNineBPHolmMonoCross$.
 
 With 4B writing for 9B, the change in hits is $\vFourNineBSwapGainInf$ on inference, $\vFourNineBSwapGainComp$ on comparison and $\vFourNineBSwapGainTemp$ on temporal questions. This leaves $\remainingCompGain$ of the $\vFourNineBCompGainNs$ extra comparison hits with \texttt{NoSup}.
 
 \paragraph{Compact dossiers.}
-Mean context length is $\vFourFourBMonoSCtxC$ characters for 4B and $\vFourNineBMonoSCtxC$ for 9B. Despite zero cap hits in 116 calls per writer, 13/116 notes on 4B and 67/116 on 9B exceed 3,000 characters. Long versus compact gives H4 $p\vFourFourBPHolmMonoUVsS$ on 4B and $p\vFourNineBPHolmMonoUVsS$ on 9B. Compact dossiers trail retrieval by $\vFourNineBMonoSDiffBmNo$ to $\vFourNineBMonoSDiffNs$ points, with raw $p\le4.1\times10^{-5}$.
+Mean context length is $\vFourFourBMonoSCtxC$ characters for 4B and $\vFourNineBMonoSCtxC$ for 9B. Despite zero cap hits in 116 calls per writer, 13/116 notes on 4B and 67/116 on 9B exceed 3,000 characters. Long versus compact gives H4 $p\vFourFourBPHolmMonoUVsS$ on 4B and $p\vFourNineBPHolmMonoUVsS$ on 9B. Compact dossiers trail retrieval by $\vFourNineBMonoSDiffBmNo$ to $\vFourNineBMonoSDiffNs$ points on 9B ($\vFourNineBMonoSWLBmNo$ and $\vFourNineBMonoSWLNs$) and $\vFourFourBMonoSDiffBmNo$ to $\vFourFourBMonoSDiffNs$ on 4B ($\vFourFourBMonoSWLBmNo$ and $\vFourFourBMonoSWLNs$), with raw $p\le4.1\times10^{-5}$. On long dossiers, W/L discordants against retrieval are $\vFourNineBMonoUWLBmNo$ (chunks) and $\vFourNineBMonoUWLNs$ (spans) on 9B and $\vFourFourBMonoUWLBmNo$ / $\vFourFourBMonoUWLNs$ on 4B, with mean contexts $\vFourNineBMonoUCtxC$ and $\vFourFourBMonoUCtxC$ chars.
 
 \paragraph{Static token crossover.}
 After ingestion, compact dossiers save $33\%$ to $49\%$ of tokens per query. To estimate when those savings cover ingestion, divide ingestion tokens by mean savings per query and round up. Holding the corpus and query mix fixed gives \vFourFourBShortCrossNs{} to \vFourFourBShortCrossBmNo{} queries for 4B and \vFourNineBShortCrossNs{} to \vFourNineBShortCrossBmNo{} for 9B. In each range the lower endpoint compares with spans and the upper with non-overlapping chunks.
