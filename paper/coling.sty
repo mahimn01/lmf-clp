@@ -1,45 +1,45 @@
-% This is the LaTex style file for *ACL.
+% This is the LaTex style file for COLING.
 % The official sources can be found at
 %
 %     https://github.com/acl-org/acl-style-files/
 %
 % This package is activated by adding
 %
-%    \usepackage{acl}
+%    \usepackage{coling}
 %
 % to your LaTeX file. When submitting your paper for review, add the "review" option:
 %
-%    \usepackage[review]{acl}
+%    \usepackage[review]{coling}
 
-\newif\ifacl@finalcopy
-\newif\ifacl@anonymize
-\newif\ifacl@linenumbers
-\newif\ifacl@pagenumbers
-\DeclareOption{final}{\acl@finalcopytrue\acl@anonymizefalse\acl@linenumbersfalse\acl@pagenumbersfalse}
-\DeclareOption{review}{\acl@finalcopyfalse\acl@anonymizetrue\acl@linenumberstrue\acl@pagenumberstrue}
-\DeclareOption{preprint}{\acl@finalcopytrue\acl@anonymizefalse\acl@linenumbersfalse\acl@pagenumberstrue}
+\newif\ifcoling@finalcopy
+\newif\ifcoling@anonymize
+\newif\ifcoling@linenumbers
+\newif\ifcoling@pagenumbers
+\DeclareOption{final}{\coling@finalcopytrue\coling@anonymizefalse\coling@linenumbersfalse\coling@pagenumbersfalse}
+\DeclareOption{review}{\coling@finalcopyfalse\coling@anonymizetrue\coling@linenumberstrue\coling@pagenumberstrue}
+\DeclareOption{preprint}{\coling@finalcopytrue\coling@anonymizefalse\coling@linenumbersfalse\coling@pagenumberstrue}
 \ExecuteOptions{final} % final copy is the default
 
 % include hyperref, unless user specifies nohyperref option like this:
-% \usepackage[nohyperref]{acl}
-\newif\ifacl@hyperref
-\DeclareOption{hyperref}{\acl@hyperreftrue}
-\DeclareOption{nohyperref}{\acl@hyperreffalse}
+% \usepackage[nohyperref]{coling}
+\newif\ifcoling@hyperref
+\DeclareOption{hyperref}{\coling@hyperreftrue}
+\DeclareOption{nohyperref}{\coling@hyperreffalse}
 \ExecuteOptions{hyperref} % default is to use hyperref
 \ProcessOptions\relax
 
-\typeout{Conference Style for ACL}
+\typeout{Conference Style for COLING 2027}
 
 \usepackage{xcolor}
 
-\ifacl@linenumbers
+\ifcoling@linenumbers
   % Add draft line numbering via the lineno package
   % https://texblog.org/2012/02/08/adding-line-numbers-to-documents/
   \usepackage[switch,mathlines]{lineno}
 
   % Line numbers in gray Helvetica 8pt
-  \font\aclhv = phvb at 8pt
-  \renewcommand\linenumberfont{\aclhv\color{lightgray}}
+  \font\colinghv = phvb at 8pt
+  \renewcommand\linenumberfont{\colinghv\color{lightgray}}
 
   % Zero-fill line numbers
   % NUMBER with left flushed zeros  \fillzeros[<WIDTH>]<NUMBER>
@@ -52,7 +52,7 @@
     \loop\ifnum\cv@tmpc<#1\relax0\advance\cv@tmpc1\relax\fi \ifnum\cv@tmpc<#1 \repeat
     \cv@tmpc@=#2\relax\ifnum\cv@tmpc@<0\cv@tmpc@=-\cv@tmpc@\fi \relax\the\cv@tmpc@}%
   \renewcommand\thelinenumber{\fillzeros[3]{\arabic{linenumber}}}
-  \AtBeginDocument{\linenumbers}
+  \linenumbers
 
   \setlength{\linenumbersep}{1.6cm}
 
@@ -115,7 +115,7 @@
 % save space --- suggested by drstrip@sandia-2
 \def\addcontentsline#1#2#3{}
 
-\ifacl@pagenumbers
+\ifcoling@pagenumbers
     \pagenumbering{arabic}
 \else
     \thispagestyle{empty}
@@ -128,8 +128,8 @@
 
 \newcommand\outauthor{%
     \begin{tabular}[t]{c}
-    \ifacl@anonymize
-        \bfseries Anonymous ACL submission
+    \ifcoling@anonymize
+        \bfseries Anonymous COLING 2027 submission
     \else
         \bfseries\@author
     \fi
@@ -192,7 +192,7 @@
 \newcommand\newcite{\citet} % to get "Author (Year)" with natbib
 \newcommand{\citeposs}[1]{\citeauthor{#1}'s (\citeyear{#1})} % to get "Author's (Year)"
 
-\bibliographystyle{acl_natbib}
+\bibliographystyle{coling_natbib}
 
 % Bibliography
 
@@ -297,7 +297,7 @@
 \def\Huge{\@setsize\Huge{28pt}\xxvpt\@xxvpt}
 
 % The hyperref manual (section 9) says hyperref should be loaded after natbib
-\ifacl@hyperref
+\ifcoling@hyperref
   \PassOptionsToPackage{breaklinks}{hyperref}
   \RequirePackage{hyperref}
   % make links dark blue
@@ -306,7 +306,7 @@
 \else
   % This definition is used if the hyperref package is not loaded.
   % It provides a backup, no-op definiton of \href.
-  % This is necessary because \href command is used in the acl_natbib.bst file.
+  % This is necessary because \href command is used in the coling_natbib.bst file.
   \def\href#1#2{{#2}}
   \usepackage{url}
 \fi

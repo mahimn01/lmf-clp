@@ -1,10 +1,10 @@
 \documentclass[11pt]{article}
 
 \ifdefined\BuildAnonymous
-  \usepackage[review]{acl}
+  \usepackage[review]{coling}
   \hypersetup{pdfauthor={},pdftitle={},pdfsubject={},pdfkeywords={},pdfcreator={},pdfproducer={}}
 \else
-  \usepackage[preprint]{acl}
+  \usepackage[preprint]{coling}
 \fi
 
 \usepackage{times}
@@ -20,6 +20,8 @@
 \usepackage{multirow}
 
 \newtheorem{observation}{Observation}
+\clubpenalty=10000
+\widowpenalty=10000
 
 \input{v3_metrics.tex}
 
@@ -49,15 +51,16 @@
 \maketitle
 
 \begin{abstract}
-Requiring access to every source can leave an agent's multi-file memory with no eligible readers.
-We replay \tracePRs{} merged multi-file pull requests across \the\numexpr\tracePRs/\prsPerRepo\relax{} repositories with review rosters as proxy access lists, then explore how Qwen3.5-4B/9B answer multi-document questions using per-file storage (Lazy-Meet Factoring), summaries, full text and verification.
-
-Under disjoint leaf \texttt{CODEOWNERS} rules, up to $\rpVllmEmptyMeet\%$ of requests lack a common reader, versus \mbox{$\leq\rpKubeEmptyMeet\%$} under Prow \texttt{OWNERS}, where \texttt{kubernetes} files inherit a shared \kEightCommonSubtree-person roster within subtrees, rarely reaching \texttt{/OWNERS}.
-Given relevant MultiHop-RAG articles, per-file retrieval without language-model preprocessing beats compact joint summaries on both models and untruncated ones on 9B (4B inconclusive), though that gain loses significance across \mhNumComponents{} shared-article clusters.
-
-Models gain nothing by flagging stale claims where retrieval scores perfectly, while abstention rules and answer aliases shape closed-book news rankings and refusal wording shapes verification gains.
-Deterministic citation and arithmetic checks cut news accuracy to \mbox{$\MhFourBFullGAcc\%$--$\MhNineBClpAcc\%$} and, when models must answer, certify 9B guesses on unanswerable questions without significantly reducing unflagged errors on answerable ones.
-Store evidence under each file's permissions and benchmark against full text, which beats span retrieval in \fullTextLead{} model--benchmark pairs.
+Combining multiple files into one shared agent memory can leave no user authorized to read it under strict access control.
+Lazy-Meet Factoring keeps per-file evidence reusable by storing each file's contribution separately and enforcing all permissions at query time.
+We replay \tracePRs{} merged multi-file pull requests across six repositories, using code-review rosters as proxy access lists.
+Up to $\rpVllmEmptyMeet\%$ of requests under disjoint \texttt{CODEOWNERS} rules lack a common reviewer, versus at most $\rpKubeEmptyMeet\%$ under Prow \texttt{OWNERS} inheritance.
+We then explore per-file retrieval, joint summaries, full text, and verification on Qwen3.5-4B and 9B across synthetic specifications and MultiHop-RAG news.
+Given relevant news articles, per-file retrieval without language-model indexing beats compact joint summaries on both models and untruncated ones on 9B.
+That 9B gain loses significance across \mhNumComponents{} shared-article clusters, and the 4B comparison is inconclusive.
+Deterministic verification drops news accuracy to \mbox{$\MhFourBFullGAcc\%$--$\MhNineBClpAcc\%$} and certifies unsupported 9B guesses on unanswerable items.
+When models must answer specification questions, it yields no significant drop in unflagged errors on answerable items.
+Multi-user agents should store evidence per file and benchmark against full text, which beats span retrieval in \fullTextLead{} model--benchmark pairs.
 \end{abstract}
 
 \section{Introduction}
@@ -65,7 +68,7 @@ Store evidence under each file's permissions and benchmark against full text, wh
 
 \textbf{A joint answer can have fewer readers than any of its sources.} An engineer asks an agent whether a limit in a Python file agrees with a policy in a YAML file. A colleague can read the code but lacks access to the policy. What can the agent reuse for that colleague? This question arises whenever agents combine evidence from sources with different audiences \citep{lewis2020rag,tang2024multihoprag,costa2025fides}.
 
-Under \emph{strict intersection}, only readers authorized for every source may reuse the joint answer \citep{denning1976lattice}. MAP-Graph \citep{wang2026mapgraph} falls back to the writing agent when the intersection is empty. AkasicMEM \citep{akasicmem2026} allows sanctioned declassification (Eq.~2), and Collaborative Memory \citep{rezazadeh2025collabmem} checks agents and sources against authorized sets (Eq.~3). We study the strict rule without running these systems.
+Under \emph{strict intersection}, only readers authorized for every source may reuse the joint answer \citep{denning1976lattice}. MAP-Graph \citep{wang2026mapgraph} falls back to the writing agent when the intersection is empty. AkasicMEM \citep{akasicmem2026} allows sanctioned declassification, and Collaborative Memory \citep{rezazadeh2025collabmem} checks agents and sources against authorized sets. We study the strict rule without running these systems.
 
 The agent can reuse its work on the Python file if it stores each document's contribution separately. We call this approach \emph{Lazy-Meet Factoring} (LMF). Our open-source prototype, \textbf{LMF-CLP}, stores passages by document version. As in permission-filtered retrieval, it checks access to all requested sources before combining evidence at query time.
 
@@ -118,7 +121,7 @@ Let $M_2$ include the join work. We compare LMF preparation cost with building o
 LMF saves preparation work over tuple caching exactly when $\rho<\rho^*$. For example, if each file appears in two distinct tuples on average, joining must cost less than half as much per file as preparing it. Appendix~\ref{app:proofs} derives both ratios.
 
 \paragraph{What the savings cover.}
-Equation~\eqref{eq:m2} excludes decoding each answer. Sharing a cheap BM25 or syntax index saves little compute when $c_{\mathrm{doc}}\approx0$. For costly language model summaries or key--value prefills \citep{tessera2026ucsc}, the potential reuse factor before joins is $|P_{\mathrm{doc}}|/|D_{\mathrm{uniq}}|$.
+Observation~\ref{obs:breakeven} excludes decoding each answer. Sharing a cheap BM25 or syntax index saves little compute when $c_{\mathrm{doc}}\approx0$. For costly language model summaries or key--value prefills \citep{tessera2026ucsc}, the potential reuse factor before joins is $|P_{\mathrm{doc}}|/|D_{\mathrm{uniq}}|$.
 
 \paragraph{Authorization before cache access.}
 Callers may probe revoked, restricted or nonexistent identifiers to infer content or cache state \citep{wu2025promptpeek,song2024earlybird,gu2025cacheleak,kvprov2026}. We trust the server runtime, SHA-256 and the authorization provider. LMF sorts and deduplicates the requested files, then checks all of them without early exit before any cache lookup. It hides hit flags by default. Authorized callers can still observe timing differences.
@@ -259,7 +262,7 @@ Under the cold-cache assumptions of Section~\ref{sec:model}, the break-even cost
 The exception is 4B on specifications, where full text gets $\SaFourBFullAnsCorrCnt$ correct and spans get $\SaFourBClpNsAnsCorrCnt$. Tables~\ref{tab:suitea} and~\ref{tab:multihop} report all 11 v3 methods. Table~\ref{tab:v4_main} tests the revised dossier budgets in v4.
 
 \paragraph{Exploratory scope.}
-We designed v3 and v4 after seeing the 4-bit MLX v2 results. The v2 plan named \texttt{NoGate} versus \texttt{Mono-Lattice} as a focal test. Appendix~\ref{app:audit} separates the plan from later tests.
+We designed v3 and v4 after seeing the 4-bit MLX \citep{hannun2023mlx} v2 results. The v2 plan named \texttt{NoGate} versus \texttt{Mono-Lattice} as a focal test. Appendix~\ref{app:audit} separates the plan from later tests.
 
 We ran unquantized Qwen3.5-4B and 9B \citep{qwen35team2026} once each with greedy decoding in \texttt{bfloat16} on H100 GPUs. Unless stated otherwise, \emph{chunks} refers to \texttt{BM25-NoOverlap} and \emph{spans} to \texttt{NoSup}.
 
@@ -404,8 +407,9 @@ Across gated methods, accuracy on answerable news items falls to $\MhFourBFullGA
 \section{Related Work}
 \label{sec:related}
 
+\textbf{Prior work spans multi-user memory access control, context compression, and selective QA.}
+
 \paragraph{Governed multi-user memory and side channels.}
-\textbf{Memory systems differ in who can reuse a result.}
 FIDES applies Denning's lattice within sessions \citep{denning1976lattice,costa2025fides}. For reuse across users, Section~\ref{sec:intro} contrasts provenance checks in Collaborative Memory, the writer fallback in MAP-Graph and sanctioned declassification in AkasicMEM. PACMI and CoAgent study invalidation and concurrency \citep{pacmi2026,coagent2026}. The timing attacks in Section~\ref{sec:model} motivate cross-tenant cache isolation \citep{chu2025safekv,pennas2026cachesolidarity,wu2026cacheprune,addagada2026kvgov,tessera2026ucsc}.
 
 \paragraph{Retrieval, summarization, and selective QA.}
@@ -425,7 +429,7 @@ Both models answer all stale-claim questions correctly with spans alone. Closed-
 \label{sec:limitations}
 
 \paragraph{Ownership proxies.}
-\textbf{Review rosters are proxies for subsystem boundaries.}
+Review rosters are proxies for subsystem boundaries.
 We do not observe enterprise read permissions. We apply a December 2026 snapshot to historical PRs, fetch at most 40 paths and evaluate up to 15. Some Envoy rosters rely on keywords. Empty intersections imply no eligible caller, so they cannot measure wasted cache work. Flat permissions resemble the single-team control until a request includes restricted files.
 
 \paragraph{Caching economics and dossier budgets.}
