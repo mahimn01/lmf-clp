@@ -49,11 +49,13 @@
 \maketitle
 
 \begin{abstract}
-Using review rosters as proxies for source access lists in \tracePRs{} merged pull requests, we find that strict intersection often leaves multi-file agent memory without a reader under disjoint leaf \texttt{CODEOWNERS} rules but rarely under Prow \texttt{OWNERS}---in \texttt{kubernetes}, files inherit a shared \kEightCommonSubtree-person roster within subtrees and seldom rely on root \texttt{/OWNERS}.
-In exploratory MultiHop-RAG tests with the relevant articles supplied, per-document retrieval without language-model preprocessing outperforms compact multi-file summaries on Qwen3.5-4B and 9B and untruncated summaries on 9B (inconclusive on 4B).
-Changing the summary writer preserves most of the 9B gain on comparison questions, but the overall gain loses significance across \mhNumComponents{} clusters of questions sharing articles, and full text beats span retrieval in \fullTextLead{} model--benchmark pairs.
-Asking a language model to flag outdated claims yields no measurable gain where retrieval already scores perfectly, while closed-book news rankings hinge on permission to abstain and which answer aliases the grader accepts.
-Deterministic citation and arithmetic checks yield no significant drop in unflagged errors on answerable questions when models must respond, show overall gains that depend on refusal wording, falsely certify 9B's unsupported values on unanswerable questions, and cut free-form news accuracy to $\MhFourBFullGAcc\%$--$\MhNineBClpAcc\%$.
+Requiring access to every source can leave an agent's multi-file memory with no eligible readers.
+We replay \tracePRs{} merged multi-file pull requests across \the\numexpr\tracePRs/\prsPerRepo\relax{} repositories with review rosters as proxy access lists, then explore how Qwen3.5-4B/9B answer multi-document questions using per-file storage (Lazy-Meet Factoring), summaries, full text and verification.
+Under disjoint leaf \texttt{CODEOWNERS} rules, up to $\rpVllmEmptyMeet\%$ of requests lack a common reader, versus \mbox{$\leq\rpKubeEmptyMeet\%$} under Prow \texttt{OWNERS}, where \texttt{kubernetes} files inherit a shared \kEightCommonSubtree-person roster within subtrees, rarely reaching \texttt{/OWNERS}.
+Given relevant MultiHop-RAG articles, per-file retrieval without language-model preprocessing beats compact joint summaries on both models and untruncated ones on 9B (4B inconclusive), though that gain loses significance across \mhNumComponents{} shared-article clusters.
+Models gain nothing by flagging stale claims where retrieval scores perfectly, while abstention rules and answer aliases shape closed-book news rankings and refusal wording shapes verification gains.
+Deterministic citation and arithmetic checks cut news accuracy to \mbox{$\MhFourBFullGAcc\%$--$\MhNineBClpAcc\%$} and, when models must answer, certify 9B guesses on unanswerable questions without significantly reducing unflagged errors on answerable ones.
+Store evidence under each file's permissions and benchmark against full text, which beats span retrieval in \fullTextLead{} model--benchmark pairs.
 \end{abstract}
 
 \section{Introduction}
