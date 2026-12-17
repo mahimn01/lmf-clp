@@ -51,8 +51,10 @@
 \begin{abstract}
 Requiring access to every source can leave an agent's multi-file memory with no eligible readers.
 We replay \tracePRs{} merged multi-file pull requests across \the\numexpr\tracePRs/\prsPerRepo\relax{} repositories with review rosters as proxy access lists, then explore how Qwen3.5-4B/9B answer multi-document questions using per-file storage (Lazy-Meet Factoring), summaries, full text and verification.
+
 Under disjoint leaf \texttt{CODEOWNERS} rules, up to $\rpVllmEmptyMeet\%$ of requests lack a common reader, versus \mbox{$\leq\rpKubeEmptyMeet\%$} under Prow \texttt{OWNERS}, where \texttt{kubernetes} files inherit a shared \kEightCommonSubtree-person roster within subtrees, rarely reaching \texttt{/OWNERS}.
 Given relevant MultiHop-RAG articles, per-file retrieval without language-model preprocessing beats compact joint summaries on both models and untruncated ones on 9B (4B inconclusive), though that gain loses significance across \mhNumComponents{} shared-article clusters.
+
 Models gain nothing by flagging stale claims where retrieval scores perfectly, while abstention rules and answer aliases shape closed-book news rankings and refusal wording shapes verification gains.
 Deterministic citation and arithmetic checks cut news accuracy to \mbox{$\MhFourBFullGAcc\%$--$\MhNineBClpAcc\%$} and, when models must answer, certify 9B guesses on unanswerable questions without significantly reducing unflagged errors on answerable ones.
 Store evidence under each file's permissions and benchmark against full text, which beats span retrieval in \fullTextLead{} model--benchmark pairs.
@@ -61,26 +63,47 @@ Store evidence under each file's permissions and benchmark against full text, wh
 \section{Introduction}
 \label{sec:intro}
 
-An engineer asks an agent whether a limit in a Python file agrees with a policy in a YAML file. A colleague can read the code but lacks access to the policy. What can the agent reuse for that colleague? This question arises whenever agents combine evidence from sources with different audiences \citep{lewis2020rag,tang2024multihoprag,costa2025fides}.
+\textbf{A joint answer can have fewer readers than any of its sources.} An engineer asks an agent whether a limit in a Python file agrees with a policy in a YAML file. A colleague can read the code but lacks access to the policy. What can the agent reuse for that colleague? This question arises whenever agents combine evidence from sources with different audiences \citep{lewis2020rag,tang2024multihoprag,costa2025fides}.
 
 Under \emph{strict intersection}, only readers authorized for every source may reuse the joint answer \citep{denning1976lattice}. MAP-Graph \citep{wang2026mapgraph} falls back to the writing agent when the intersection is empty. AkasicMEM \citep{akasicmem2026} allows sanctioned declassification (Eq.~2), and Collaborative Memory \citep{rezazadeh2025collabmem} checks agents and sources against authorized sets (Eq.~3). We study the strict rule without running these systems.
 
 The agent can reuse its work on the Python file if it stores each document's contribution separately. We call this approach \emph{Lazy-Meet Factoring} (LMF). Our open-source prototype, \textbf{LMF-CLP}, stores passages by document version. As in permission-filtered retrieval, it checks access to all requested sources before combining evidence at query time.
-\begin{itemize}[leftmargin=1.1em,itemsep=0.02em,topsep=0.05em]
-  \item \textbf{Who can reuse a joint memory?} We replay \tracePRs{} merged multi-file pull requests (PRs) across six repositories (Section~\ref{sec:exp1}). Review rosters approximate subsystem boundaries and do not measure read permissions. Under GitHub's last matching \texttt{CODEOWNERS} rule, no reviewer covers every file in $\rpEnvEmptyMeet\%$ of PRs in \texttt{envoy} and $\rpVllmEmptyMeet\%$ in \texttt{vllm}, compared with $\rpAirEmptyMeet\%$ in \texttt{airflow}. Prow \texttt{OWNERS} inherits reviewers from parent directories. In \texttt{kubernetes}, a \kEightCommonSubtree-person roster spans the largest subtrees. Removing the root roster leaves \kEightEmptyRootUnchanged{} of \prsPerRepo{} intersections unchanged.
-  \item \textbf{What evidence should the agent keep?} We compare retrieving chunks or structured text spans from individual files with writing a joint summary, or \emph{dossier}, for each file set (Section~\ref{sec:exp2}). Neither retrieval method uses a language model during indexing. Our exploratory tests cover synthetic specifications and MultiHop-RAG news questions. Given the relevant articles, Qwen3.5-9B correctly answers \MhNineBBmNoAnsCorrCnt{} and \MhNineBClpNsAnsCorrCnt{} of \newsAnswerables{} answerable news questions with chunks and spans, respectively, versus \vFourNineBMonoUC{} with untruncated dossiers. Both gains survive correction for the paired retrieval--dossier tests but lose significance across the \mhNumComponents{} clusters linked by shared articles. The Qwen3.5-4B comparison is inconclusive. Retrieval beats compact dossiers on both models, yet full text outperforms span retrieval in \fullTextLead{} model--benchmark pairs.
-  \item \textbf{How sensitive are the results?} Flagging superseded statements adds no measurable gain where span retrieval already scores perfectly. Without articles, 9B accuracy on answerable news questions rises from $\MhNineBNoCtxAbAcc\%$ to $\MhNineBNoCtxAcc\%$ when we require an answer. Crediting answer aliases turns the apparent lead over span retrieval into a tie. When models must answer specification questions, checking citations and arithmetic does not significantly reduce unflagged errors on answerable items. Counting ``not mentioned'' as a refusal removes the significant reductions in total errors. The checks also accept unsupported values from 9B and sharply reduce news accuracy.
+
+\begin{itemize}[leftmargin=1.1em,itemsep=0.30em,topsep=0.25em]
+  \item \textbf{Who can reuse a joint memory?} We replay \tracePRs{} merged multi-file pull requests (PRs) across six repositories (Section~\ref{sec:exp1}). Review rosters approximate subsystem boundaries and do not measure read permissions.
+
+  Under GitHub's last matching \texttt{CODEOWNERS} rule, no reviewer covers every file in $\rpEnvEmptyMeet\%$ of PRs in \texttt{envoy} and $\rpVllmEmptyMeet\%$ in \texttt{vllm}, compared with $\rpAirEmptyMeet\%$ in \texttt{airflow}. Prow \texttt{OWNERS} inherits reviewers from parent directories. In \texttt{kubernetes}, a \kEightCommonSubtree-person roster spans the largest subtrees. Removing the root roster leaves \kEightEmptyRootUnchanged{} of \prsPerRepo{} intersections unchanged.
+
+  \item \textbf{What evidence should the agent keep?} We compare retrieving chunks or structured text spans from individual files with writing a joint summary, or \emph{dossier}, for each file set (Section~\ref{sec:exp2}). Neither retrieval method uses a language model during indexing. Our exploratory tests cover synthetic specifications and MultiHop-RAG news questions.
+
+  Given the relevant articles, Qwen3.5-9B correctly answers \MhNineBBmNoAnsCorrCnt{} and \MhNineBClpNsAnsCorrCnt{} of \newsAnswerables{} answerable news questions with chunks and spans, respectively, versus \vFourNineBMonoUC{} with untruncated dossiers. Both gains survive correction for the paired retrieval--dossier tests but lose significance across the \mhNumComponents{} clusters linked by shared articles. The Qwen3.5-4B comparison is inconclusive. Retrieval beats compact dossiers on both models, yet full text outperforms span retrieval in \fullTextLead{} model--benchmark pairs.
+
+  \item \textbf{How sensitive are the results?} Flagging superseded statements adds no measurable gain where span retrieval already scores perfectly. Without articles, 9B accuracy on answerable news questions rises from $\MhNineBNoCtxAbAcc\%$ to $\MhNineBNoCtxAcc\%$ when we require an answer. Crediting answer aliases turns the apparent lead over span retrieval into a tie.
+
+  When models must answer specification questions, checking citations and arithmetic does not significantly reduce unflagged errors on answerable items. Counting ``not mentioned'' as a refusal removes the significant reductions in total errors. The checks also accept unsupported values from 9B and sharply reduce news accuracy.
 \end{itemize}
 
-\section{Governance Model, Join-Cost Break-Even, and Scoped Leases}
+\section{Who Can Reuse Evidence, and at What Cost?}
 \label{sec:model}
 
-\paragraph{Setup and threat model.}
-Let $\mathcal{P}$ be users, $\mathcal{G}$ groups with $\mathrm{Members}_t : \mathcal{G} \to 2^{\mathcal{P}}$, and $\mathcal{D}$ versioned documents with content $X(d, v_t(d))$ and reader audience $\mathrm{Aud}_t(d) = \bigcup_{g \in \mathrm{ACL}_t(d)} \mathrm{Members}_t(g)$. Any derived artifact $A = f(X(d_1, v_1), \dots, X(d_k, v_k))$ is sound only for $\bigcap_{i=1}^k \mathrm{Aud}_t(d_i)$ \citep{denning1976lattice}. LMF never widens $k$-file read entitlement---callers querying $T = (d_1, \dots, d_k)$ must still lie in $\bigcap_{d \in T} \mathrm{Aud}_t(d)$---but widens the \emph{cache audience of per-file artifacts} (ledgers, summaries, embeddings, KV caches): users entitled to $\{d_1, d_2\}$ and $\{d_1, d_3\}$ both reuse $d_1$ even if $\mathrm{Aud}_t(d_1)\cap\mathrm{Aud}_t(d_2)\cap\mathrm{Aud}_t(d_3) = \emptyset$. The auth provider tracks epoch counters $(e_t(p), e_t(d))$. Curious callers may probe unauthorized, revoked, or nonexistent IDs to infer content or cache state \citep{wu2025promptpeek,song2024earlybird,gu2025cacheleak,kvprov2026}; server runtime, SHA-256, and auth provider are trusted, with stale reads bounded by lease TTL $\tau_{\mathrm{lease}} > 0$.
+\textbf{Per-file storage can widen reuse without widening access to a joint answer.}
+Suppose one engineer can read files $d_1$ and $d_2$, and another can read $d_1$ and $d_3$. Both can reuse the same passage from $d_1$ even if nobody may read all three files. The same principle applies to ledgers, summaries, embeddings and key--value caches.
 
-\begin{observation}[Narrow Work and Join-Cost Break-Even]
+\paragraph{Access rule.}
+At time $t$, each group $g\in\mathcal G$ has members $\mathrm{Members}_t(g)\subseteq\mathcal P$, the set of users. For a versioned document $d\in\mathcal D$, its access list determines its readers,
+\[
+  \mathrm{Aud}_t(d)=\bigcup_{g\in\mathrm{ACL}_t(d)}\mathrm{Members}_t(g).
+\]
+A user may read a result derived from a tuple $T$ of documents only if they belong to $\bigcap_{d\in T}\mathrm{Aud}_t(d)$ \citep{denning1976lattice}. LMF applies this rule at every join.
+
+\paragraph{What counts as narrow work?}
+Count each file in a query as one slot, including repeats across queries. Let $M_1$ be the fraction of slots whose file has at most $\tau$ readers. Let $M_{\mathrm{mono}}$ be the fraction using the joint audience instead. Intersecting audiences can only shrink them, so $M_{\mathrm{mono}}\ge M_1$. At $\tau=0$, $M_{\mathrm{mono}}$ measures work with no common reader.
+
+\begin{observation}[When factoring saves work]
 \label{obs:breakeven}
-Over queries $Q = \{(p_j, T_j)\}_{j=1}^N$ ($|T_j| \ge 2$, repeated query slots $V = \sum_j |T_j|$), let $M_1(\tau) = \frac{1}{V} \sum_j \sum_{d \in T_j} \mathbb{I}[|\mathrm{Aud}(d)| \le \tau]$ and $M_{\mathrm{mono}}(\tau) = \frac{1}{V} \sum_j |T_j| \, \mathbb{I}[|\bigcap_{d \in T_j} \mathrm{Aud}(d)| \le \tau] \ge M_1(\tau)$. Under cold-cache deduplicated builds with fixed versions, if building one per-file artifact costs $c_{\mathrm{doc}} > 0$ and joining $k$ artifacts costs $\rho c_{\mathrm{doc}} k$ ($\rho \ge 0$), then across distinct tuples $\mathcal{T}$ with $D_{\mathrm{uniq}} = \bigcup_{T \in \mathcal{T}} T$, $V_{\mathcal{T}} = \sum_{T \in \mathcal{T}} |T|$, mean tuple-multiplicity $\overline{m}_{\mathrm{doc}} = V_{\mathcal{T}}/|D_{\mathrm{uniq}}|$, and $|P_{\mathrm{doc}}|$ unique entitled $(p,d)$ pairs (Appendix~\ref{app:proofs}):
+Start with an empty cache and fixed versions. Build each distinct artifact once. Preparing one document costs $c_{\mathrm{doc}}>0$. Joining $k$ files costs $\rho k c_{\mathrm{doc}}$, with $\rho\ge0$. Let $\overline m_{\mathrm{doc}}$ be the mean number of distinct tuples that use a document.
+
+Let $M_2$ include the join work. We compare LMF preparation cost with building once per tuple, $W_{\mathrm{Mono}}$, or once per authorized user--file pair, $W_{\mathrm{Iso}}$. Across distinct tuples, let $V_{\mathcal T}$ count slots, $D_{\mathrm{uniq}}$ collect unique files and $P_{\mathrm{doc}}$ collect unique authorized pairs.
 \begin{gather}
 \label{eq:m2}
   M_2(\rho) = \tfrac{M_1 + \rho M_{\mathrm{mono}}}{1 + \rho},\;
@@ -92,35 +115,59 @@ Over queries $Q = \{(p_j, T_j)\}_{j=1}^N$ ($|T_j| \ge 2$, repeated query slots $
 \end{gather}
 \end{observation}
 
-\paragraph{Economic scope and pre-cache leases.}
-LMF reduces cold-cache preparation work vs.\ tuple synthesis iff $\rho < \rho^*$. Equation~\eqref{eq:m2} covers cacheable ingestion/join preparation only, not per-query decoding: when $c_{\mathrm{doc}} \approx 0$ (BM25/AST indexing), cross-user caching saves negligible compute; when $c_{\mathrm{doc}}$ invokes an LLM summary pass or KV prefill \citep{tessera2026ucsc}, sharing scales with $|P_{\mathrm{doc}}|/|D_{\mathrm{uniq}}|$. On each read, LMF deduplicates/sorts $D$ and authorizes \emph{all} $d \in D$ without early exit before touching caches, hiding hit flags by default (\texttt{expose\_cache\_status=False}; hiding flags does not mask execution-time differences from \emph{authorized} callers). Scoped $(p, d)$ leases storing $(e_{t_0}(p), e_{t_0}(d))$---a local analogue of Zanzibar tokens \citep{pang2019zanzibar}---renew $\chScopedPct\%$ of entitled leases in $O(1)$ under 10k-user churn vs.\ $\chGlobalPct\%$ by construction for a global epoch (Appendix~\ref{app:micro}).
+LMF saves preparation work over tuple caching exactly when $\rho<\rho^*$. For example, if each file appears in two distinct tuples on average, joining must cost less than half as much per file as preparing it. Appendix~\ref{app:proofs} derives both ratios.
 
-\section{Representations and 11-Arm Ablation Design}
+\paragraph{What the savings cover.}
+Equation~\eqref{eq:m2} excludes decoding each answer. Sharing a cheap BM25 or syntax index saves little compute when $c_{\mathrm{doc}}\approx0$. For costly language model summaries or key--value prefills \citep{tessera2026ucsc}, the potential reuse factor before joins is $|P_{\mathrm{doc}}|/|D_{\mathrm{uniq}}|$.
+
+\paragraph{Authorization before cache access.}
+Callers may probe revoked, restricted or nonexistent identifiers to infer content or cache state \citep{wu2025promptpeek,song2024earlybird,gu2025cacheleak,kvprov2026}. We trust the server runtime, SHA-256 and the authorization provider. LMF sorts and deduplicates the requested files, then checks all of them without early exit before any cache lookup. It hides hit flags by default. Authorized callers can still observe timing differences.
+
+\paragraph{Revocation.}
+A lease records the user and document epoch counters at approval time, a local analogue of Zanzibar tokens \citep{pang2019zanzibar}. Its lifetime $\tau_{\mathrm{lease}}>0$ bounds stale reads. Under simulated churn among 10,000 users, scoped counters let us renew $\chScopedPct\%$ of eligible leases in constant time. A global epoch permits $\chGlobalPct\%$ by construction. Appendix~\ref{app:micro} reports the timing and revocation tests.
+
+\section{How the 11 Methods Use Evidence}
 \label{sec:arch}
 
-We compare answering without documents, reading full text, summarizing files jointly or separately, and retrieving passages. We call indexing \emph{zero-ingestion} when it uses no language-model tokens. The main experiment (v3) and the follow-up on news (v4) are exploratory extensions of an earlier study (v2, Appendix~\ref{app:audit}).
+\textbf{We vary what the reader sees and whether a verifier checks its answer.}
+Our main experiment, v3, and its news follow-up, v4, are exploratory extensions of v2. \emph{Zero ingestion} means indexing uses no language model tokens. It still costs CPU time.
 
-The four extractive methods share Okapi BM25 ($k_1 = 1.5, b = 0.75$) \citep{robertson2009bm25}, index identical \texttt{[doc\_id + span text]} strings (excluding AST symbol names; stop-words include \texttt{current}, \texttt{currently}, \texttt{value}, \texttt{setting}, \texttt{configured}), and pack to a \emph{soft nearest-size target} $B$ ($1{,}400$ chars on Suite A, exceeded on $59/150$ \texttt{BM25-NoOverlap} and $80/150$ \texttt{NoSup} queries up to $1{,}880$/$1{,}584$ chars; $4{,}800$ on news, exceeded on $77/160$ queries up to $5{,}341$/$5{,}266$ chars):
-\begin{enumerate}[leftmargin=1.2em,itemsep=0.01em,topsep=0.04em]
-  \item \textbf{\texttt{No-Context} / \texttt{-AllowAbstain}:} Question only, must answer (\texttt{FINAL:}) vs.\ permitting \texttt{FINAL: UNANSWERABLE}.
-  \item \textbf{\texttt{Isolated-Full} / \texttt{+Gate}:} Raw entitled documents in $T$, plain vs.\ deterministic verifier gate.
-  \item \textbf{\texttt{Mono-Lattice}:} Tuple-scoped dossier stand-in (not MAP-Graph/AkasicMEM), synthesized once per tuple $T$ with larger-than-retrieval targets ($240$--$300$ words, cap $450$ on specs; $900$--$1{,}000$ words, cap $1{,}400$ on news; re-tested untruncated and compact in v4).
-  \item \textbf{\texttt{LMF-Summary}:} Per-document summaries ($110$--$130$ words, cap $220$ on specs; $240$--$280$ words, cap $420$ on news). In v3, \texttt{LMF-Summary} and \texttt{Mono-Lattice} differed in prompt, format, clipping ($10\text{k}$ vs.\ $32\text{k}/k$, clipping $9/79$ articles and $10/116$ tuples), and budget pressure; v4 uses aligned bullet instructions, zero clipping, raised caps ($3{,}000/1{,}200$), and a common reader wrapper (concatenated summaries add $\sim\!60.5$ chars of headings; \texttt{Mono-Lattice-Short} targets $350$--$450$ words total with comparative guidance).
-  \item \textbf{\texttt{LMF-BM25} / \texttt{-NoOverlap}:} Zero-ingestion 3-segment chunks ($420$-char target/segment + title; single long sentences remain intact, $7$/$6$ lines $>420$ up to $689$ in \texttt{news\_0062.txt}; maxima $791$/$933$ specs, $1{,}397$/$1{,}372$ news, $9.1\%$--$9.8\%$ $> 1{,}100$), overlapping vs.\ non-overlapping, BM25-packed to $B$.
-  \item \textbf{\texttt{LMF-CLP-NoSup} / \texttt{-NoGate} / \texttt{LMF-CLP}:} Zero-ingestion Merkle span ledgers \citep{merkle1987digital} (Python AST, YAML keys, title-prefixed prose) BM25-packed to $B$; \texttt{-NoGate} adds per-prose LLM supersession (\texttt{MD\_SUPERSESSION\_SYS}, cap $80$; guard discards empty \texttt{active} lists); \texttt{LMF-CLP} adds \texttt{+Gate}, verifying JSON outputs (\texttt{status}, \texttt{citations}, \texttt{op}, \texttt{expr}, \texttt{answer}) for non-superseded spans, verbatim cleaned quotes ($\ge \min(8, \mathrm{len})$ normalized chars in cited \texttt{@id} spans), explicit backtick targets, token witnesses, Boolean consistency, and arbitrary-arity decimal AST evaluation of \texttt{expr} (alongside a numeric fallback combining 2--4 distinct quoted operands and absolute values, which also runs when \texttt{expr} is present---checking lexical/arithmetic closure, \emph{not} semantic entailment).
+\begin{enumerate}[leftmargin=1.3em,itemsep=0.2em,topsep=0.3em]
+  \item \textbf{Question only.} \texttt{No-Context} requires an answer. The \texttt{-AllowAbstain} variant lets the same model decline.
+
+  \item \textbf{Full text.} \texttt{Isolated-Full} supplies every authorized document in the tuple. Its \texttt{+Gate} variant checks the model's citations and calculations.
+
+  \item \textbf{One joint summary.} \texttt{Mono-Lattice} writes one dossier per tuple. It models joint storage without implementing MAP-Graph or AkasicMEM.
+
+  \item \textbf{One summary per file.} \texttt{LMF-Summary} concatenates notes written independently. In v3 the two summary methods differ in prompts, clipping and budgets. In v4 we align instructions, remove clipping and also test a compact dossier.
+
+  \item \textbf{Chunks.} \texttt{LMF-BM25} retrieves overlapping groups of three text segments. The \texttt{-NoOverlap} variant uses disjoint groups. Both use zero ingestion.
+
+  \item \textbf{Structured spans.} \texttt{LMF-CLP-NoSup} indexes Python syntax, YAML keys and prose in a Merkle ledger \citep{merkle1987digital} with zero ingestion. \texttt{-NoGate} adds a model pass to flag outdated claims. \texttt{LMF-CLP} also verifies the reader's answer.
 \end{enumerate}
 
-\paragraph{Decode caps, retries, and code.}
-Suite A uses uniform \texttt{max\_tokens=512} per attempt in allowed and forced modes (relaxing v2's $210$ cap; Appendix~\ref{app:audit}). News uses $128$ (plain) and $384$ (gated JSON, allowed only). Plain arms take 0 retries; gated arms allow 1 repair pass ($7$--$11$ retries/arm on allowed specs; $45$/$38$ on 4B and $31$/$22$ on 9B forced specs for \texttt{Full+Gate}/\texttt{LMF-CLP}; $29$--$94$ on news). Core code (\srcCoreLines{} lines across 6 implementation modules) passes 9 unit tests in \texttt{tests/test\_invariants.py}.
+\paragraph{Matching the retrieval budget.}
+The four ungated retrieval methods use the same Okapi BM25 scorer on document IDs and passage text \citep{robertson2009bm25}. Each packs passages as close as possible to a target $B$ of 1,400 characters for specifications or 4,800 for news. Keeping a passage intact can take the context over budget.
+
+\paragraph{Checking an answer.}
+The gate checks quoted text, named targets and arithmetic. Plain readers get one attempt. Gated readers may try one repair. After a failed repair, the system abstains if permitted and otherwise flags the guess. Appendix~\ref{app:protocol} details the packing rules, prompt instructions, token caps, retries and checks.
 
 \section{Empirical Evaluation}
 \label{sec:eval}
 
-\subsection{Ownership Collapse Across Native \texttt{CODEOWNERS} and Prow \texttt{OWNERS}}
+\textbf{Reuse depends on both who can read a result and how much evidence it preserves.}
+The replay measures who can share an answer. The QA experiments measure what the model can recover from the evidence.
+
+\subsection{When Do Files Share a Reviewer?}
 \label{sec:exp1}
 
-\paragraph{Six-repository trace methodology.}
-We replay 720 merged multi-file PRs (120/repo by last-updated order; the GraphQL fetch caps each PR at 40 paths and 15 reviews---$35$ PRs hit $40$ paths, $100$ exceed $15$---and evaluation uses $k \le 15$ sorted paths/PR; merge spans from 2 days on \texttt{vllm} [\rpVllmDateMin{}--\rpVllmDateMax{}] to $>3$ years on \texttt{kubernetes} [\rpKubeDateMin{}--\rpKubeDateMax{}], against December 2026 ownership files; Appendix~\ref{app:proofs}). Review rosters proxy subsystem boundaries, not read ACLs \citep{bird2011ownership}; under strict intersection, an empty meet also means no authorized full-tuple requester exists (a real service would reject such requests rather than build a dossier). We evaluate native GitHub \texttt{CODEOWNERS} (last match wins, no ancestor inheritance; unmatched paths fall back to maintainer lists, with Envoy teams partially keyword-parsed) on \texttt{vllm} ($\rpVllmExpCov\%$ pre-15-path / $\rpVllmEvalCov\%$ evaluated explicit coverage), \texttt{envoy} ($\rpEnvExpCov\%$/$\rpEnvEvalCov\%$), and \texttt{airflow} ($\rpAirExpCov\%$/$\rpAirEvalCov\%$), vs.\ Prow \texttt{OWNERS} (ancestor inheritance unless \texttt{no\_parent\_owners: true}) on \texttt{kubernetes}, \texttt{cluster-api}, and single-team control \texttt{knative/serving}.
+\textbf{Disjoint local rosters often leave no common reviewer, while shared subtree rosters preserve overlap.}
+Review rosters approximate subsystem boundaries \citep{bird2011ownership}. They do not measure enterprise read permissions. An empty intersection leaves no eligible requester for the whole tuple. A service enforcing the rule would reject the request before building a dossier.
+
+\paragraph{Replay.}
+We select \prsPerRepo{} merged multi-file PRs per repository in last-updated order. We apply December 2026 ownership files to at most 15 sorted paths per PR. The merge dates span two days in \texttt{vllm} and over three years in \texttt{kubernetes}. Appendix~\ref{app:proofs} gives the fetch limits, coverage and dates.
+
+GitHub \texttt{CODEOWNERS} uses the last matching pattern without ancestor inheritance. We use maintainer lists for unmatched paths and parse some Envoy teams by keyword. Prow \texttt{OWNERS} inherits ancestor rosters unless a directory stops the walk. We test Prow on \texttt{kubernetes}, \texttt{cluster-api} and the single-team control \texttt{knative/serving}.
 
 \begin{table*}[t]
   \centering
@@ -138,24 +185,33 @@ We replay 720 merged multi-file PRs (120/repo by last-updated order; the GraphQL
     \texttt{knative/serving} (Prow, 1-team ctrl)     & $\rpKnatMeanK$ & $\rpKnatMedDoc \to \rpKnatMedMeet$ & $\rpKnatRMin\%$ & $\rpKnatEmptyMeet\%$ / $\rpKnatEmptyW\%$ & $\rpKnatMonoW\%$ / $\rpKnatMOne\%$ & $\rpKnatRhoStarPct\%$ \\
     \bottomrule
   \end{tabular}
-  \caption{Native ownership collapse across 720 merged multi-file PRs (120/repo). \emph{Ret.\ $R_{\mathrm{min}}$}: arity-weighted $|\bigcap_{d \in T}\mathrm{Aud}(d)|/\min_{d \in T}|\mathrm{Aud}(d)|$ ($100\%$ for LMF at $\rho{=}0$). \emph{Empty (PR / Wgt.)}: threshold-free $\tau{=}0$ share. $\rho^* = 1 - 1/\overline{m}_{\mathrm{doc}}$ is the join-cost break-even (Eq.~\ref{eq:breakeven}). Counterfactual inheritance flips, file counts, actor inclusion, and bot filtering appear in Appendix Table~\ref{tab:exp1_cf}.}
+  \caption{\textbf{The share of PRs with no common reviewer ranges from zero to $\rpVllmEmptyMeet\%$.} Each repository contributes \prsPerRepo{} of \tracePRs{} PRs. Medians compare file and joint audiences. Empty gives the share with no common reviewer, first by PR and then weighted by file count. Retention $R_{\mathrm{min}}$ averages $|\bigcap_{d\in T}\mathrm{Aud}(d)|/\min_{d\in T}|\mathrm{Aud}(d)|$ with the same file weighting. LMF retains $100\%$ at $\rho=0$. Equation~\eqref{eq:breakeven} gives the break-even join cost $\rho^*$. Table~\ref{tab:exp1_cf} tests alternative rules.}
   \label{tab:exp1}
 \end{table*}
 
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/fig1_acl_sharing_v3.pdf}
-  \caption{Ownership traces across 720 merged multi-file PRs: (a) exact integer step-function CDF of native tuple-intersection audiences over $\tau \in [0, 30]$; (b) cutoff-free relative retention $R_{\mathrm{min}}$ and native-only empty-meet work ($\tau{=}0$) under native rules vs.\ counterfactual inheritance flips (pattern-union for \texttt{CODEOWNERS}; leaf-only for Prow; single-team control \texttt{knative} at $100\%$/$0\%$ omitted for space).}
+  \caption{\textbf{Shared subtree rosters account for the jump at five reviewers in \texttt{kubernetes}.} Panel~a shows the exact share of file slots with at most $\tau$ common reviewers at each integer from 0 to 30 across \tracePRs{} PRs. Panel~b compares native retention with taking the union of matching \texttt{CODEOWNERS} rules or keeping only Prow leaf rosters. Red bars show empty intersections under native rules only. We omit the single-team control from panel~b for space. It retains $100\%$ with $0\%$ empty.}
   \label{fig:exp1}
 \end{figure*}
 
-\paragraph{Threshold-free collapse and the \texttt{kubernetes} mechanism.}
-Table~\ref{tab:exp1} and Figure~\ref{fig:exp1} show three results (full counterfactuals in Appendix Table~\ref{tab:exp1_cf}):
-\begin{enumerate}[leftmargin=1.2em,itemsep=0.03em,topsep=0.06em]
-  \item \textbf{Disjoint leaf \texttt{CODEOWNERS} collapses tuple reuse.} On \texttt{vllm} and \texttt{envoy}, last-match rules produce empty intersections on $\rpVllmEmptyMeet\%$ and $\rpEnvEmptyMeet\%$ of PRs ($\rpVllmEmptyW\%$ and $\rpEnvEmptyW\%$ arity-weighted), retaining only $R_{\mathrm{min}} = \rpVllmRMin\%$ and $\rpEnvRMin\%$. By contrast, \texttt{airflow} retains $R_{\mathrm{min}} = \rpAirRMin\%$ ($\rpAirEmptyMeet\%$ empty)---exceeding \texttt{kubernetes} ($\rpKubeRMin\%$)---showing collapse is driven by fine-grained disjoint leaf rosters rather than file format alone. LMF breaks even on cold preparation work at $\rho^* = \rpAirRhoStarPct\%$--$\rpCapiRhoStarPct\%$ and saves work for $\rho < \rho^*$.
-  \item \textbf{Subtree-root rosters, not root \texttt{/OWNERS}, sustain \texttt{kubernetes}.} Native Prow holds \texttt{kubernetes} empty meets to $\rpKubeEmptyMeet\%$ and $\tau{\le}3$ narrow work to $\rpKubeMonoW\%$. Only $\kEightRootSlots/\kEightTotalSlots$ ($\kEightRootPct\%$) of file slots reach \texttt{/OWNERS}, as \texttt{no\_parent\_owners: true} halts walks at \texttt{pkg/OWNERS} ($\kEightPkgStops$), \texttt{staging/OWNERS} ($\kEightStgStops$), and \texttt{test/OWNERS} ($\kEightTestStops$); emptying root leaves $\kEightEmptyRootUnchanged/120$ PRs unchanged ($\kEightEmptyRootChanged$ affected PRs covering $16$ root-reaching slots across $3$ distinct paths: \texttt{go.mod}, \texttt{go.sum}, \texttt{go.work.sum}). Instead, the five largest subtrees share a $\kEightCommonSubtree$-person roster (exact \texttt{pkg}/\texttt{cmd} roster, equal to the meet in $9/120$ PRs and contained in $101/120$, accounting directly for $102/171$ slots added between $\tau{\le}3$ and $\tau{\le}5$), driving the CDF jump from $\rpKubeMonoW\%$ to $\rpKubeCdfFive\%$. Leaf-only Prow drops \texttt{kubernetes} $R_{\mathrm{min}}$ to $\rpKubeLeafRMin\%$ ($\rpKubeLeafEmptyMeet\%$ empty), while pattern-union \texttt{CODEOWNERS} without a root group leaves \texttt{vllm}/\texttt{envoy} collapsed ($R_{\mathrm{min}} = \rpVllmPatRMin\%$--$\rpEnvPatRMin\%$).
-  \item \textbf{Proxy calibration and bot sensitivity.} Actual PR authors fall inside the modeled intersection in $\rpVllmAuthInMeet\%$--$\rpCapiAuthInMeet\%$ of PRs and reviewers in $\rpKnatRevInMeet\%$--$\rpAirRevInMeet\%$ (review rosters are stricter than read ACLs). Dropping bot PRs shifts $R_{\mathrm{min}}$ by $\le \rpMaxBotDeltaRMin$ pts across all six repos.
-\end{enumerate}
+\paragraph{The same rule can give very different results.}
+With last-match rules, $\rpVllmEmptyMeet\%$ of PRs in \texttt{vllm} and $\rpEnvEmptyMeet\%$ in \texttt{envoy} lack a common reviewer. In \texttt{airflow} only $\rpAirEmptyMeet\%$ do. Table~\ref{tab:exp1} measures retention relative to the smallest roster in each PR. Even with last-match rules, \texttt{airflow} retains more than \texttt{kubernetes}.
+
+\paragraph{Shared subtrees sustain overlap.}
+The rosters of the five largest \texttt{kubernetes} subtrees have \kEightCommonSubtree{} people in common. Only $\kEightRootPct\%$ of file slots reach the repository's \texttt{/OWNERS} file. Emptying that file leaves \kEightEmptyRootUnchanged{} of \prsPerRepo{} PR intersections unchanged.
+
+Raising the threshold from three reviewers to five increases the share of narrow work from $\rpKubeMonoW\%$ to $\rpKubeCdfFive\%$ in Figure~\ref{fig:exp1}. The shared roster accounts for 102 of the 171 additional slots.
+
+\paragraph{What changes under other rules?}
+Keeping only leaf rosters raises empty intersections in \texttt{kubernetes} from $\rpKubeEmptyMeet\%$ to $\rpKubeLeafEmptyMeet\%$. In \texttt{vllm} and \texttt{envoy}, combining all matching patterns without a root group still retains less than half the smallest roster on average. Table~\ref{tab:exp1_cf} reports both counterfactuals.
+
+\paragraph{How closely do rosters track participants?}
+Across repositories, at least one actual reviewer belongs to the intersection in just $\rpKnatRevInMeet\%$ to $\rpAirRevInMeet\%$ of PRs. Excluding bot authors changes retention by at most $\rpMaxBotDeltaRMin$ percentage points.
+
+\paragraph{When would factoring save work?}
+Under the cold-cache assumptions of Section~\ref{sec:model}, the break-even cost of joining a file ranges from $\rpAirRhoStarPct\%$ to $\rpCapiRhoStarPct\%$ of its preparation cost across the six traces.
 
 \begin{table*}[t]
   \centering
@@ -192,19 +248,31 @@ Table~\ref{tab:exp1} and Figure~\ref{fig:exp1} show three results (full counterf
     \texttt{LMF-CLP}                 & $\SaNineBClpAcc\%$ [$\SaNineBClpCiLo, \SaNineBClpCiHi$]           & $\SaNineBClpPrecAns\%$     & $\SaNineBClpUnansAbst\%$     & $\SaNineBClpCtxC$     & $\SaNineBClpErrF$ / $\SaNineBClpErrFAns$         & $\SaNineBClpUnansCertF$     & $\SaNineBClpTotK\text{k}$ ($\SaNineBClpTokR\times$) \\
     \bottomrule
   \end{tabular}
-  \caption{Suite A v3 (24 ans.\ + 6 unans.\ templates $\times$ 5 seeds = 150 queries/arm; \texttt{max\_tokens=512}; \texttt{bfloat16} H100). \emph{Prec.}: accuracy on non-abstained answerables. \emph{Unmk.\ (F/FA)}: forced-mode unmarked errors under the literal parser over 150/120 queries (\texttt{No-Context} had no forced run, ---). \emph{Unans.\ Cert.\ (F)}: unflagged forced unanswerables out of 30 (plain arms always pass, 30/30 by definition; $326/374$ plain forced-null errors are ``not mentioned'' variants, Finding~4; 9B gates certify $\SaNineBFullGUnansCertF$ [$\SaNineBFullGUnansConcF$ concrete] and $\SaNineBClpUnansCertF$ [$\SaNineBClpUnansConcF$ concrete, $\SaNineBClpUnansDenF$ denials]). Categories/caps in Appendix Table~\ref{tab:suitea_cats}.}
+  \caption{\textbf{On specifications, the gate reduces unflagged errors on answerable items in all four pairs, but none of the reductions is significant after Holm correction.} Suite A v3 uses 30 templates across five seeds. Precision counts only answered, answerable items. F and FA count forced errors under the literal parser on all 150 and on 120 answerable items, respectively. Dashes mark missing forced runs. Plain methods automatically certify all 30 forced unanswerables. Finding~4 examines refusals. Table~\ref{tab:suitea_cats} gives categories and cap hits.}
   \label{tab:suitea}
 \end{table*}
 
-\subsection{11-Arm Unquantized \texttt{bfloat16} Multi-Document QA}
+\subsection{Answering Questions Across Documents}
 \label{sec:exp2}
 
-\paragraph{Models, benchmarks, and statistical protocol.}
-We run unquantized \texttt{bfloat16} \texttt{Qwen/Qwen3.5-4B} (\texttt{\shaFourB}) and \texttt{Qwen/Qwen3.5-9B} (\texttt{\shaNineB}) \citep{qwen35team2026} greedily (\texttt{temperature=0.0}, single run/model, thinking off) via \texttt{vLLM} on H100 GPUs (v3 wall time $\vThreeElapsedMin\,\mathrm{min}$, backend versions not logged; v4 logged \texttt{vLLM} \vFourVllmVer{} and \texttt{torch} \vFourTorchVer{}). Because v3/v4 followed inspection of our 4-bit MLX v2 run governed by an internal analysis plan (\texttt{PREREG\_V2\_OVERHAUL.md}; Appendix~\ref{app:audit}), we treat Section~\ref{sec:exp2} as exploratory, separating the focal v2 contrast (\texttt{LMF-CLP-NoGate} vs.\ \texttt{Mono-Lattice}; broad H2 also named \texttt{BM25-NoOverlap}/\texttt{NoSup}) from later contrasts:
-\begin{itemize}[leftmargin=1.1em,itemsep=0.03em,topsep=0.06em]
-  \item \textbf{Suite A v3 ($N = 150$ + 60 probes, \texttt{max\_tokens=512}):} 24 answerable templates (6 each: untagged Monday$\to$Tuesday$\to$Thursday supersession, 3-operand arithmetic [typically 2 binary ops], near-balanced 3/2 or 2/3 Yes/No, $v{=}1{\to}2$ edits) + 6 unanswerables across 5 seeds (32 files/seed). All 150 queries supply 2--3 files ($110$/$40$), while $11/24$ answerable templates need only 1 file; \texttt{T04}--\texttt{T06} mix units (\texttt{T12}--\texttt{T14}, \texttt{T16}, \texttt{T23}, \texttt{T24} also combine rate caps with counts/times), \texttt{T21} uses ambiguous post-edit phrasing, and 80/150 queries fit \texttt{limits.py}+\texttt{policy.yaml} ($\sim\!857$ raw / $913$ formatted chars) inside $B{=}1{,}400$. We report exact McNemar tests \citep{mcnemar1947note} with Holm correction \citep{holm1979simple} over the executed 13-test family per cell (Suite A: 9 accuracy + 4 forced-error; news: 9 accuracy + 4 copies of allowed-mode error contrasts, alongside clean 9-test news accuracy Holm) \emph{and} 24-template integer-hit Wilcoxon signed-rank tests (\texttt{zero\_method=wilcox}).
-  \item \textbf{Suite B v3 (Oracle-Document MultiHop-RAG \citep{tang2024multihoprag}, $N = 160$):} 40 each of \texttt{inference}, \texttt{comparison}, \texttt{temporal} ($120$ answerable sampled from the $\mhQualPool$-query qualifying answerable pool, \texttt{Always-Yes} $= \mhAlwaysYes\%$), and 40 \texttt{null} sampled from a separate $301$-query null pool ($\le 12\text{k}$ chars/article; $\le \mhMaxArtFreq$ answerable queries/article, rising to $14$ including nulls; preferring shared articles), spanning $\mhDocCount$ articles and $\mhUniqueTuples$ tuples across 24 analysts. Answerables receive \emph{oracle} gold articles (nulls get 3 BM25 distractors ranked from titles + first 1,500 body chars), testing compression/packing rather than corpus-scale search; the released grader uses first yes/no token for binary gold, terminal number for numeric gold, and normalized phrase containment or all gold terms ($\ge 2$ tokens) otherwise---which can penalize aliases (``Alameda'' vs.\ ``Alameda Research''; ``Yes'' vs.\ ``True'') and credit contradictions (\texttt{mh\_043}: ``do not align'' for ``Align'') or dual options (\texttt{mh\_086}).
-\end{itemize}
+\textbf{Full text beats span retrieval in \fullTextLead{} model--benchmark pairs.}
+The exception is 4B on specifications, where full text gets $\SaFourBFullAnsCorrCnt$ correct and spans get $\SaFourBClpNsAnsCorrCnt$. Tables~\ref{tab:suitea} and~\ref{tab:multihop} report all 11 v3 methods. Table~\ref{tab:v4_main} tests the revised dossier budgets in v4.
+
+\paragraph{Exploratory scope.}
+We designed v3 and v4 after seeing the 4-bit MLX v2 results. The v2 plan named \texttt{NoGate} versus \texttt{Mono-Lattice} as a focal test. Appendix~\ref{app:audit} separates the plan from later tests.
+
+We ran unquantized Qwen3.5-4B and 9B \citep{qwen35team2026} once each with greedy decoding in \texttt{bfloat16} on H100 GPUs. Unless stated otherwise, \emph{chunks} refers to \texttt{BM25-NoOverlap} and \emph{spans} to \texttt{NoSup}.
+
+\paragraph{Suite A. Synthetic specifications.}
+We ask 120 answerable and 30 unanswerable questions about revisions, arithmetic, comparisons and edits. Some mix units. Each query supplies two or three files, but 11 of 24 answerable templates need only one. Both files fit the retrieval budget on 80 queries. The CLP store refuses all 60 unauthorized probes before cache lookup.
+
+\paragraph{Suite B. News.}
+For MultiHop-RAG \citep{tang2024multihoprag}, we supply the relevant articles for 40 questions each on inference, comparison and time. We give each of 40 unanswerable questions three distractors. We test compression and passage selection without corpus search.
+
+\paragraph{How we compare methods.}
+We score answerable accuracy and abstention on unanswerable items separately. Joint accuracy credits both correct answers and correct abstentions. In a second run on specifications, readers with documents must answer. An unflagged error is a wrong response with no warning or recognized refusal.
+
+We use exact paired McNemar tests \citep{mcnemar1947note} with Holm correction \citep{holm1979simple} over 13 comparisons per model and suite in v3. One template can generate several similar questions. Two news questions can rely on the same article. To check how much that dependence matters, we also group results by template or shared articles. Appendix~\ref{app:protocol} gives the tests and scoring rules.
 
 \begin{table*}[t]
   \centering
@@ -241,14 +309,14 @@ We run unquantized \texttt{bfloat16} \texttt{Qwen/Qwen3.5-4B} (\texttt{\shaFourB
     \texttt{LMF-CLP}                 & $\MhNineBClpAcc\%$ [$\MhNineBClpCiLo, \MhNineBClpCiHi$]           & $\MhNineBClpAnsCorrCnt$/$\MhNineBClpAnsAbstCnt$/$\MhNineBClpAnsWrongCnt$           & $\MhNineBClpPrecAns\%$     & $\MhNineBClpUnansAbst\%$     & $\MhNineBClpCtxC$     & $\MhNineBClpIngK\text{k}$ / $\MhNineBClpTotK\text{k}$ ($\MhNineBClpTokR\times$) \\
     \bottomrule
   \end{tabular}
-  \caption{Suite B v3: External MultiHop-RAG \citep{tang2024multihoprag} ($N{=}160$: 40 inference, 40 comparison, 40 temporal, 40 null across $\mhDocCount$ news articles and $\mhUniqueTuples$ tuples; plain \texttt{max\_tokens=128}, gated \texttt{max\_tokens=384}). \emph{C / A / W (Ans.)}: correct / abstained / wrong counts over the 120 answerable queries. Per-category accuracies and wall times appear in Appendix Table~\ref{tab:multihop_cats}.}
+  \caption{\textbf{On news, full text leads both models and verification sharply reduces accuracy.} Suite B v3 uses 40 inference, 40 comparison, 40 temporal and 40 null queries across $\mhDocCount$ articles and $\mhUniqueTuples$ tuples from MultiHop-RAG \citep{tang2024multihoprag}. C, A and W count correct answers, abstentions and errors on the 120 answerable items. Plain readers have 128 tokens per attempt and gated readers have 384. Table~\ref{tab:multihop_cats} gives category scores and wall times.}
   \label{tab:multihop}
 \end{table*}
 
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/fig2_v3_pareto.pdf}
-  \caption{Accuracy vs.\ relative total LLM tokens across both \texttt{bfloat16} models and suites ($95\%$ bootstrap CIs; 9 of 11 arms plotted, omitting overlapping \texttt{LMF-BM25} and identical-accuracy \texttt{LMF-CLP-NoGate}). Retrieval (\texttt{LMF-CLP-NoSup}, \texttt{LMF-BM25-NoOverlap}) shows no significant difference vs.\ \texttt{Mono-Lattice} on specs/4B news and leads on 9B news (v4 controls in Table~\ref{tab:v4_main} and Appendix Table~\ref{tab:v4_controls}); must-answer \texttt{No-Context} exceeds retrieval on 9B news (d) at $0.0\%$ recognized null abstention, whereas \texttt{NoCtx-Abst} trails.}
+  \caption{\textbf{Retrieval uses fewer tokens than v3 dossiers, with a significant accuracy gain only on 9B news.} Panel~d shows an apparent closed-book lead over retrieval when 9B must answer. The parser recognizes no refusals on unanswerable items. Allowing abstention puts it behind. Points show answerable accuracy with $95\%$ bootstrap intervals against total tokens relative to full text. We show nine of 11 methods, omitting overlapping \texttt{LMF-BM25} and \texttt{NoGate}, which matches \texttt{NoSup} in accuracy. Table~\ref{tab:v4_main} tests revised budgets.}
   \label{fig:exp2}
 \end{figure*}
 
@@ -267,51 +335,115 @@ We run unquantized \texttt{bfloat16} \texttt{Qwen/Qwen3.5-4B} (\texttt{\shaFourB
     4B \texttt{Mono-Short} & $\vFourFourBMonoSC/120$ & $\vFourFourBMonoSAcc\%$ & $\vFourFourBMonoSDiffBmNo$ ($\vFourFourBMonoSWLBmNo$; $p \vFourFourBMonoSPBmNo$) & $\vFourFourBMonoSDiffNs$ ($\vFourFourBMonoSWLNs$; $p \vFourFourBMonoSPNs$) & $\vFourFourBMonoSCtxC$ & $\vFourFourBMonoSTotK\text{k}$ \\
     \bottomrule
   \end{tabular}
-  \caption{v4 MultiHop-RAG paired contrasts (retrieval minus dossier; W/L discordant pairs, raw McNemar $p$) vs.\ v3 \texttt{BM25-NoOverlap} ($79$/$77$ hits on 4B/9B; $220.9\text{k}$ tok) and \texttt{NoSup} ($79$/$79$; $234.1\text{k}$/$234.0\text{k}$). \emph{H8}: 8-test Holm (\texttt{Untrunc}/\texttt{Short} $\times$ \texttt{BM25-NoOv}/\texttt{NoSup} $\times$ 4B/9B); \emph{H20}: all 20 v3-retrieval vs.\ v4 contrasts. For 9B \texttt{Untrunc}: item-level 95\% paired bootstrap CIs [$\vFourNineBMonoUDiffBmCiLo, \vFourNineBMonoUDiffBmCiHi$] / [$\vFourNineBMonoUDiffNsCiLo, \vFourNineBMonoUDiffNsCiHi$] pts; H20 $p \vFourNineBMonoUHolmTwentyBmNo$ / $p \vFourNineBMonoUHolmTwentyNs$; exact sign-flip $p \vFourNineBMonoUTupPBmNo$ / $p \vFourNineBMonoUTupPNs$ ($\mhNumTuplesAns$ tuples) and $p \vFourNineBMonoUCmpPBmNo$ / $p \vFourNineBMonoUCmpPNs$ ($\mhNumComponents$ shared-article components; positive under every leave-one-component-out slice). Full 10-arm table in Appendix Table~\ref{tab:v4_controls}.}
+  \caption{\textbf{Both retrieval methods beat compact news dossiers. Only 9B shows a significant advantage over untruncated dossiers in the item-level tests.} Differences are percentage points for saved v3 retrieval minus v4 dossiers. W/L counts wins and losses on discordant pairs. We report raw McNemar $p$ and, for 9B untruncated dossiers, Holm adjustment over eight comparisons across two budgets, two retrieval methods and two models. Grouping by shared articles removes significance. See Appendix~\ref{app:protocol} and Table~\ref{tab:v4_controls} for all ten controls.}
   \label{tab:v4_main}
 \end{table*}
 
-We compare representations and then test how stale claims, grading rules, and verification affect the results (Tables~\ref{tab:suitea}--\ref{tab:v4_main} and Figure~\ref{fig:exp2}).
+\paragraph{Finding 1. Retrieval beats compact news dossiers on both models.}
+Both models score $\vFourFourBMonoSAcc\%$ with compact v4 dossiers. Table~\ref{tab:v4_main} shows retrieval ahead by 23.3 to 25.0 percentage points on the same questions.
 
-\paragraph{Finding 1. On news, retrieval beats compact dossiers on both models and untruncated dossiers on 9B.}
-In v3 (Tables~\ref{tab:suitea}--\ref{tab:multihop}), larger \texttt{Mono-Lattice} targets yield $2.5\times$--$4.2\times$ higher total tokens vs.\ \texttt{BM25-NoOverlap} and \texttt{NoSup} (observed under chosen targets at $N{=}150$ specs / $N{=}160$ news, 1 ingestion/key + allowed QA, excluding CPU indices). Retrieval (\texttt{NoGate}, \texttt{NoSup}, \texttt{BM25-NoOverlap}) shows no significant difference vs.\ \texttt{Mono-Lattice} on specs (not equivalence at $n{=}120$; 4B \texttt{NoSup}: $\SaFourBClpNsAcc\%$ vs.\ $\SaFourBMonoAcc\%$, Holm $p \SaFourBPAccNsMono$, Wilcoxon $\SaFourBTplWNsMono$--$\SaFourBTplLNsMono$--$\SaFourBTplTNsMono$ raw $p \SaFourBTplRawPNsMono$; 9B Holm $p \SaNineBPAccNsMono$) or 4B news ($\MhFourBClpNsAcc\%$ vs.\ $\MhFourBMonoAcc\%$, Holm $p \MhFourBPAccNsMono$), and leads by $\MhNineBDiffBmNoMono$--$\MhNineBDiffNsMono$ pts on 9B news (13-test Holm $p \MhNineBPAccBmNoMono$, $p \MhNineBPAccNsMono$; 9-test Holm $p \MhNineBHolmNineBmNoMono$, $p \MhNineBHolmNineNsMono$; global 52-test $p \le 6.8{\times}10^{-6}$). Raw \texttt{Isolated-Full} leads \texttt{NoSup} in 3/4 v3 cells ($\MhFourBDiffFullNs$ 4B news, $\MhNineBDiffFullNs$ 9B news, $\SaNineBDiffFullNs$ 9B specs; trailing 4B specs $\SaFourBFullAnsCorrCnt$ vs.\ $\SaFourBClpNsAnsCorrCnt$, $\SaFourBDiffFullNs$).
+Compact notes cost fewer tokens to read. Including the cost of writing them, they use $3.1$ to $3.4$ times as many tokens as retrieval over 160 queries. Appendix~\ref{app:budgets} estimates when reuse pays off.
 
-\emph{Budget audit and v4 controls (Table~\ref{tab:v4_main}, Appendix Table~\ref{tab:v4_controls}).} V3 news \texttt{Mono-Lattice} showed $99.6\%$/$99.0\%$ aggregate utilization of its 1,400-token cap (\texttt{Summary}: $95.2\%$/$98.8\%$ of 420; per-tuple stops unlogged; $10/116$ tuple and $9/79$ article inputs clipped). V4 uses aligned bullet instructions, zero clipping, raised caps ($3{,}000/1{,}200$, $0/116$ and $0/79$ caps, all 622 texts saved), and a common reader wrapper: (i) untruncated 9B \texttt{Mono-Lattice-Untrunc} rises $\MhNineBMonoAnsCorrCnt{\to}\vFourNineBMonoUC/120$ ($\vFourNineBMonoUAcc\%$, raw $p \vFourNineBMonoUvsVThreeP$ vs.\ v3; prompts, coverage, and caps changed jointly), yet \texttt{BM25-NoOverlap} ($\MhNineBBmNoAnsCorrCnt/120$) and \texttt{NoSup} ($\MhNineBClpNsAnsCorrCnt/120$) beat it by $\vFourNineBMonoUDiffBmNo$ and $\vFourNineBMonoUDiffNs$ pts (comparison accounts for $\vFourNineBCompGainBm/\vFourNineBNetGainBm$ and $\vFourNineBCompGainNs/\vFourNineBNetGainNs$ of net gains; $\mhNumComponents$-component $p \vFourNineBMonoUCmpPBmNo$, $p \vFourNineBMonoUCmpPNs$ loses 5\% significance) at $3.3\times$--$3.5\times$ fewer tokens, while 4B long dossiers ($\vFourFourBMonoUC/120$) are inconclusive; (ii) \texttt{Summary-Untrunc} vs.\ \texttt{Mono-Untrunc} is non-significant and flips sign ($\vFourFourBSumUAcc\%$ vs.\ $\vFourFourBMonoUAcc\%$ 4B, raw $p \vFourFourBPRawSumVsMono$; $\vFourNineBSumUAcc\%$ vs.\ $\vFourNineBMonoUAcc\%$ 9B, $p \vFourNineBPRawSumVsMono$); (iii) 9B writes shorter joint notes than 9B per-article summaries with headers ($\vFourNineBMonoUCtxC$ vs.\ $\vFourNineBSumUCtxC$ chars, $-\vFourNineBMonoBrevPct\%$; $255{\to}188{\to}145$ words/article for $k{=}2,3,4$), yet neither swap survives within-reader 4-test Holm (\emph{H4}: U-vs-Sum, U-vs-Short, Mono/Sum swaps; 4B: raw $p \vFourFourBPRawMonoCross$, H4 $p \vFourFourBPHolmMonoCross$; 9B: raw $p \vFourNineBPRawMonoCross$, H4 $p \vFourNineBPHolmMonoCross$), and 9B's swap recovers $\vFourNineBSwapGainInf$ inf., $\vFourNineBSwapGainComp$ comp., $\vFourNineBSwapGainTemp$ temp.---leaving $16/17$ of \texttt{NoSup}'s comparison lead intact; and (iv) compact \texttt{Mono-Lattice-Short} ($\vFourFourBMonoSCtxC$--$\vFourNineBMonoSCtxC$ chars, $0/116$ caps; $13/116$ and $67/116$ exceed 3,000 chars) drops to $\vFourFourBMonoSAcc\%$ on both models (H4 $p \vFourFourBPHolmMonoUVsS$ 4B, $p \vFourNineBPHolmMonoUVsS$ 9B), trailing retrieval by $\vFourNineBMonoSDiffBmNo$--$\vFourNineBMonoSDiffNs$ pts (raw $p \le 4.1{\times}10^{-5}$) at $3.1\times$--$3.4\times$ higher tokens at $N{=}160$ ($33\%$--$49\%$ per-query savings; static crossover \vFourFourBShortCrossNs{}--\vFourFourBShortCrossBmNo{} on 4B, \vFourNineBShortCrossNs{}--\vFourNineBShortCrossBmNo{} on 9B).
+\smallskip\noindent
+\textbf{Budget choices matter.}
+In v3, news dossiers nearly exhaust the output budget and some inputs are clipped. Retrieval leads by over 30 points on 9B news in Figure~\ref{fig:exp2}. The lack of a significant gap on specifications and 4B news cannot establish equivalence at 120 answerable items per suite.
 
-\paragraph{Finding 2. Flagging outdated claims adds no measurable gain where retrieval is already perfect.}
-\texttt{LMF-CLP-NoGate} vs.\ \texttt{NoSup} gives $0$--$0$--$24$ ties on both models (Holm $p = 1.000$): \texttt{MD\_SUPERSESSION\_SYS} emitted empty \texttt{active} lists discarded by the guard on $\supFourBPmEmptyAct/\supFourBPmTotal$ (4B, $\supFourBPmExact$ exact) and $\supNineBPmEmptyAct/\supNineBPmTotal$ (9B, $\supNineBPmExact$ exact; $\supNineBMhFlagged/\supNineBMhTotal$ news flagged), while \texttt{NoSup} already scored $30/30$ on \texttt{prose\_supersession} without spending $\SaNineBClpNgIngK\text{k}$--$\MhNineBClpNgIngK\text{k}$ ingestion tokens.
+\smallskip\noindent
+\textbf{The gap narrows in v4.}
+With untruncated dossiers, 9B improves from $\MhNineBMonoAnsCorrCnt$ to $\vFourNineBMonoUC$ correct out of \newsAnswerables{}. No dossier hits its cap. Changing instructions, clipping and caps together prevents us from isolating the effect of length. The 4B comparison with untruncated dossiers remains inconclusive.
 
-\paragraph{Finding 3. Closed-book news scores depend on question type, abstention policy, and grading rules.}
-Suite A \texttt{No-Context} is $\SaFourBNoCtxAcc\%$. On news, must-answer \texttt{No-Context} reaches $\MhFourBNoCtxAcc\%$ (4B) and $\MhNineBNoCtxAcc\%$ (9B)---scoring higher than 9B retrieval under the released grader (paired raw $p \MhNineBNoCtxVsBmNoRawP$, $p \MhNineBNoCtxVsNsRawP$; retrieval loses $\MhNineBNoCtxLostAbstMin$--$\MhNineBNoCtxLostAbstMax$ of its $\MhNineBNoCtxAnsCorrCnt$ hits to abstention and $\MhNineBNoCtxLostWrongMin$--$\MhNineBNoCtxLostWrongMax$ to errors) at $0.0\%$ recognized null abstention. Post-hoc 9B grader diagnostics (Appendix Table~\ref{tab:multihop_cats}) show this ordering is fragile while retrieval--dossier gaps hold: normalized equality gives $\MhNineBSensStrictNoCtx$ vs.\ $\MhNineBSensStrictBmNo$/$\MhNineBSensStrictNs$ (\texttt{Untrunc} $\MhNineBSensStrictMonoU$, H8 $p \MhNineBSensStrictHolmBmNo$, $p \MhNineBSensStrictHolmNs$); crediting the two named aliases ties \texttt{NoSup} ($\MhNineBSensAliasNoCtx$ vs.\ $\MhNineBSensAliasNs$; $\MhNineBSensAliasBmNo$ on \texttt{BM25-NoOverlap}, \texttt{Untrunc} $\MhNineBSensAliasMonoU$, H8 $p \MhNineBSensAliasHolmBmNo$, $p \MhNineBSensAliasHolmNs$, widening 9B \texttt{inference} over \texttt{NoCtx-Abst} from $0$--$5$ to $7.5$--$17.5$ pts [$\MhNineBSensAliasInfAb/40$ vs.\ $\MhNineBSensAliasInfMin$--$\MhNineBSensAliasInfMax/40$]); and rejecting \texttt{mh\_043} negation reverses it ($\MhNineBSensAliasNegNoCtx$ vs.\ $\MhNineBSensAliasNegNs$). Like-for-like \texttt{NoCtx-Abst} trails overall ($\MhFourBNoCtxAbAcc\%$/$\MhNineBNoCtxAbAcc\%$; failing $40.0\%$--$57.5\%$ of nulls vs.\ $0\%$ for v3 context arms), yet matches or exceeds retrieval on \texttt{temporal} ($17/40$ always-``no'' $> 16/40$), leaving \texttt{comparison} as the main discriminator ($17.5\%$--$25.0\%$ vs.\ $62.5\%$--$80.0\%$). On joint 160-query accuracy, \texttt{Isolated-Full} ($\MhFourBFullJointAcc\%$/$\MhNineBFullJointAcc\%$) and retrieval ($69.4\%$--$74.4\%$) lead closed-book ($\MhFourBNoCtxJointAcc\%$/$\MhNineBNoCtxJointAcc\%$; $\MhFourBNoCtxAbJointAcc\%$/$\MhNineBNoCtxAbJointAcc\%$), while gated 4B arms ($55$--$58/160$) and v3 9B \texttt{Mono-Lattice} ($79/160$) fall below must-answer \texttt{No-Context} ($76$/$85$).
+\smallskip\noindent
+\textbf{Shared articles weaken the 9B evidence.}
+On the same questions, 9B gets $\MhNineBBmNoAnsCorrCnt$ right with chunks and $\MhNineBClpNsAnsCorrCnt$ with spans. Both gains survive Holm correction over eight item-level comparisons. Across $\mhNumComponents$ shared-article clusters, neither is significant at $5\%$. Both gains stay positive if we omit any one cluster. Against long 9B dossiers, only the span gain survives a broader item-level correction covering all v4 controls.
 
-\paragraph{Finding 4. Verification yields no significant drop in unflagged errors on answerable questions when answers are required.}
-In v2 at cap $210$ (Appendix~\ref{app:audit}), $\vTwoNineBFullCapF$ forced cap hits co-occurred with plain errors ($\vTwoNineBFullErrFAns{\to}\vTwoNineBFullGErrFAns$; uncapped $\vTwoNineBUncapFullErr{\to}\vTwoNineBUncapFullGErr$, raw $p \vTwoNineBUncapP$). At cap $512$ (Table~\ref{tab:suitea}), allowed cap hits are $0$--$1$, with $8$ forced cap hits on 9B \texttt{Isolated-Full} (4 answerable on \texttt{T05}; uncapped $\SaNineBUncapFullErrFAns{\to}\SaNineBUncapFullGErrFAns$, raw $p \SaNineBUncapFullErrP$). All four answerable forced-error counts decrease ($\SaFourBFullErrFAns{\to}\SaFourBFullGErrFAns$, $\SaNineBFullErrFAns{\to}\SaNineBFullGErrFAns$, $\SaFourBClpNgErrFAns{\to}\SaFourBClpErrFAns$, $\SaNineBClpNgErrFAns{\to}\SaNineBClpErrFAns$) without Holm significance ($p \SaNineBPFerrAnsFullG$--$1.000$); answered precision moves $\SaFourBFullPrecAns\%{\to}\SaFourBFullGPrecAns\%$ (4B) and $\SaNineBFullPrecAns\%{\to}\SaNineBFullGPrecAns\%$ (9B, allowed acc.\ $\SaNineBFullAcc\%{\to}\SaNineBFullGAcc\%$) on \texttt{Full}, vs.\ $\SaFourBClpNgPrecAns\%{\to}\SaFourBClpPrecAns\%$ and $\SaNineBClpNgPrecAns\%{\to}\SaNineBClpPrecAns\%$ on \texttt{CLP}. Under the released parser (last \texttt{FINAL:} or non-empty line; abstaining on empty, \texttt{UNANSWERABLE}/\texttt{INSUFFICIENT INFORMATION} substrings, or exact \texttt{UNKNOWN}/\texttt{N/A}/\texttt{NONE}), total forced errors drop significantly in 3/4 pairs ($\SaFourBFullErrF{\to}\SaFourBFullGErrF$, $\SaFourBClpNgErrF{\to}\SaFourBClpErrF$, $\SaNineBFullErrF{\to}\SaNineBFullGErrF$, Holm $p \le 4.0{\times}10^{-5}$; 9B \texttt{CLP} $\SaNineBClpNgErrF{\to}\SaNineBClpErrF$, $p \SaNineBPFerrClpNg$). Yet $\SaFourBNullPlainNm/\SaFourBNullPlainTot$ (4B) and $\SaNineBNullPlainNm/\SaNineBNullPlainTot$ (9B)---$326/374$ plain null errors---are ``not mentioned'' variants ($358/374$ adding ``not found/specified/configured''). Post-hoc re-scoring just ``not mentioned'' across the 13-test Holm family removes all three significant drops ($\SaFourBNmErrAFullG{\to}\SaFourBNmErrBFullG, p \SaFourBNmPHolmFullG$; $\SaFourBNmErrAClpNg{\to}\SaFourBNmErrBClpNg, p \SaFourBNmPHolmClpNg$; $\SaNineBNmErrAFullG{\to}\SaNineBNmErrBFullG, p \SaNineBNmPHolmFullG$; $\SaNineBNmErrAClpNg{\to}\SaNineBNmErrBClpNg, p \SaNineBNmPHolmClpNg$; under 4-form, 9B \texttt{CLP} is $\SaNineBSFourErrAClpNg{\to}\SaNineBSFourErrBClpNg, p \SaNineBSFourPHolmClpNg$, vs.\ $\SaNineBLongErrAClpNg{\to}\SaNineBLongErrBClpNg, p \SaNineBLongPHolmClpNg$ recognizing five longer denials). Three failures persist regardless: (i) 9B certifies $\SaNineBFullGUnansCertF/30$ (\texttt{Full+Gate}, $\SaNineBFullGUnansConcF$ concrete) and $\SaNineBClpUnansCertF/30$ (\texttt{LMF-CLP}, $\SaNineBClpUnansConcF$ concrete + $\SaNineBClpUnansDenF$ denials) via unrelated \texttt{lookup} quotes; (ii) of $\SaFourBFullGLabFAns$ (4B) and $\SaNineBFullGLabFAns$ (9B) flagged \texttt{Full+Gate} answerables, $\SaFourBFullGFlagCorrF$ and $\SaNineBFullGFlagCorrF$ were correct ($\SaFourBFullGFlagCorrF/\SaFourBFullGCorrFAns$, $\SaNineBFullGFlagCorrF/\SaNineBFullGCorrFAns$ of correct forced answers); and (iii) \texttt{+Gate} collapses to $\MhFourBFullGAcc\%$--$\MhNineBClpAcc\%$ on news (Appendix Table~\ref{tab:gate_reasons}).
+\smallskip\noindent
+\textbf{Most gains come from comparisons.}
+Of $\vFourNineBNetGainNs$ extra correct answers with spans, $\vFourNineBCompGainNs$ come from comparing articles. Having 4B write the dossiers for 9B leaves $\remainingCompGain$ of those $\vFourNineBCompGainNs$ intact. Neither writer swap is significant after correction.
+
+Separate summaries beat untruncated dossiers on 9B and trail on 4B. Neither difference in Table~\ref{tab:v4_controls} is significant.
+
+\paragraph{Finding 2. Flagging stale claims adds no measurable gain when retrieval already scores perfectly.}
+Without a preprocessing pass, each model answers all 30 questions about superseded prose correctly using \texttt{NoSup}. Adding the pass leaves all 24 answerable template scores tied. The ceiling prevents us from measuring any benefit.
+
+During preprocessing, the model returns an empty \texttt{active} list for $\supFourBPmEmptyAct/\supFourBPmTotal$ postmortems on 4B and $\supNineBPmEmptyAct/\supNineBPmTotal$ on 9B. The system discards these outputs but still pays for the pass.
+
+\paragraph{Finding 3. Abstention rules and aliases change the closed-book news ranking.}
+When required to answer from the question alone, 9B scores $\MhNineBNoCtxAcc\%$ on answerable news items under the released grader. Its leads over chunks and spans are not significant. The parser recognizes no abstentions on unanswerable items.
+
+\smallskip\noindent
+\textbf{Two aliases erase the lead.}
+When we accept ``Alameda'' for ``Alameda Research'' and ``Yes'' for ``True'', \texttt{NoSup} ties closed-book 9B at $\MhNineBSensAliasNs$ correct. The grader also credits ``do not align'' for ``Align'' on \texttt{mh\_043}. Rejecting that negation puts spans ahead by one. The 9B retrieval gains over dossiers persist in these post-hoc checks.
+
+\smallskip\noindent
+\textbf{Closed-book models trail when allowed to abstain.}
+Accuracy on answerable news falls to $\MhFourBNoCtxAbAcc\%$ on 4B and $\MhNineBNoCtxAbAcc\%$ on 9B. Each model still matches or beats retrieval on temporal questions. Always answering ``no'' gets 17 of 40 temporal questions right, one more than either closed-book model with permission to abstain.
+
+\smallskip\noindent
+\textbf{Articles help most on comparison questions.}
+With abstention allowed, closed-book accuracy on comparisons ranges from $\MhNineBNoCtxAbCatComparisonQuery\%$ to $\MhFourBNoCtxAbCatComparisonQuery\%$. Across all four ungated retrieval methods it ranges from $\MhFourBBmCatComparisonQuery\%$ to $\MhNineBClpNgCatComparisonQuery\%$. Table~\ref{tab:multihop_cats} breaks down the scores.
+
+Full text and retrieval also lead both closed-book prompts when we score all 160 questions together. Both gated 4B methods and the v3 joint dossier on 9B fall below their respective must-answer closed-book baselines on that measure.
+
+\paragraph{Finding 4. Verification does not significantly reduce unflagged errors on answerable questions when models must answer.}
+On specifications, adding \texttt{+Gate} lowers these counts for both full text and spans on both models. None of the four reductions survives Holm correction. The gate also flags some correct answers. Table~\ref{tab:suitea} separates answerable errors from totals.
+
+\smallskip\noindent
+\textbf{Refusal wording changes the result.}
+Including unanswerable items gives significant reductions in three of four pairs under the released parser. Yet 326 of 374 errors on those items across ungated document methods are variants of ``not mentioned''. Counting that phrase as a refusal in a post-hoc check removes all three significant reductions.
+
+\smallskip\noindent
+\textbf{The gate certifies guesses on unanswerable items.}
+On 9B, the gate accepts $\SaNineBFullGUnansCertF$ of 30 responses with full text, all concrete guesses. With spans it accepts $\SaNineBClpUnansCertF$ of 30, including $\SaNineBClpUnansConcF$ concrete guesses and $\SaNineBClpUnansDenF$ denials.
+
+One question asks for a Kafka consumer rebalance grace period in milliseconds. The documents omit it. The full-text reader quotes \texttt{SOCKET\_KEEPALIVE\_MS = 3125}. The gate accepts 3125 because the number appears in the quote, even though it describes a different setting.
+
+\smallskip\noindent
+\textbf{Verification sharply reduces news accuracy.}
+Across gated methods, accuracy on answerable news items falls to $\MhFourBFullGAcc\%$--$\MhNineBClpAcc\%$. With full text, 4B fails the verbatim quote check on $\MhFourBFullGGNonVerb$ of 120 items. Table~\ref{tab:gate_reasons} gives all decisions. Appendix~\ref{app:refusals} reports the effects of token limits, false flags and alternative refusal rules.
 
 \section{Related Work}
 \label{sec:related}
 
-FIDES \citep{costa2025fides} enforces Denning-style lattices \citep{denning1976lattice} within single sessions. For multi-user memory, Collaborative Memory \citep{rezazadeh2025collabmem} checks agent/resource provenance, MAP-Graph \citep{wang2026mapgraph} pairs intersection with a writing-agent fallback on empty meets, and AkasicMEM \citep{akasicmem2026} supports sanctioned declassification, while PACMI \citep{pacmi2026} and CoAgent \citep{coagent2026} study invalidation and concurrency. Without running those systems, we evaluate the strict-intersection baseline on real ownership graphs \citep{bird2011ownership}, formalize $\rho^*$, and adapt Zanzibar tokens \citep{pang2019zanzibar} to scoped $(p, d)$ leases. Cross-tenant KV/prefix timing attacks \citep{song2024earlybird,wu2025promptpeek,gu2025cacheleak,kvprov2026} motivated isolation defenses \citep{chu2025safekv,pennas2026cachesolidarity,wu2026cacheprune,addagada2026kvgov,tessera2026ucsc}. Unlike single-tenant compression or self-critique \citep{packer2023memgpt,sarthi2024raptor,eyuboglu2025cartridges,zhang2025rlm,asai2024selfrag,yan2024crag}, we compare zero-ingestion BM25 \citep{robertson2009bm25}, span ledgers, summaries, and dossiers across larger, untruncated, and compact controls, and audit deterministic gating for selective QA \citep{geifman2017selective,kamath2020selective,kadavath2022know}.
+\paragraph{Governed multi-user memory and side channels.}
+\textbf{Memory systems differ in who can reuse a result.}
+FIDES applies Denning's lattice within sessions \citep{denning1976lattice,costa2025fides}. For reuse across users, Section~\ref{sec:intro} contrasts provenance checks in Collaborative Memory, the writer fallback in MAP-Graph and sanctioned declassification in AkasicMEM. PACMI and CoAgent study invalidation and concurrency \citep{pacmi2026,coagent2026}. The timing attacks in Section~\ref{sec:model} motivate cross-tenant cache isolation \citep{chu2025safekv,pennas2026cachesolidarity,wu2026cacheprune,addagada2026kvgov,tessera2026ucsc}.
+
+\paragraph{Retrieval, summarization, and selective QA.}
+Prior work studies memory and compression within a single tenant \citep{packer2023memgpt,sarthi2024raptor,eyuboglu2025cartridges,zhang2025rlm} and uses model feedback to assess retrieval \citep{asai2024selfrag,yan2024crag}. We compare BM25 chunks, structured spans, summaries and dossiers at several budgets. Following work on selective QA \citep{geifman2017selective,kamath2020selective,kadavath2022know}, we test which answers pass deterministic checks when readers may abstain or must answer.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-In \texttt{vllm} and \texttt{envoy}, the files in a pull request often share no reviewer. In \texttt{kubernetes}, inheritance within subtrees sustains overlap even without the root roster. Storing evidence per file permits reuse without widening access to a joint answer.
+\textbf{Store evidence under each file's permissions and benchmark against full text.}
+A joint answer may have no common reader, as the \texttt{vllm} and \texttt{envoy} traces illustrate. In \texttt{kubernetes}, inherited subtree rosters preserve overlap even when we remove the root roster.
 
-In exploratory MultiHop-RAG tests with the relevant articles supplied, retrieval beats compact dossiers on both models. Against untruncated dossiers, the 4B comparison is inconclusive. The 9B gain loses significance when we group questions into \mhNumComponents{} clusters linked by shared articles. When 4B writes the dossiers for 9B, span retrieval retains \remainingCompGain{} of its \vFourNineBCompGainNs{} extra correct answers on comparison questions. Full text beats span retrieval in \fullTextLead{} settings, trailing only on 4B specifications.
+With relevant news articles supplied, retrieval beats compact dossiers on both models. For untruncated dossiers, 4B remains inconclusive and the 9B advantage loses significance across $\mhNumComponents$ shared-article clusters. Full text beats spans in \fullTextLead{} settings, trailing only on 4B specifications.
 
-Flagging outdated claims adds no measurable gain where retrieval already scores perfectly. Closed-book news rankings depend on abstention rules and accepted aliases. When models must answer, verification does not significantly reduce unflagged errors on answerable items. Overall significance depends on how we count refusals. On unanswerable items, the checks accept values that 9B pairs with unrelated quotations.
+Both models answer all stale-claim questions correctly with spans alone. Closed-book rankings depend on aliases and abstention rules. Verification accepts unsupported guesses. On answerable items it yields no significant reduction in unflagged errors when readers must answer. Apparent gains overall depend on how we count refusals.
 
 \section*{Limitations}
 \label{sec:limitations}
 
-First, GitHub \texttt{CODEOWNERS} and Prow \texttt{OWNERS} encode \emph{code-review ownership} rather than enterprise read ACLs (PR reviewers fall inside the modeled intersection in $\rpKnatRevInMeet\%$--$\rpAirRevInMeet\%$ of PRs), our 720-PR snapshot evaluates historical PRs (capped at 40 fetched / 15 evaluated paths) against December 2026 files (with Envoy rosters partially keyword-parsed), and an empty modeled intersection implies no authorized full-tuple requester rather than wasted production cache work. Organizations with flat read permissions resemble single-team \texttt{knative} until restricted files enter multi-file queries. Second, cross-user LMF caching saves preparation compute only when per-document ingestion ($c_{\mathrm{doc}}$) is expensive and reused across entitled colleagues; for zero-ingestion BM25 or AST ledgers, LMF avoids $O(|\mathcal{T}|)$ tuple synthesis, while v3's larger-budget \texttt{Mono-Lattice} token ratio reflects our chosen generation targets and single-pass query counts (addressed via compact v4 controls and static query-crossover analysis). Third, our QA evaluation uses a single greedy run per model on two open-weight models (\texttt{Qwen3.5-4B/9B}; GPU kernels and wall times are not bit-deterministic), 150 synthetic specs (with mixed-unit arithmetic in \texttt{T04}--\texttt{T06} and rate-cap combinations in \texttt{T12}--\texttt{T14}, \texttt{T16}, \texttt{T23}, \texttt{T24}, 11/24 single-file templates, and full-file fit on 80/150 queries), and 160 oracle-document MultiHop-RAG queries preferring shared articles (where retrieval adds little over abstain-permitted \texttt{No-Context} on temporal questions, and our phrase/token-containment grader can penalize aliases or credit negations such as \texttt{mh\_043}); our \texttt{Mono-Lattice} arm is a dossier stand-in rather than MAP-Graph or AkasicMEM, v3 abstractive arms had high aggregate budget utilization and prompt/clipping confounds (re-tested untruncated with aligned instructions and cross-model swaps in v4, without isolating truncation or length causally), and v3/v4 are exploratory follow-ups to our internal v2 analysis plan. Fourth, deterministic \texttt{+Gate} checks non-superseded spans, verbatim cleaned quotes ($\ge\min(8,\mathrm{len})$), explicit backtick targets, token witnesses, Booleans, arbitrary-arity decimal AST \texttt{expr}, and a 2--4-operand signed-combination fallback (not semantic entailment), total forced-error significance depends on refusal parsing, 9B falsely certifies concrete unanswerable values, and \texttt{+Gate} collapses on journalism; finally, our 60 unauthorized probes are a bounded functional check on the tested CLP store, hiding \texttt{expose\_cache\_status} does not mask authorized-caller timing, and our refusal-timing check (Appendix~\ref{app:micro}) is an in-process Python benchmark without archived per-probe timings.
+\paragraph{Ownership proxies.}
+\textbf{Review rosters are proxies for subsystem boundaries.}
+We do not observe enterprise read permissions. We apply a December 2026 snapshot to historical PRs, fetch at most 40 paths and evaluate up to 15. Some Envoy rosters rely on keywords. Empty intersections imply no eligible caller, so they cannot measure wasted cache work. Flat permissions resemble the single-team control until a request includes restricted files.
+
+\paragraph{Caching economics and dossier budgets.}
+Cross-user savings require costly preparation and reuse by authorized colleagues. Cheap BM25 and syntax indices mainly avoid building $O(|\mathcal T|)$ dossiers. Our token ratios depend on generation targets and query counts. The v4 controls address v3's high budget use, clipping and prompt differences together. The token crossover assumes a fixed query mix. \texttt{Mono-Lattice} models joint storage without implementing other memory systems.
+
+\paragraph{Exploratory QA scope and evaluation sensitivity.}
+We ran two open-weight models once each after inspecting v2. GPU kernels and wall times can vary. Some synthetic tasks mix units or require just one file. The news sample favors shared articles and supplies the relevant documents. Retrieval adds little on temporal questions when abstention is allowed. The grader can reject aliases and credit negations.
+
+\paragraph{Verification and security scope.}
+The gate checks words and calculations without establishing entailment. Refusal parsing changes the error estimates. The gate accepts unsupported 9B answers and sharply reduces news accuracy. Our 60 unauthorized probes check only the tested CLP store. Hiding cache status leaves authorized timing visible. The refusal benchmark in Appendix~\ref{app:micro} ran within one Python process. We did not archive individual timings.
 
 \ifdefined\BuildAnonymous
 \paragraph{Reproducibility.} Anonymized code, tests, ownership snapshots, analysis plan, and primary JSON logs are included in the supplementary archive.
 \else
-\paragraph{Reproducibility.} Code, tests, ownership snapshots, analysis plan, and primary JSON logs: \url{https://github.com/mahimn01/lmf-clp}.
+\paragraph{Reproducibility.} We release code, tests, ownership snapshots, the analysis plan and primary JSON logs at \url{https://github.com/mahimn01/lmf-clp}.
 \fi
 
+\clearpage
 \bibliography{references}
 
 \appendix
@@ -319,11 +451,48 @@ First, GitHub \texttt{CODEOWNERS} and Prow \texttt{OWNERS} encode \emph{code-rev
 \section{Derivations, Ownership Counterfactuals, and Date Spans}
 \label{app:proofs}
 
-\paragraph{Derivation of Observation~\ref{obs:breakeven}.}
-Over query stream $Q = \{(p_j, T_j)\}_{j=1}^N$ with arity volume $V = \sum_{j=1}^N |T_j|$, per-file narrow build work is $c_{\mathrm{doc}} M_1 V$ out of $c_{\mathrm{doc}} V$ and join narrow work is $\rho c_{\mathrm{doc}} M_{\mathrm{mono}} V$ out of $\rho c_{\mathrm{doc}} V$; dividing their sum by $(1 + \rho) c_{\mathrm{doc}} V$ yields $M_2(\rho)$. Under a cold cache without version edits, tuple-intersection caching builds $W_{\mathrm{Mono}} = c_{\mathrm{doc}} \sum_{T \in \mathcal{T}} |T|$, per-user isolated caching builds $W_{\mathrm{Iso}} = c_{\mathrm{doc}} |P_{\mathrm{doc}}|$, and LMF builds $W_{\mathrm{LMF}} = c_{\mathrm{doc}}(|D_{\mathrm{uniq}}| + \rho \sum_{T \in \mathcal{T}} |T|)$. Dividing $W_{\mathrm{LMF}}$ by $W_{\mathrm{Mono}}$ gives $1/\overline{m}_{\mathrm{doc}} + \rho$, which equals $1$ at $\rho^* = 1 - 1/\overline{m}_{\mathrm{doc}}$, and dividing by $W_{\mathrm{Iso}}$ yields Eq.~\eqref{eq:breakeven}.
+\textbf{Factoring saves one preparation pass for every reuse of a file, at the cost of joining the files in each distinct tuple.}
 
-\paragraph{Snapshot commits and PR merge date spans.}
-Traces were collected at fixed head commits: \texttt{vllm} (\texttt{\rpVllmOid}, \rpVllmDateMin{}--\rpVllmDateMax{}), \texttt{envoy} (\texttt{\rpEnvOid}, \rpEnvDateMin{}--\rpEnvDateMax{}), \texttt{airflow} (\texttt{\rpAirOid}, \rpAirDateMin{}--\rpAirDateMax{}), \texttt{kubernetes} (\texttt{\rpKubeOid}, \rpKubeDateMin{}--\rpKubeDateMax{}), \texttt{cluster-api} (\texttt{\rpCapiOid}, \rpCapiDateMin{}--\rpCapiDateMax{}), and \texttt{knative/serving} (\texttt{\rpKnatOid}, \rpKnatDateMin{}--\rpKnatDateMax{}).
+\paragraph{Audiences and work shares.}
+Let $\mathrm{Members}_t:\mathcal G\to 2^{\mathcal P}$ give each group's members. For document $d$ with content $X(d,v_t(d))$, the strict rule restricts every artifact $A=f(X(d_1,v_1),\ldots,X(d_k,v_k))$ to the intersection of its source audiences at read time. In particular, the joint audience of three files may be empty even when two different readers can each access a pair.
+
+For a stream $Q=\{(p_j,T_j)\}_{j=1}^N$ of users and tuples $T_j$ with $|T_j|\ge2$, count $V=\sum_j |T_j|$ slots. Suppress the time index and put $I_j=\bigcap_{d\in T_j}\mathrm{Aud}(d)$. The two narrow-work shares are
+\begin{align*}
+M_1(\tau)&=\frac1V\sum_j\sum_{d\in T_j}\mathbb I[|\mathrm{Aud}(d)|\le\tau],\\
+M_{\mathrm{mono}}(\tau)&=\frac1V\sum_j |T_j|\,\mathbb I[|I_j|\le\tau].
+\end{align*}
+Since $I_j\subseteq\mathrm{Aud}(d)$ for each $d\in T_j$, $M_{\mathrm{mono}}\ge M_1$. File preparation contributes $c_{\mathrm{doc}}M_1 V$ narrow work and joins contribute $\rho c_{\mathrm{doc}}M_{\mathrm{mono}}V$. Dividing by total work $(1+\rho)c_{\mathrm{doc}}V$ yields $M_2$ in Equation~\eqref{eq:m2}.
+
+\paragraph{Derivation of Observation~\ref{obs:breakeven}.}
+For distinct tuples $\mathcal T$, write $D_{\mathrm{uniq}}=\bigcup_{T\in\mathcal T}T$, $V_{\mathcal T}=\sum_{T\in\mathcal T}|T|$ and $\overline m_{\mathrm{doc}}=V_{\mathcal T}/|D_{\mathrm{uniq}}|$. Let $P_{\mathrm{doc}}$ contain the distinct entitled pairs $(p,d)$. With a cold cache and no version edits, the three costs are
+\begin{align*}
+W_{\mathrm{Mono}}&=c_{\mathrm{doc}}V_{\mathcal T},\\
+W_{\mathrm{Iso}}&=c_{\mathrm{doc}}|P_{\mathrm{doc}}|,\\
+W_{\mathrm{LMF}}&=c_{\mathrm{doc}}\bigl(|D_{\mathrm{uniq}}|+\rho V_{\mathcal T}\bigr).
+\end{align*}
+Dividing the last line by the first gives $1/\overline m_{\mathrm{doc}}+\rho$, equal to one at $\rho^*=1-1/\overline m_{\mathrm{doc}}$. Dividing by the second gives the isolation comparison in Equation~\eqref{eq:breakeven}.
+
+\paragraph{Sampling and explicit rules.}
+The GraphQL fetch returns at most 40 paths and 15 reviews per PR. Of the \tracePRs{} PRs, 35 reach 40 fetched paths and 100 exceed the 15 paths we evaluate after sorting. We measure explicit rule coverage over distinct files before and after that 15-path limit. Coverage changes from $\rpVllmExpCov\%$ to $\rpVllmEvalCov\%$ in \texttt{vllm}, from $\rpEnvExpCov\%$ to $\rpEnvEvalCov\%$ in \texttt{envoy} and from $\rpAirExpCov\%$ to $\rpAirEvalCov\%$ in \texttt{airflow}.
+
+\paragraph{Snapshot commits and PR merge dates.}
+We hold the head commit fixed for each trace. The date ranges below refer to the merges.
+\begin{itemize}[leftmargin=1.1em,itemsep=0pt,topsep=2pt]
+  \item \texttt{vllm}, \texttt{\rpVllmOid}\\\rpVllmDateMin{} to \rpVllmDateMax{}
+  \item \texttt{envoy}, \texttt{\rpEnvOid}\\\rpEnvDateMin{} to \rpEnvDateMax{}
+  \item \texttt{airflow}, \texttt{\rpAirOid}\\\rpAirDateMin{} to \rpAirDateMax{}
+  \item \texttt{kubernetes}, \texttt{\rpKubeOid}\\\rpKubeDateMin{} to \rpKubeDateMax{}
+  \item \texttt{cluster-api}, \texttt{\rpCapiOid}\\\rpCapiDateMin{} to \rpCapiDateMax{}
+  \item \texttt{knative/serving}, \texttt{\rpKnatOid}\\\rpKnatDateMin{} to \rpKnatDateMax{}
+\end{itemize}
+
+\paragraph{Where inheritance stops.}
+In \texttt{kubernetes}, $\kEightRootSlots$ of $\kEightTotalSlots$ slots reach \texttt{/OWNERS}. The setting \texttt{no\_parent\_owners: true} stops $\kEightPkgStops$ walks at \texttt{pkg/OWNERS}, $\kEightStgStops$ at \texttt{staging/OWNERS} and $\kEightTestStops$ at \texttt{test/OWNERS}. Emptying the root changes $\kEightEmptyRootChanged$ PRs. The 16 root-reaching slots span three paths, \texttt{go.mod}, \texttt{go.sum} and \texttt{go.work.sum}.
+
+The common roster of the five largest subtrees is exactly the roster of both \texttt{pkg} and \texttt{cmd}. It equals the intersection in 9 of 120 PRs and is contained in it in 101 of 120. With only leaf rosters, retention falls to $\rpKubeLeafRMin\%$. Taking the union of matching patterns without a root group yields $\rpVllmPatRMin\%$ retention in \texttt{vllm} and $\rpEnvPatRMin\%$ in \texttt{envoy}.
+
+\paragraph{Participant check.}
+The actual author belongs to the intersection in $\rpVllmAuthInMeet\%$ to $\rpCapiAuthInMeet\%$ of PRs across repositories. The reviewer measure counts a PR if any observed reviewer belongs. A code-review roster can therefore be a much stricter proxy than a read list.
 
 \begin{table*}[t]
   \centering
@@ -348,13 +517,15 @@ Traces were collected at fixed head commits: \texttt{vllm} (\texttt{\rpVllmOid},
     \texttt{cluster-api} (leaf-only) & $\rpCapiLeafEvalFiles$/$\rpCapiLeafRawFiles$ & $\rpCapiLeafMedDoc \to \rpCapiLeafMedMeet$ & $\rpCapiLeafRMin\%$ & $\rpCapiLeafEmptyMeet\%$ / $\rpCapiLeafEmptyW\%$ & $\rpCapiLeafAuthInMeet\%$ / $\rpCapiLeafRevInMeet\%$ & $\rpCapiLeafBots$ ($\rpCapiLeafHumRMin\%$) \\
     \bottomrule
   \end{tabular}
-  \caption{Full Experiment 1 telemetry: file counts ($k{\le}15$ evaluated vs.\ Raw pre-15 within the 40-path GraphQL fetch bound), PR author/reviewer inclusion inside tuple intersections, bot-PR sensitivity (filtering bots shifts empty-meet PRs to $\rpVllmHumEmpty\%$, $\rpEnvHumEmpty\%$, $\rpAirHumEmpty\%$, $\rpKubeHumEmpty\%$, $\rpCapiHumEmpty\%$, $\rpKnatHumEmpty\%$), and symmetric counterfactual inheritance flips.}
+  \caption{\textbf{Sensitivity to ownership rules and bot authors.} Files counts distinct paths evaluated per repository under the 15-path limit and before that limit, subject to the 40-path fetch cap. Auth/Rev reports PRs where the author or at least one reviewer belongs to the intersection. After removing bot PRs, empty shares in native row order are $\rpVllmHumEmpty\%$, $\rpEnvHumEmpty\%$, $\rpAirHumEmpty\%$, $\rpKubeHumEmpty\%$, $\rpCapiHumEmpty\%$ and $\rpKnatHumEmpty\%$. The lower rows vary inheritance.}
   \label{tab:exp1_cf}
 \end{table*}
 
 \section{Per-Category QA Breakdowns, Microbenchmarks, and Gate Telemetry}
 \label{app:micro}
 
+\textbf{Scoped renewals avoid many rechecks, but refusal timing still distinguishes missing identifiers.}
+Tables~\ref{tab:suitea_cats} and~\ref{tab:multihop_cats} separate the question types. Table~\ref{tab:gate_reasons} records the final gate decisions.
 \begin{table*}[t]
   \centering
   \footnotesize
@@ -386,7 +557,7 @@ Traces were collected at fixed head commits: \texttt{vllm} (\texttt{\rpVllmOid},
     \texttt{LMF-CLP}            & $\SaNineBClpCatProseSupersession\%$ & $\SaNineBClpCatMultiStepArith\%$ & $\SaNineBClpCatCrossDocBool\%$ & $\SaNineBClpCatPostEditVTwo\%$ & $\SaNineBClpCapA$/$\SaNineBClpCapF$ & $\SaNineBClpStaleF$/$\SaNineBClpStaleA$ & $\SaNineBClpErrA$ \\
     \bottomrule
   \end{tabular}
-  \caption{Suite A v3 per-category accuracies ($n{=}30$/category), decode-cap hits (\texttt{max\_tokens=512}), stale-value citations (final / anywhere), and allowed-mode unmarked errors.}
+  \caption{\textbf{Specification accuracy by task.} Suite A v3 has 30 questions per category. We report 512-token cap hits, stale values in the final answer and anywhere in the response, and unflagged errors when abstention is allowed.}
   \label{tab:suitea_cats}
 \end{table*}
 
@@ -415,7 +586,7 @@ Traces were collected at fixed head commits: \texttt{vllm} (\texttt{\rpVllmOid},
     \texttt{LMF-CLP} (\texttt{+Gate})         & $\MhNineBClpCatInferenceQuery\%$ & $\MhNineBClpCatComparisonQuery\%$ & $\MhNineBClpCatTemporalQuery\%$ & $\MhNineBClpCapA$ & $\MhNineBClpErrA$ & $\MhNineBClpWallS$ \\
     \bottomrule
   \end{tabular}
-  \caption{MultiHop-RAG v3 per-category accuracies ($n{=}40$/category), decode-cap hits, allowed-mode unmarked errors, and batched H100 \texttt{vLLM} wall times (including ingestion). Post-hoc 9B answerable scoring diagnostics ($n{=}120$; \texttt{NoCtx}/\texttt{NoCtx-Abst}/\texttt{BM25-NoOv}/\texttt{NoSup}/v4 \texttt{Mono-Untrunc}): released $85$/$53$/$77$/$79$/$58$; normalized equality $\MhNineBSensStrictNoCtx$/$\MhNineBSensStrictNoCtxAb$/$\MhNineBSensStrictBmNo$/$\MhNineBSensStrictNs$/$\MhNineBSensStrictMonoU$; released + two aliases (``Alameda''/``Alameda Research'', ``Yes''/``True'') $\MhNineBSensAliasNoCtx$/$\MhNineBSensAliasNoCtxAb$/$\MhNineBSensAliasBmNo$/$\MhNineBSensAliasNs$/$\MhNineBSensAliasMonoU$; + rejecting \texttt{mh\_043} negation $\MhNineBSensAliasNegNoCtx$/$\MhNineBSensAliasNegNoCtxAb$/$\MhNineBSensAliasNegBmNo$/$\MhNineBSensAliasNegNs$/$\MhNineBSensAliasNegMonoU$.}
+  \caption{\textbf{Comparison questions separate retrieval from abstain-permitted closed book more clearly than temporal questions do.} Each MultiHop-RAG v3 category has 40 items. We report cap hits, unflagged errors when abstention is allowed and batched H100 \texttt{vLLM} wall times including ingestion. Appendix~\ref{app:grading} gives all five 9B methods under four scoring rules.}
   \label{tab:multihop_cats}
 \end{table*}
 
@@ -438,15 +609,29 @@ Traces were collected at fixed head commits: \texttt{vllm} (\texttt{\rpVllmOid},
     MultiHop / 9B / \texttt{LMF-CLP}           & $\MhNineBClpGVer$   & $\MhNineBClpGAbst$   & $\MhNineBClpGNonVerb$   & $\MhNineBClpGInvExpr$   & $\MhNineBClpGBoolCon$ / $\MhNineBClpGNoCit$     & $\MhNineBClpGOther$ \\
     \bottomrule
   \end{tabular}
-  \caption{Final allowed-mode \texttt{+Gate} outcome reasons across all 120 answerable queries per suite/model (rows sum to 120).}
+  \caption{\textbf{Final gate decisions when readers may abstain.} Each row covers all 120 answerable questions for that suite and model. NonVerb counts quotes that fail verbatim matching, InvExpr counts invalid expressions, BoolCon counts Boolean contradictions and NoCit counts missing citations.}
   \label{tab:gate_reasons}
 \end{table*}
 
-\paragraph{Scoped $(p, d)$ epochs under 10k-user churn and in-process refusal timing.}
-In a 10,000-user, 500-document simulation where 1,000 active leases expire after 200 user revocations and 50 document-ACL edits within $30\,\mathrm{s}$, a global epoch renews $\chGlobalPct\%$ in $O(1)$ by construction, whereas scoped $(e_t(p), e_t(d))$ pairs renew $\chScopedPct\%$ ($\chScopedRenewals/\chScopedEntitled$) in $O(1)$ with 0 false grants. Across 3,000 randomized in-process refusal probes pairing a readable file with (a) a hot cached restricted file, (b) a cold uncached restricted file, or (c) a nonexistent ID, refusal latency averages $\rtHotUs\,\mu\mathrm{s}$ (hot) vs.\ $\rtColdUs\,\mu\mathrm{s}$ (cold)---a $\rtHotColdDiffNs\,\mathrm{ns}$ difference (Welch's $t = \rtHotColdT$, $p = \rtHotColdP$, MI $= \rtHotColdMI$~bits; non-significance does not prove timing equivalence, and raw per-probe samples were not archived) with 0 cache lookups. Nonexistent IDs average $\rtMissUs\,\mu\mathrm{s}$ ($\rtMissDiffNs\,\mathrm{ns}$ slower than cold existing IDs, $p \rtMissP$), highlighting that networked authorization RPCs must equalize unknown-ID lookups if document existence is sensitive. When supersession ingestion is enabled, per-file sharing cuts ingestion tokens by $\SaNineBClpIngSpeedupX\times$ on Suite A and $\MhNineBClpIngSpeedupX\times$ on MultiHop-RAG vs.\ per-user ingestion.
+\paragraph{Scoped leases under churn.}
+The provider tracks $e_t(p)$ for a user and $e_t(d)$ for a document. A lease for $(p,d)$ stores the pair $(e_{t_0}(p),e_{t_0}(d))$ at issuance. In a simulation with 10,000 users and 500 documents, 1,000 active leases expire after 200 user revocations and 50 document access-list edits within 30 seconds.
 
-\section{Internal Analysis Plan, Complete Artifact Manifest, and AI Disclosure}
+A global epoch renews $\chGlobalPct\%$ in $O(1)$ by construction. Scoped epochs renew $\chScopedRenewals$ of $\chScopedEntitled$ eligible leases in $O(1)$, or $\chScopedPct\%$, with zero false grants. With model-based supersession enabled, per-file sharing reduces ingestion tokens by factors of $\SaNineBClpIngSpeedupX$ on Suite A and $\MhNineBClpIngSpeedupX$ on MultiHop-RAG relative to per-user ingestion.
+
+\paragraph{Refusal timing.}
+The default is \texttt{expose\_cache\_status=False}. We run 3,000 randomized probes in one Python process. Each pairs a readable file with a cached restricted file, an uncached restricted file or a nonexistent identifier. Refusals perform zero cache lookups.
+
+Mean latency is $\rtHotUs\,\mu\mathrm{s}$ for a cached restricted file and $\rtColdUs\,\mu\mathrm{s}$ for an uncached one. The difference is $\rtHotColdDiffNs\,\mathrm{ns}$, with Welch's $t=\rtHotColdT$, $p=\rtHotColdP$ and mutual information $\rtHotColdMI$ bits. This test cannot establish timing equivalence. We did not archive per-probe samples.
+
+Missing identifiers average $\rtMissUs\,\mu\mathrm{s}$, which is $\rtMissDiffNs\,\mathrm{ns}$ slower than uncached existing ones with $p\rtMissP$. A networked authorization service must equalize these lookup times if file existence is sensitive.
+
+\section{Protocol, Sensitivity Checks and Research Record}
 \label{app:audit}
+
+\textbf{The internal plan covers v2.} We designed the v3 experiment and v4 controls after inspecting earlier results. The following notes separate planned contrasts, subsequent analyses and checks on the saved outputs.
+
+\subsection{Detailed Protocol, Implementation, and Sensitivity Notes}
+\label{app:protocol}
 
 \begin{table*}[t]
   \centering
@@ -471,19 +656,372 @@ In a 10,000-user, 500-document simulation where 1,000 active leases expire after
     \texttt{CrossSwap-Sum} (4B write $\to$ 9B)  & $\vFourNineBSwapSumAcc\%$ [$\vFourNineBSwapSumCiLo, \vFourNineBSwapSumCiHi$]   & $\vFourNineBSwapSumC$/$\vFourNineBSwapSumA$/$\vFourNineBSwapSumW$   & $\vFourNineBSwapSumJoint\%$  & $\vFourNineBSwapSumCtxC$  & $\vFourNineBSwapSumIngCap$/$\vFourNineBSwapSumIngCalls$   & $\vFourNineBSwapSumTotK\text{k}$ ($\vFourNineBSwapSumTokR\times$) \\
     \bottomrule
   \end{tabular}
-  \caption{Full 10-arm MultiHop-RAG v4 controls (\nolinkurl{exp2_v4_controls_h100_bf16.json}; per-question rows in \nolinkurl{exp2_v4_controls_rows.json}; all 622 generated texts saved in \nolinkurl{exp2_v4_controls_texts.json}): $0/79$ and $0/116$ ingestion cap hits, zero input clipping, aligned bullet instructions with a common reader wrapper, $2{\times}2$ cross-model writer/reader swaps, and compact \texttt{Mono-Lattice-Short}. \emph{Joint}: accuracy over all 160 queries (correct answerable + abstained null). Relative total tokens vs.\ v3 \texttt{Isolated-Full}.}
+  \caption{\textbf{All ten MultiHop-RAG v4 controls.} Both writers use aligned bullet instructions for the long notes, complete article inputs and a common reader wrapper. Neither summaries nor dossiers hit the ingestion cap, with 0/79 and 0/116 hits, respectively. We cross the two writers with both readers and also test compact dossiers. Joint accuracy credits correct answers and abstained nulls across 160 items. Relative tokens use v3 \texttt{Isolated-Full} as the baseline. Appendix~\ref{app:manifest} lists the results, per-question rows and all 622 saved texts.}
   \label{tab:v4_controls}
 \end{table*}
 
-\paragraph{Experimental audit history, v2 outcomes, and complete results manifest.}
-All 19 JSON files under \nolinkurl{experiments/results/} are retained for full audit transparency:
-(1) ownership trace and microbenchmarks (\nolinkurl{exp1_real_trace.json}, \nolinkurl{exp1_codeowners_results.json});
-(2) initial single-seed prototypes (\nolinkurl{exp2_stageb_results.json}, \nolinkurl{exp2_stageb_amended.json}, \nolinkurl{exp2_stageb_amended_rows.json}), held-out check (\nolinkurl{exp2_confirmatory_s20261208.json}, \nolinkurl{exp2_confirmatory_s20261208_rows.json}), and intermediate 7-arm 4-bit MLX run (\nolinkurl{exp2_overhaul_results.json}, \nolinkurl{exp2_overhaul_results_rows.json});
-(3) our 10-arm 4-bit MLX v2 run governed by internal analysis plan \nolinkurl{experiments/PREREG_V2_OVERHAUL.md} (committed alongside v2/v3 logs; git history alone cannot verify pre-run freeze; \nolinkurl{exp2_v2_overhaul_results.json}, \nolinkurl{exp2_v2_overhaul_results_rows.json}) and 4B follow-up (\nolinkurl{exp2_v2_followup_results.json}, \nolinkurl{exp2_v2_followup_results_rows.json})---in v2, \texttt{max\_tokens=210} produced up to $\vTwoNineBFullCapF$ forced cap hits, \texttt{Mono-Lattice} contexts were $17\%$--$44\%$ shorter than retrieval, and the executed 11-test Holm family gave \texttt{LMF-CLP-NoGate} vs.\ \texttt{Mono-Lattice} hits of $\vTwoSaFourBNgC$ vs.\ $\vTwoSaFourBMonoC$ ($p \vTwoSaFourBNgMonoP$) on 4B specs, $\vTwoMhFourBNgC$ vs.\ $\vTwoMhFourBMonoC$ ($p \vTwoMhFourBNgMonoP$) on 4B news, $\vTwoSaNineBNgC$ vs.\ $\vTwoSaNineBMonoC$ ($p \vTwoSaNineBNgMonoP$) on 9B specs, and $\vTwoMhNineBNgC$ vs.\ $\vTwoMhNineBMonoC$ ($p \vTwoMhNineBNgMonoP$) on 9B news;
-(4) our exploratory 11-arm \texttt{bfloat16} H100 v3 run (\nolinkurl{exp2_v3_h100_bf16_results.json}, \nolinkurl{exp2_v3_h100_bf16_results_rows.json}), v4 aligned-instruction controls (\nolinkurl{exp2_v4_controls_h100_bf16.json}, \nolinkurl{exp2_v4_controls_rows.json}, \nolinkurl{exp2_v4_controls_texts.json}; Table~\ref{tab:v4_controls}), and the MultiHop-RAG query-tuple/checksum manifest (\nolinkurl{multihop_rag_qtuple_manifest.json}, pinning SHA-256 checksums of \texttt{MultiHopRAG.json} and \texttt{corpus.json}).
-Deviations across phases are explicit: (a)~\emph{v2} expanded the plan's 7 focal contrasts to 11 executed Holm tests per cell by adding \texttt{NoGate} vs.\ overlapping \texttt{BM25}, \texttt{BM25-NoOverlap} vs.\ \texttt{Mono}, and two answerable-only forced-error contrasts; (b)~\emph{v3} is a post-hoc exploratory H100 \texttt{bfloat16} run raising Suite A's cap to \texttt{max\_tokens=512}, adding \texttt{No-Context-AllowAbstain} and larger abstractive budgets, and executing 13 Holm tests per cell (Suite A: 9 accuracy + 4 forced-error; news: 9 accuracy + 4 copies of allowed-mode error contrasts, alongside clean 9-test news accuracy Holm) plus 8 Suite A integer-hit template Wilcoxon tests (preserved historical \texttt{template\_clustered\_tests} in \nolinkurl{exp2_v3_h100_bf16_results.json} retains raw $0.938$ for 4B \texttt{BM25-NoOverlap} vs.\ \texttt{Mono} and $0.305$ for 9B \texttt{Summary} vs.\ \texttt{Mono} due to float tie-splitting, whereas \nolinkurl{export_v3_macros.py} recomputes exact integer-hit values $1.000$ and $0.438$ from per-query rows; adjusted values remain $1.000$); and (c)~\emph{v4} is a news-only diagnostic run executing 4 within-reader contrasts (\emph{H4}: U-vs-Sum, U-vs-Short, Mono/Sum swaps), while \emph{H8} and \emph{H20} in Table~\ref{tab:v4_main} are post-hoc cross-run contrasts against saved v3 retrieval rows (static query-crossover restored in Finding~1). Note that \texttt{commit\_sha} in JSON logs records the HuggingFace model-card revision rather than a git code commit.
+\subsubsection{Models, samples and scoring}
+\label{app:sample}
 
-\paragraph{AI-assistance disclosure.}
-Code, plotting scripts, and manuscript revisions were assisted by LLM coding agents; experiments, unit tests, macro exports, and figures ran on hardware with greedy decoding and fixed analysis seeds (GPU kernels and wall times are not bit-deterministic). Post-hoc replay checks recomputed QA scores, paired tests, and ownership trace shares from archived per-query rows and PR traces; archived in-process timings and aggregate GPU wall times are reported as logged.
+\textbf{The same questions recur across methods, and some questions share evidence.}
+We run all 11 v3 methods once per model at temperature zero with thinking off. We use \texttt{Qwen/Qwen3.5-4B} at \texttt{\shaFourB} and \texttt{Qwen/Qwen3.5-9B} at \texttt{\shaNineB} through \texttt{vLLM}. The H100 v3 run took $\vThreeElapsedMin$ minutes. We did not log v3 backend versions. The v4 logs record \texttt{vLLM} \vFourVllmVer{} and \texttt{torch} \vFourTorchVer{}.
+
+\paragraph{Suite A templates.}
+Each seed from 101 through 105 supplies 32 files and 30 questions. Of the 150 queries, 110 supply two files and 40 supply three. The 24 answerable templates fall into four groups of six.
+\begin{itemize}[leftmargin=1.1em,itemsep=1pt,topsep=2pt]
+  \item \texttt{T01}--\texttt{T06} use untagged revisions in postmortems from Monday through Tuesday to Thursday.
+  \item \texttt{T07}--\texttt{T12} use three operands, typically with two binary operations.
+  \item \texttt{T13}--\texttt{T18} ask yes/no questions. Each template splits 3/2 or 2/3 across the five seeds.
+  \item \texttt{T19}--\texttt{T24} query files after edits from version 1 to version 2.
+\end{itemize}
+The six remaining templates, \texttt{T25}--\texttt{T30}, ask about missing settings. Each seed also contributes 12 unauthorized probes. The tested CLP store refused all 60 before cache lookup.
+
+\paragraph{Task limitations.}
+Eleven answerable templates need just one file. For 80 queries, \texttt{limits.py} and \texttt{policy.yaml} together average about 857 raw characters or 913 formatted characters, within $B=1{,}400$. Templates \texttt{T04}--\texttt{T06} mix units. Templates \texttt{T12}--\texttt{T14}, \texttt{T16}, \texttt{T23} and \texttt{T24} combine rate caps with counts or times. The post-edit wording in \texttt{T21} is ambiguous.
+
+\paragraph{Suite B sampling.}
+We sample 120 answerable questions from $\mhQualPool$ qualifying MultiHop-RAG questions and 40 nulls from a separate pool of 301. Answerables require two to four gold articles with bodies of at most 12,000 characters each. We favor shared articles and cap each at $\mhMaxArtFreq$ answerable uses. A null receives the three highest-ranked distractors by BM25 on titles and the first 1,500 body characters. Including nulls raises maximum reuse to 14.
+
+The resulting sample spans $\mhDocCount$ articles, $\mhUniqueTuples$ tuples and 24 analysts. Always answering ``yes'' scores $\mhAlwaysYes\%$ on answerable items. The closed-book prompts receive only the question. One requires a \texttt{FINAL:} answer and the other permits \texttt{FINAL: UNANSWERABLE}. Neither has a separate forced run.
+
+\paragraph{Released grader.}
+We extract the last \texttt{FINAL:} answer or, failing that, the last nonempty line. The parser recognizes an empty response, the substrings \texttt{UNANSWERABLE} and \texttt{INSUFFICIENT INFORMATION}, or an exact match to \texttt{UNKNOWN}, \texttt{N/A} or \texttt{NONE}. Matching ignores case. A refusal is correct exactly when the item is unanswerable.
+
+For yes/no gold answers we grade the first yes/no token. For numeric gold we grade the terminal number. Otherwise we accept the normalized gold phrase or all tokenized gold terms if there are at least two. This rule can miss aliases, credit a contradiction on \texttt{mh\_043} and credit both options in one response on \texttt{mh\_086}.
+
+\subsubsection{What the reader receives}
+\label{app:implementation}
+
+\textbf{The character targets are soft, and the token caps apply to individual generation attempts.}
+The six core modules contain \srcCoreLines{} lines. The nine unit tests in \nolinkurl{tests/test_invariants.py} pass.
+
+\paragraph{Ranking.}
+We use Okapi BM25 with $k_1=1.5$ and $b=0.75$. Each ranking string joins the document ID and passage text. We omit syntax-tree symbol names from that string. Spans come from Python syntax trees, YAML keys or prose with title prefixes. When the question names a target in backticks, matching live symbols precede the BM25-ranked remainder. Only gated span retrieval includes notices for missing or similar identifiers.
+
+\paragraph{Tokenizer.}
+We split camel case and identifier separators, lowercase the text and retain alphanumeric tokens of at least two characters. After removing stop words, we strip a final \texttt{s} from tokens longer than four characters unless they end in \texttt{ss} or \texttt{ms}. The full set of 54 stop words follows.
+
+{\small\raggedright\noindent\texttt{about, according, across, after, and, are, been, before, being, between, both, configured, considering, could, current, currently, did, does, each, for, from, had, has, have, how, into, many, much, only, onto, over, setting, should, than, that, the, their, then, there, this, under, value, was, were, what, when, where, which, who, whom, whose, will, with, would}.\par}
+
+\paragraph{Chunk construction.}
+A chunk contains up to three segments. The overlapping method advances two segments and the disjoint method advances three. Long lines split at sentence boundaries with a 420-character target per segment. A single sentence stays intact. The overlap and disjoint variants respectively contain seven and six line occurrences above 420 characters. The longest sentence has 689 characters in \texttt{news\_0062.txt}.
+
+News chunks include title and source metadata. In overlap then disjoint order, maximum chunk sizes are 791 and 933 characters on specifications and 1,397 and 1,372 on news. On news, 131 of 1,442 overlapping chunks and 93 of 948 disjoint chunks exceed 1,100 characters, or $9.1\%$ and $9.8\%$.
+
+\paragraph{Packing.}
+We keep the first passage, then add ranked passages up to 20 chunks or 28 spans. If the next block would overshoot $B$, we keep it only when doing so brings the formatted context closer to $B$, then stop. Counts include formatting. Chunks here use \texttt{BM25-NoOverlap} and spans use \texttt{NoSup}.
+
+\smallskip\noindent\begin{minipage}{\linewidth}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Suite and method & $B$ & Above $B$ & Max. chars\\
+\midrule
+Specs, chunks & 1,400 & 59/150 & 1,880\\
+Specs, spans & 1,400 & 80/150 & 1,584\\
+News, chunks & 4,800 & 77/160 & 5,341\\
+News, spans & 4,800 & 77/160 & 5,266\\
+\bottomrule
+\end{tabular*}
+\end{minipage}\par\smallskip
+
+\paragraph{V3 summary budgets.}
+We generate a dossier once per versioned tuple and a summary once per file version. The dossier targets are larger than the retrieval targets. The instructions, output format, input limits and pressure on the token budgets also differ. The following word targets and output caps refer to each generation.
+
+\smallskip\noindent\begin{minipage}{\linewidth}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+Input & Target words & Token cap\\
+\midrule
+Spec tuple & 240--300 & 450\\
+Spec file & 110--130 & 220\\
+News tuple & 900--1,000 & 1,400\\
+News article & 240--280 & 420\\
+\bottomrule
+\end{tabular*}
+\end{minipage}\par\smallskip
+
+For specifications we take up to 9,000 characters per formatted tuple or 6,000 per file. For news, the per-article summary prompt clips inputs at 10,000 characters, affecting 9/79 articles. The dossier prompt takes at most $\lfloor 32{,}000/k\rfloor$ characters from each of $k$ articles, clipping 10/116 tuples.
+
+Across news generations, 4B uses $99.6\%$ and 9B uses $99.0\%$ of the total dossier token allowance. For summaries the shares are $95.2\%$ and $98.8\%$. These are aggregate shares. We did not log v3 stopping reasons per tuple.
+
+\paragraph{V4 controls.}
+We supply complete articles and use the same reader wrapper. Bullet instructions target 200--240 words per article for both separate summaries and untruncated dossiers. Concatenating summaries adds about 60.5 characters of headings per context. Output caps rise to 1,200 tokens per summary and 3,000 per long dossier.
+
+The compact dossier prompt asks for 350--450 words total, under 3,000 characters, with explicit guidance to preserve comparative claims. Its token cap is 1,500. No generation hits a token cap, including the compact notes. We save all 622 texts across both writers. Table~\ref{tab:v4_controls} reports every reader and writer combination we tested.
+
+\paragraph{Decoding and repairs.}
+Suite A permits 512 tokens per attempt in allowed and forced modes, up from 210 in v2. News uses only the allowed evaluation, with 128 tokens for plain output or 384 for gated JSON. Plain methods never retry. Each gated reader may repair a failed answer once. Counts below give the number of repairs per method.
+
+\smallskip\noindent\begin{minipage}{\linewidth}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Reader & Specs allowed & Forced & News\\
+\midrule
+4B full text & 8 & 45 & 94\\
+4B spans & 11 & 38 & 79\\
+9B full text & 10 & 31 & 49\\
+9B spans & 7 & 22 & 29\\
+\bottomrule
+\end{tabular*}
+\end{minipage}\par\smallskip
+
+\subsubsection{What verification can certify}
+\label{app:gate}
+
+\textbf{A passing answer can reuse a number from a real quotation without answering the question.}
+The verifier reads \texttt{status}, \texttt{citations}, \texttt{op}, \texttt{expr} and \texttt{answer} from JSON. It rejects an abstention if the span window reports exact hits for all explicitly requested targets. A substantive answer must be nonempty and cite evidence.
+
+\paragraph{Text checks.}
+The gate resolves each \texttt{@id} against the authorized view and rejects unknown or superseded spans. Full text assigns one identifier per file. After trimming surrounding ellipses and quotation marks and normalizing whitespace, the quote must be a verbatim substring at least $\min(8,L)$ characters long, where $L$ is the normalized span length. Each explicit backtick target recorded in the window must match a cited symbol or have its final identifier in a quote.
+
+For a nonnumeric, non-Boolean answer with eligible tokens, at least one such token must occur in the quotes. For yes/no answers the gate checks a Boolean expression result when available. Otherwise it checks \texttt{gt}, \texttt{lt} or \texttt{eq} against the first two operands when present.
+
+\paragraph{Arithmetic checks.}
+Each number supplied as a citation value must occur in that quote. Without a value, the quote supplies the operands. A numeric answer may use a quoted number or a permitted result. The gate evaluates explicit \texttt{expr} syntax trees with decimal arithmetic over quoted literals. It permits unary signs, addition, subtraction, multiplication, division, absolute value and a single comparison. The expression length limit is 160 characters, with no fixed operand count.
+
+The fallback runs even when the model supplies \texttt{expr}. It takes the first four distinct operands in order and forms all signed sums of subsets of size two through four. It also accepts absolute values of these sums and of numeric expression results. This checks arithmetic consistency without establishing semantic entailment.
+
+\subsubsection{Finding 1. Dossier budgets and dependence}
+\label{app:budgets}
+
+\textbf{The retrieval advantage depends on the dossier budget and the unit used for inference.}
+In v3 we count one ingestion per distinct key plus allowed-mode QA on 150 specifications or 160 news queries. CPU indexing is excluded. Under these targets, \texttt{Mono-Lattice} consumes $2.5$ to $4.2$ times the total tokens of \texttt{BM25-NoOverlap} or \texttt{NoSup}.
+
+\paragraph{V3 comparisons.}
+Against \texttt{Mono-Lattice}, none of \texttt{NoGate}, \texttt{NoSup} and \texttt{BM25-NoOverlap} shows a significant difference on specifications or 4B news. On 4B specifications \texttt{NoSup} scores $\SaFourBClpNsAcc\%$ versus $\SaFourBMonoAcc\%$, with Holm $p\SaFourBPAccNsMono$. It wins on $\SaFourBTplWNsMono$ templates, loses on $\SaFourBTplLNsMono$ and ties on $\SaFourBTplTNsMono$, with raw Wilcoxon $p\SaFourBTplRawPNsMono$. On 9B specifications the paired Holm result is $p\SaNineBPAccNsMono$.
+
+On 4B news, \texttt{NoSup} scores $\MhFourBClpNsAcc\%$ against $\MhFourBMonoAcc\%$, with Holm $p\MhFourBPAccNsMono$. On 9B news, non-overlapping chunks lead by $\MhNineBDiffBmNoMono$ points and spans by $\MhNineBDiffNsMono$ points. Both tests below use the v3 dossier.
+
+\smallskip\noindent\begin{minipage}{\linewidth}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcc@{}}
+\toprule
+Holm family & Chunks & Spans\\
+\midrule
+13 executed tests & $p\MhNineBPAccBmNoMono$ & $p\MhNineBPAccNsMono$\\
+9 accuracy tests & $p\MhNineBHolmNineBmNoMono$ & $p\MhNineBHolmNineNsMono$\\
+\bottomrule
+\end{tabular*}
+\end{minipage}\par\smallskip
+
+Across all 52 executed v3 tests, both adjusted values remain at most $6.8\times10^{-6}$. Full text minus \texttt{NoSup} gives $\MhFourBDiffFullNs$ points on 4B news, $\MhNineBDiffFullNs$ on 9B news and $\SaNineBDiffFullNs$ on 9B specifications. On 4B specifications full text gets $\SaFourBFullAnsCorrCnt$ correct versus $\SaFourBClpNsAnsCorrCnt$ for spans, a gap of $\SaFourBDiffFullNs$ points.
+
+\paragraph{V4 paired comparisons.}
+Table~\ref{tab:v4_main} uses saved v3 retrieval rows. Non-overlapping chunks score $\MhFourBBmNoAnsCorrCnt$ hits on 4B and $\MhNineBBmNoAnsCorrCnt$ on 9B, using $\MhFourBBmNoTotK\text{k}$ tokens on each. Spans score $\MhFourBClpNsAnsCorrCnt$ and $\MhNineBClpNsAnsCorrCnt$ with $\MhFourBClpNsTotK\text{k}$ and $\MhNineBClpNsTotK\text{k}$ tokens. The 4B untruncated dossier gets $\vFourFourBMonoUC$ hits. Its 9B counterpart improves from $\MhNineBMonoAnsCorrCnt$ in v3 to $\vFourNineBMonoUC$ in v4, with raw $p\vFourNineBMonoUvsVThreeP$. Prompts, coverage and caps changed together.
+
+The 9B untruncated dossier consumes $3.3$ to $3.5$ times the total tokens of retrieval. Comparison questions account for $\vFourNineBCompGainBm$ of $\vFourNineBNetGainBm$ net gains with chunks and $\vFourNineBCompGainNs$ of $\vFourNineBNetGainNs$ with spans. The item-level paired bootstrap gives the following $95\%$ intervals in percentage points.
+
+\smallskip\noindent\begin{minipage}{\linewidth}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcc@{}}
+\toprule
+9B minus long dossier & Chunks & Spans\\
+\midrule
+Paired interval & $[\vFourNineBMonoUDiffBmCiLo,\vFourNineBMonoUDiffBmCiHi]$ & $[\vFourNineBMonoUDiffNsCiLo,\vFourNineBMonoUDiffNsCiHi]$\\
+Holm H8 & $p\vFourNineBMonoUHolmEightBmNo$ & $p\vFourNineBMonoUHolmEightNs$\\
+Holm H20 & $p\vFourNineBMonoUHolmTwentyBmNo$ & $p\vFourNineBMonoUHolmTwentyNs$\\
+$\mhNumTuplesAns$ tuples & $p\vFourNineBMonoUTupPBmNo$ & $p\vFourNineBMonoUTupPNs$\\
+$\mhNumComponents$ article clusters & $p\vFourNineBMonoUCmpPBmNo$ & $p\vFourNineBMonoUCmpPNs$\\
+\bottomrule
+\end{tabular*}
+\end{minipage}\par\smallskip
+
+H8 covers both retrieval methods against long and compact dossiers on both models. H20 includes all 20 comparisons with the five v4 conditions per reader. Only the span contrast against the long 9B dossier remains significant at $5\%$ under H20. Both families are post hoc.
+
+The last two rows use exact sign flips on sums of paired differences. We first group by identical article tuples, then join questions linked by any shared article into connected components. Neither method clears $5\%$ with components as units. Every leave-one-component-out difference remains positive.
+
+\paragraph{Separate versus joint writing.}
+On 4B, separate summaries score $\vFourFourBSumUAcc\%$ versus $\vFourFourBMonoUAcc\%$ for long dossiers, with raw $p\vFourFourBPRawSumVsMono$. On 9B the order reverses, with $\vFourNineBSumUAcc\%$ versus $\vFourNineBMonoUAcc\%$ and raw $p\vFourNineBPRawSumVsMono$.
+
+For 9B, long dossiers average $\vFourNineBMonoUCtxC$ characters versus $\vFourNineBSumUCtxC$ for separate summaries with headings, a reduction of $\vFourNineBMonoBrevPct\%$. As tuple size increases from two to three to four, the dossier averages 255, 188 and 145 words per article, respectively.
+
+\paragraph{Writer swaps.}
+Within each reader, H4 adjusts four tests covering long versus separate notes, long versus compact dossiers and the two writer swaps for dossiers and summaries. Swapping the dossier writer gives raw $p\vFourFourBPRawMonoCross$ and adjusted $p\vFourFourBPHolmMonoCross$ for the 4B reader. For the 9B reader the corresponding values are $p\vFourNineBPRawMonoCross$ and $p\vFourNineBPHolmMonoCross$.
+
+With 4B writing for 9B, the change in hits is $\vFourNineBSwapGainInf$ on inference, $\vFourNineBSwapGainComp$ on comparison and $\vFourNineBSwapGainTemp$ on temporal questions. This leaves $\remainingCompGain$ of the $\vFourNineBCompGainNs$ extra comparison hits with \texttt{NoSup}.
+
+\paragraph{Compact dossiers.}
+Mean context length is $\vFourFourBMonoSCtxC$ characters for 4B and $\vFourNineBMonoSCtxC$ for 9B. Despite zero cap hits in 116 calls per writer, 13/116 notes on 4B and 67/116 on 9B exceed 3,000 characters. Long versus compact gives H4 $p\vFourFourBPHolmMonoUVsS$ on 4B and $p\vFourNineBPHolmMonoUVsS$ on 9B. Compact dossiers trail retrieval by $\vFourNineBMonoSDiffBmNo$ to $\vFourNineBMonoSDiffNs$ points, with raw $p\le4.1\times10^{-5}$.
+
+\paragraph{Static token crossover.}
+After ingestion, compact dossiers save $33\%$ to $49\%$ of tokens per query. To estimate when those savings cover ingestion, divide ingestion tokens by mean savings per query and round up. Holding the corpus and query mix fixed gives \vFourFourBShortCrossNs{} to \vFourFourBShortCrossBmNo{} queries for 4B and \vFourNineBShortCrossNs{} to \vFourNineBShortCrossBmNo{} for 9B. In each range the lower endpoint compares with spans and the upper with non-overlapping chunks.
+
+\subsubsection{Finding 2. Supersession checks}
+\label{app:stale}
+
+\textbf{A perfect score on the stale-claim questions masks failures of the model pass.}
+For each prose document, \texttt{MD\_SUPERSESSION\_SYS} requests active and superseded paragraph IDs with an 80-token cap. For news the input includes at most 12 body spans of up to 360 characters each. The guard requires nonempty valid active and superseded lists and rejects a proposal that supersedes every span.
+
+On the 30 postmortems, 4B returns $\supFourBPmEmptyAct$ empty active lists and $\supFourBPmExact$ exact matches. The 9B model returns $\supNineBPmEmptyAct$ empty lists and $\supNineBPmExact$ exact matches. It flags $\supNineBMhFlagged$ of $\supNineBMhTotal$ news articles. The pass costs $\SaNineBClpNgIngK\text{k}$ ingestion tokens on 9B specifications and $\MhNineBClpNgIngK\text{k}$ on 9B news.
+
+For both models, \texttt{NoGate} versus \texttt{NoSup} yields zero wins, zero losses and 24 ties by answerable template, with Holm $p=1.000$. The six \texttt{prose\_supersession} templates already give 30/30 hits over five seeds without the pass.
+
+\subsubsection{Finding 3. Closed-book scoring}
+\label{app:grading}
+
+\textbf{Accepting two aliases and rejecting one contradiction reverses the 9B ranking against spans.}
+Must-answer \texttt{No-Context} scores $\SaFourBNoCtxAcc\%$ on specifications for both models. The same prompt scores $\MhFourBNoCtxAcc\%$ on answerable news with 4B and $\MhNineBNoCtxAcc\%$ with 9B. Neither model earns a recognized abstention on the 40 nulls.
+
+\paragraph{Paired comparisons.}
+On 9B news, must-answer versus chunks gives raw $p\MhNineBNoCtxVsBmNoRawP$ and versus spans gives $p\MhNineBNoCtxVsNsRawP$. Among $\MhNineBNoCtxAnsCorrCnt$ closed-book hits, the two retrieval methods abstain on $\MhNineBNoCtxLostAbstMin$ to $\MhNineBNoCtxLostAbstMax$ and answer incorrectly on $\MhNineBNoCtxLostWrongMin$ to $\MhNineBNoCtxLostWrongMax$.
+
+\paragraph{Post-hoc regrading.}
+We rescore 120 answerable 9B news items. Rows show two closed-book prompts, two v3 retrieval methods and the long v4 dossier. Exact matching compares lowercase alphanumeric token sequences.
+
+\smallskip\noindent\begin{minipage}{\linewidth}
+\small
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Method & Released & Exact & Aliases & Negation\\
+\midrule
+Must answer & $\MhNineBNoCtxAnsCorrCnt$ & $\MhNineBSensStrictNoCtx$ & $\MhNineBSensAliasNoCtx$ & $\MhNineBSensAliasNegNoCtx$\\
+May abstain & $\MhNineBNoCtxAbAnsCorrCnt$ & $\MhNineBSensStrictNoCtxAb$ & $\MhNineBSensAliasNoCtxAb$ & $\MhNineBSensAliasNegNoCtxAb$\\
+Chunks & $\MhNineBBmNoAnsCorrCnt$ & $\MhNineBSensStrictBmNo$ & $\MhNineBSensAliasBmNo$ & $\MhNineBSensAliasNegBmNo$\\
+Spans & $\MhNineBClpNsAnsCorrCnt$ & $\MhNineBSensStrictNs$ & $\MhNineBSensAliasNs$ & $\MhNineBSensAliasNegNs$\\
+Dossier & $\vFourNineBMonoUC$ & $\MhNineBSensStrictMonoU$ & $\MhNineBSensAliasMonoU$ & $\MhNineBSensAliasNegMonoU$\\
+\bottomrule
+\end{tabular*}
+\end{minipage}\par\smallskip
+
+The aliases column credits ``Alameda'' for ``Alameda Research'' and ``Yes'' for ``True'' in either direction. The last column also rejects ``do not align'' on \texttt{mh\_043}. Against the long dossier, exact scoring gives H8 $p\MhNineBSensStrictHolmBmNo$ for chunks and $p\MhNineBSensStrictHolmNs$ for spans. Accepting the aliases gives $p\MhNineBSensAliasHolmBmNo$ and $p\MhNineBSensAliasHolmNs$, respectively.
+
+On 9B inference questions, accepting aliases widens the retrieval lead over abstain-permitted closed book from 0--5 to 7.5--17.5 points. The latter prompt scores $\MhNineBSensAliasInfAb$ of 40 against $\MhNineBSensAliasInfMin$ to $\MhNineBSensAliasInfMax$ for retrieval. On temporal questions, always answering ``no'' gets 17 of 40 correct, one more than either abstain-permitted closed-book model.
+
+\paragraph{Joint accuracy.}
+When abstention is allowed, closed-book models fail on $40.0\%$ to $57.5\%$ of nulls. Every v3 method with documents abstains on all 40. Across 160 items, full text scores $\MhFourBFullJointAcc\%$ on 4B and $\MhNineBFullJointAcc\%$ on 9B. Ungated retrieval, including overlapping chunks, ranges from $\MhNineBBmJointAcc\%$ to $\MhFourBClpNsJointAcc\%$.
+
+Must-answer closed book scores $\MhFourBNoCtxJointAcc\%$ on 4B and $\MhNineBNoCtxJointAcc\%$ on 9B. Allowing abstention gives $\MhFourBNoCtxAbJointAcc\%$ and $\MhNineBNoCtxAbJointAcc\%$. The two 4B gates score 55 and 58 of 160, below 76 for must-answer closed book. The v3 joint dossier on 9B scores 79, below 85.
+
+\subsubsection{Finding 4. Forced errors and refusals}
+\label{app:refusals}
+
+\textbf{The reduction in total errors disappears when we recognize a common refusal phrase.}
+Table~\ref{tab:suitea} compares ungated and gated errors under the released parser, both on answerable items and overall.
+
+\paragraph{Token limits.}
+At the v2 cap of 210, 9B plain full text hits the forced cap $\vTwoNineBFullCapF$ times. Some cap hits coincide with errors. Adding the gate changes unflagged errors on answerable items from $\vTwoNineBFullErrFAns$ to $\vTwoNineBFullGErrFAns$. Excluding pairs where either method hits the cap gives $\vTwoNineBUncapFullErr$ to $\vTwoNineBUncapFullGErr$, with raw $p\vTwoNineBUncapP$.
+
+At the v3 cap of 512, allowed-mode cap hits range from zero to one per method on Suite A. Forced 9B full text hits the cap $\SaNineBFullCapF$ times. All four answerable hits are on \texttt{T05}. Removing capped pairs leaves $\SaNineBUncapFullErrFAns$ errors before gating and $\SaNineBUncapFullGErrFAns$ after, with raw $p\SaNineBUncapFullErrP$.
+
+\paragraph{Answerable errors and precision.}
+All four forced answerable error counts fall, with Holm values ranging from $p\SaNineBPFerrAnsFullG$ to $1.000$. With abstention allowed, precision rises for 4B full text, falls for 9B full text and 4B spans, and holds steady for 9B spans. Answerable accuracy on 9B full text falls from $\SaNineBFullAcc\%$ to $\SaNineBFullGAcc\%$.
+
+\paragraph{All forced items.}
+Under the released rule, total errors drop significantly for both full-text readers and the 4B span reader, with Holm $p\le4.0\times10^{-5}$. For 9B spans the drop from $\SaNineBClpNgErrF$ to $\SaNineBClpErrF$ has $p\SaNineBPFerrClpNg$. Across the seven plain methods with documents, ``not mentioned'' accounts for $\SaFourBNullPlainNm/\SaFourBNullPlainTot$ errors on 4B nulls and $\SaNineBNullPlainNm/\SaNineBNullPlainTot$ on 9B nulls.
+
+\paragraph{Recounting refusals.}
+We rescore only null responses and repeat the 13-test Holm adjustment. We match ``not mentioned'' alone or with ``in [the] [provided] context'' or its ``text'' variant. Brackets indicate optional words. A final period is optional. Counts compare unflagged errors before and after gating.
+
+\smallskip\noindent\begin{minipage}{\linewidth}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrc@{}}
+\toprule
+Reader & Before & After & Adjusted $p$\\
+\midrule
+4B full text & $\SaFourBNmErrAFullG$ & $\SaFourBNmErrBFullG$ & $p\SaFourBNmPHolmFullG$\\
+4B spans & $\SaFourBNmErrAClpNg$ & $\SaFourBNmErrBClpNg$ & $p\SaFourBNmPHolmClpNg$\\
+9B full text & $\SaNineBNmErrAFullG$ & $\SaNineBNmErrBFullG$ & $p\SaNineBNmPHolmFullG$\\
+9B spans & $\SaNineBNmErrAClpNg$ & $\SaNineBNmErrBClpNg$ & $p\SaNineBNmPHolmClpNg$\\
+\bottomrule
+\end{tabular*}
+\end{minipage}\par\smallskip
+
+Adding ``not found'', ``not specified'' and ``not configured'' covers 358/374 plain null errors. Under this four-form rule, 9B span errors rise from $\SaNineBSFourErrAClpNg$ to $\SaNineBSFourErrBClpNg$, with adjusted $p\SaNineBSFourPHolmClpNg$. Recognizing five longer denials beginning ``the provided items'' or ``the provided documents'' followed by ``do not contain information about'' changes the counts to $\SaNineBLongErrAClpNg$ and $\SaNineBLongErrBClpNg$, with $p\SaNineBLongPHolmClpNg$.
+
+\paragraph{False certifications and false flags.}
+The archived example in Finding~4 is \texttt{s101\_T25}. The 9B full-text gate certifies $\SaNineBFullGUnansCertF$ of 30 unanswerable items, all $\SaNineBFullGUnansConcF$ concrete values. The span gate certifies $\SaNineBClpUnansCertF$ of 30, comprising $\SaNineBClpUnansConcF$ concrete values and $\SaNineBClpUnansDenF$ denials. A \texttt{lookup} can cite an unrelated setting and pass.
+
+Of $\SaFourBFullGLabFAns$ flagged full-text answers on 4B, $\SaFourBFullGFlagCorrF$ were correct. On 9B, $\SaNineBFullGFlagCorrF$ of $\SaNineBFullGLabFAns$ were correct. As shares of all correct forced answers on answerable items, the false flags are $\SaFourBFullGFlagCorrF/\SaFourBFullGCorrFAns$ and $\SaNineBFullGFlagCorrF/\SaNineBFullGCorrFAns$, respectively.
+
+\subsection{Internal Analysis Plan and Deviations}
+\label{app:history}
+
+\textbf{The repository history cannot establish that the internal plan was frozen before the run.}
+We committed \nolinkurl{experiments/PREREG_V2_OVERHAUL.md} alongside the v2 and v3 logs. The \texttt{commit\_sha} field in JSON logs identifies the Hugging Face model revision. It does not identify the source code commit.
+
+\paragraph{V2.}
+The 10-method, 4-bit MLX study specified \texttt{LMF-CLP-NoGate} versus \texttt{Mono-Lattice} as a focal comparison. The broader H2 hypothesis also named \texttt{BM25-NoOverlap} and \texttt{NoSup}. The executed Holm family expanded from seven planned contrasts to 11 per model and suite. We added \texttt{NoGate} versus overlapping BM25, non-overlapping BM25 versus the dossier, and two forced-error comparisons restricted to answerable questions.
+
+V2 dossiers were $17\%$ to $44\%$ shorter than retrieval contexts. Below are answerable hits and 11-test Holm results.
+
+\smallskip\noindent\begin{minipage}{\linewidth}
+\small
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrc@{}}
+\toprule
+Suite & NoGate & Dossier & Holm $p$\\
+\midrule
+4B specs & $\vTwoSaFourBNgC$ & $\vTwoSaFourBMonoC$ & $p\vTwoSaFourBNgMonoP$\\
+4B news & $\vTwoMhFourBNgC$ & $\vTwoMhFourBMonoC$ & $p\vTwoMhFourBNgMonoP$\\
+9B specs & $\vTwoSaNineBNgC$ & $\vTwoSaNineBMonoC$ & $p\vTwoSaNineBNgMonoP$\\
+9B news & $\vTwoMhNineBNgC$ & $\vTwoMhNineBMonoC$ & $p\vTwoMhNineBNgMonoP$\\
+\bottomrule
+\end{tabular*}
+\end{minipage}\par\smallskip
+
+\paragraph{V3.}
+We moved to unquantized \texttt{bfloat16} on H100, raised the specification cap to 512, increased summary budgets and added \texttt{No-Context-AllowAbstain}. Each model and suite has 13 Holm tests. Suite A includes nine accuracy and four forced-error comparisons. For news there is no forced run, so the four error entries copy allowed-mode contrasts. We report a separate nine-test correction for news accuracy alone.
+
+The eight Suite A template comparisons use two-sided Wilcoxon signed-rank tests on integer hit differences across the 24 answerable templates, with \texttt{zero\_method=wilcox}. The saved \texttt{template\_clustered\_tests} field in the v3 results retains two raw values affected by floating-point tie splitting.
+
+For 4B non-overlapping chunks versus dossiers the historical raw value is $0.938$. For 9B summaries versus dossiers it is $0.305$. The exporter \nolinkurl{export_v3_macros.py} recomputes the tests from integer hits in the per-query rows, yielding $1.000$ and $0.438$, respectively. Both adjusted values remain $1.000$.
+
+\paragraph{V4.}
+The news follow-up runs H4 within each reader. Appendix~\ref{app:budgets} gives the static token crossover and post-hoc H8 and H20 tests against saved v3 retrieval rows.
+
+\subsection{Complete Results Manifest}
+\label{app:manifest}
+
+\textbf{The release retains all 19 JSON files in \nolinkurl{experiments/results/}.}
+
+\begingroup
+\small\raggedright\smallskip
+\noindent\textbf{Ownership traces and microbenchmarks.}\par
+\nolinkurl{exp1_real_trace.json}\\
+\nolinkurl{exp1_codeowners_results.json}\par\smallskip
+
+\noindent\textbf{Initial single-seed prototypes.}\par
+\nolinkurl{exp2_stageb_results.json}\\
+\nolinkurl{exp2_stageb_amended.json}\\
+\nolinkurl{exp2_stageb_amended_rows.json}\par\smallskip
+
+\noindent\textbf{Held-out check.}\par
+\nolinkurl{exp2_confirmatory_s20261208.json}\\
+\nolinkurl{exp2_confirmatory_s20261208_rows.json}\par\smallskip
+
+\noindent\textbf{Intermediate seven-method 4-bit MLX run.}\par
+\nolinkurl{exp2_overhaul_results.json}\\
+\nolinkurl{exp2_overhaul_results_rows.json}\par\smallskip
+
+\noindent\textbf{V2 study and 4B follow-up.}\par
+\nolinkurl{exp2_v2_overhaul_results.json}\\
+\nolinkurl{exp2_v2_overhaul_results_rows.json}\\
+\nolinkurl{exp2_v2_followup_results.json}\\
+\nolinkurl{exp2_v2_followup_results_rows.json}\par\smallskip
+
+\noindent\textbf{V3 exploratory H100 run.}\par
+\nolinkurl{exp2_v3_h100_bf16_results.json}\\
+\nolinkurl{exp2_v3_h100_bf16_results_rows.json}\par\smallskip
+
+\noindent\textbf{V4 aligned controls and saved texts.}\par
+\nolinkurl{exp2_v4_controls_h100_bf16.json}\\
+\nolinkurl{exp2_v4_controls_rows.json}\\
+\nolinkurl{exp2_v4_controls_texts.json}\par\smallskip
+
+\noindent\textbf{MultiHop-RAG query tuples.}\par
+\nolinkurl{multihop_rag_qtuple_manifest.json}\par
+\endgroup
+The tuple manifest pins the SHA-256 checksums of \texttt{MultiHopRAG.json} and \texttt{corpus.json}.
+
+\subsection{AI-Assistance Disclosure}
+
+\textbf{LLM coding agents assisted with code, plotting scripts and manuscript revisions.}
+We ran the experiments, unit tests, macro exports and figure generation on hardware. We used greedy decoding and fixed analysis seeds. GPU kernels and elapsed times are not bit-deterministic.
+
+Post-hoc replay checks recomputed QA scores, paired tests and ownership shares from archived per-query rows and PR traces. We report in-process timing summaries and aggregate GPU wall times as logged.
 
 \end{document}
