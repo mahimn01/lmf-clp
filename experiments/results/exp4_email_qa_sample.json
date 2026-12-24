@@ -1,0 +1,83 @@
+{
+ "seed": 20261223,
+ "questions_kept": 74735,
+ "messages_with_a_kept_question": 62406,
+ "mailboxes_with_enough_sets": 142,
+ "usable_recent_sets": 24783,
+ "usable_threads": 14334,
+ "asked_message_matches_enronqa": {
+  "messages": 1483,
+  "same_text": 1483,
+  "same_first_200_characters": 1483
+ },
+ "samples": {
+  "dev_recent": {
+   "mailboxes": 5,
+   "sets": 60,
+   "colleague_may_read_joint_entry": 0.0167,
+   "messages_colleague_may_read": 1.6167,
+   "messages_per_set": 5.0,
+   "joint_entry_has_no_other_reader": 0.9833,
+   "same_audience_group_size": {
+    "1": 19,
+    "4": 7,
+    "2": 7,
+    "5": 22,
+    "3": 5
+   },
+   "sets_where_the_colleague_sent_the_asked_message": 14,
+   "same_audience_entries_with_messages_outside_the_set": 38,
+   "same_audience_entries_with_a_message_later_than_the_set": 27,
+   "median_characters_per_set": 5492.5
+  },
+  "dev_thread": {
+   "mailboxes": 5,
+   "sets": 53,
+   "colleague_may_read_joint_entry": 0.6033,
+   "messages_colleague_may_read": 2.4,
+   "messages_per_set": 3.0967,
+   "joint_entry_has_no_other_reader": 0.38,
+   "same_audience_group_size": {
+    "0": 53
+   },
+   "sets_where_the_colleague_sent_the_asked_message": 16,
+   "same_audience_entries_with_messages_outside_the_set": 0,
+   "same_audience_entries_with_a_message_later_than_the_set": 0,
+   "median_characters_per_set": 3730.0
+  },
+  "main_recent": {
+   "mailboxes": 137,
+   "sets": 1096,
+   "colleague_may_read_joint_entry": 0.0155,
+   "messages_colleague_may_read": 1.5693,
+   "messages_per_set": 5.0,
+   "joint_entry_has_no_other_reader": 0.9781,
+   "same_audience_group_size": {
+    "5": 397,
+    "2": 162,
+    "4": 78,
+    "3": 103,
+    "1": 356
+   },
+   "sets_where_the_colleague_sent_the_asked_message": 358,
+   "same_audience_entries_with_messages_outside_the_set": 695,
+   "same_audience_entries_with_a_message_later_than_the_set": 463,
+   "median_characters_per_set": 6647.5
+  },
+  "main_thread": {
+   "mailboxes": 137,
+   "sets": 274,
+   "colleague_may_read_joint_entry": 0.6277,
+   "messages_colleague_may_read": 2.3832,
+   "messages_per_set": 3.0292,
+   "joint_entry_has_no_other_reader": 0.3029,
+   "same_audience_group_size": {
+    "0": 274
+   },
+   "sets_where_the_colleague_sent_the_asked_message": 75,
+   "same_audience_entries_with_messages_outside_the_set": 0,
+   "same_audience_entries_with_a_message_later_than_the_set": 0,
+   "median_characters_per_set": 3764.5
+  }
+ }
+}

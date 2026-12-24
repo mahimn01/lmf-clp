@@ -1,0 +1,32 @@
+{
+ "model": "Qwen3.5-9B",
+ "questions": 10,
+ "prompts": 146,
+ "longest_prompt": 5321,
+ "largest": {
+  "value": 362.0,
+  "attention_score": 412.37530517578125
+ },
+ "identical_prompts": 90,
+ "same_letter": 90,
+ "seconds": {
+  "bfloat16": {
+   "gates": 88.4,
+   "notes": 356.3,
+   "answers": 109.9
+  },
+  "float16": {
+   "gates": 57.8,
+   "notes": 305.6,
+   "answers": 72.5
+  }
+ },
+ "rule": {
+  "finished_in_float16": true,
+  "timing_undisturbed": true,
+  "values_far_below_the_limit": true,
+  "same_letters": true,
+  "saves_time": true
+ },
+ "number_format": "float16"
+}

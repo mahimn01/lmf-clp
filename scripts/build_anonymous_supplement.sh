@@ -18,7 +18,7 @@ rm -f "${ARCHIVE}" "${ARCHIVE_TMP}"
 PKG="${STAGE}/lmf-clp-anonymous"
 mkdir -p "${PKG}"
 
-# Copy clean source, tests, experiments, and active paper files (excluding stale macros/figs, .git, .venv, preprint/prebuilt PDF)
+# Copy clean source, tests, experiments, and paper files (without .git, .venv and built PDFs; unused figures go below)
 rsync -a \
   --exclude='.git/' \
   --exclude='.venv/' \
@@ -34,14 +34,15 @@ rsync -a \
   --exclude='paper/workshop_2027.sty' \
   --exclude='paper/stageb_metrics.tex' \
   --exclude='paper/v2_metrics.tex' \
-  --exclude='paper/figures/fig1_acl_sharing.pdf' \
-  --exclude='paper/figures/fig1_acl_sharing_v2.pdf' \
-  --exclude='paper/figures/fig2_stageb_pareto.pdf' \
-  --exclude='paper/figures/fig2_v2_pareto.pdf' \
   --exclude='experiments/data/multihop_rag/' \
   "${ROOT}/src" "${ROOT}/tests" "${ROOT}/experiments" "${ROOT}/paper" "${PKG}/"
 
-cp "${ROOT}/pyproject.toml" "${ROOT}/LICENSE" "${ROOT}/README.md" "${PKG}/"
+cp "${ROOT}/pyproject.toml" "${ROOT}/LICENSE" "${PKG}/"
+
+# Figures left over from earlier versions of the paper stay out
+for fig in "${PKG}"/paper/figures/*.pdf; do
+  grep -q "figures/$(basename "${fig}")" "${PKG}/paper/main.tex" || rm "${fig}"
+done
 
 # Scrub author metadata cleanly (with brace-balanced \author{...} replacement) and update staged build script
 python3 - "${PKG}" <<'PY'
@@ -84,15 +85,30 @@ if pp.exists():
     txt = re.sub(r'https://github\.com/[^\s"\']+', '<ANONYMIZED-REPO-URL>', txt)
     pp.write_text(txt, encoding="utf-8")
 
-# 3. Scrub README.md (and remove references to non-shipped build_anonymous_supplement.sh / main_preprint.pdf)
-rd = pkg / "README.md"
-if rd.exists():
-    txt = rd.read_text(encoding="utf-8")
-    txt = re.sub(r'https://github\.com/mahimn[^\s\)\]]+', '<ANONYMIZED-REPO-URL>', txt, flags=re.I)
-    txt = re.sub(r'mahimn[^\s\)\],]*', 'anonymous', txt, flags=re.I)
-    txt = txt.replace("paper/main_preprint.pdf", "paper/main_anonymous.pdf")
-    txt = txt.replace("./scripts/build_anonymous_supplement.sh", "# (anonymous supplement already packaged)")
-    rd.write_text(txt, encoding="utf-8")
+# 3. Write a short README for the archive (the repository's own README is not shipped)
+(pkg / "README.md").write_text("""# Code and data for the anonymous submission
+
+- `paper/`: LaTeX source, figures and the PDF. `paper/v3_metrics.tex` holds every number; `experiments/export_v3_macros.py` writes it.
+- `experiments/PREREG_*.md`: the plans, with their amendments. `experiments/results/`: the result files behind the paper.
+- `src/lmf_clp/`: the prototype store with access checks. `tests/`: unit tests.
+- The appendix "Plans, Changes and Files" of the paper says which script and which file belongs to which result.
+
+Rebuild the numbers and figures from the result files (Python 3.12 or newer, numpy and matplotlib):
+
+    PYTHONPATH=src python experiments/export_v3_macros.py
+    PYTHONPATH=src python experiments/make_v3_figures.py
+
+Run the tests (they also need pytest, pyyaml, scipy, torch 2.16 and transformers 5.27, but no model and no download):
+
+    PYTHONPATH=src:experiments python -m pytest tests
+
+Not included, because they are public elsewhere:
+
+- Enron mail: https://www.cs.cmu.edu/~enron/enron_mail_20150507.tar.gz
+- EU mail: https://snap.stanford.edu/data/email-Eu-core-temporal.txt.gz
+- EnronQA questions: https://huggingface.co/datasets/MichaelR207/enron_qa_0922 (test split)
+- MultiHop-RAG: https://huggingface.co/datasets/yixuantt/MultiHopRAG, both JSON files go to `experiments/data/multihop_rag/`
+""", encoding="utf-8")
 
 # 4. Scrub paper/main.tex author block and preprint repo URL (no fake placeholder domains)
 tex = pkg / "paper" / "main.tex"
@@ -115,11 +131,11 @@ if bsh.exists():
         "set -euo pipefail\n"
         'ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"\n'
         'PYTHON="${PYTHON:-python3}"\n'
-        'TECTONIC="${TECTONIC:-$(command -v tectonic)}"\n'
+        'export PYTHONPATH="${ROOT}/src"\n'
         '"${PYTHON}" "${ROOT}/experiments/export_v3_macros.py"\n'
         '"${PYTHON}" "${ROOT}/experiments/make_v3_figures.py"\n'
         'cd "${ROOT}/paper"\n'
-        '"${TECTONIC}" -X compile --only-cached main_anonymous.tex\n'
+        'if command -v latexmk >/dev/null; then latexmk -pdf main_anonymous.tex; else tectonic -X compile main_anonymous.tex; fi\n'
         'echo "Built ${ROOT}/paper/main_anonymous.pdf"\n',
         encoding="utf-8",
     )
@@ -128,12 +144,15 @@ PY
 
 # Fail-closed LaTeX compilation directly inside staged package so the freshly verified PDF IS packaged
 TECTONIC="${TECTONIC:-$(command -v tectonic || echo "${ROOT}/.venv/bin/tectonic")}"
-if [[ ! -x "${TECTONIC}" ]]; then
-  echo "ERROR: tectonic binary not found; cannot verify staged LaTeX compilation." >&2
+if command -v latexmk >/dev/null; then
+  (cd "${PKG}/paper" && latexmk -pdf -interaction=nonstopmode -halt-on-error main_anonymous.tex >/dev/null 2>&1)
+elif [[ -x "${TECTONIC}" ]]; then
+  (cd "${PKG}/paper" && "${TECTONIC}" -X compile --only-cached main_anonymous.tex >/dev/null)
+else
+  echo "ERROR: neither latexmk nor tectonic found; cannot verify staged LaTeX compilation." >&2
   exit 1
 fi
-(cd "${PKG}/paper" && "${TECTONIC}" -X compile --only-cached main_anonymous.tex >/dev/null)
-rm -f "${PKG}/paper/"*.aux "${PKG}/paper/"*.bbl "${PKG}/paper/"*.blg "${PKG}/paper/"*.log "${PKG}/paper/"*.out
+rm -f "${PKG}/paper/"*.{aux,bbl,blg,log,out,fls,fdb_latexmk}
 if [[ ! -f "${PKG}/paper/main_anonymous.pdf" ]]; then
   echo "ERROR: staged compile did not produce paper/main_anonymous.pdf." >&2
   exit 1
@@ -142,11 +161,14 @@ echo "Staged LaTeX compile gate PASSED (exit 0) and packaged verified paper/main
 
 # Hard binary + text + decoded PDF FlateDecode stream anonymity scan across FINAL packaged file set
 python3 - "${PKG}" <<'PY'
-import pathlib, re, sys, zlib
+import gzip, pathlib, re, sys, zlib
 
 pkg = pathlib.Path(sys.argv[1])
 pat = re.compile(rb"mahimn|patel|utoronto|university of toronto|/users/|anonymous\.example", re.I)
 stream_re = re.compile(rb"stream\r?\n(.*?)\r?\nendstream", re.S)
+# Public GitHub data names other people with the same surname and folders called "users", so there only the unique strings count
+unique = re.compile(rb"mahimn|utoronto|/users/mahimn", re.I)
+address = re.compile(rb"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
 hits = []
 for p in sorted(pkg.rglob("*")):
@@ -157,6 +179,10 @@ for p in sorted(pkg.rglob("*")):
     m = pat.search(data)
     if m:
         hits.append((rel, "raw", m.group(0).decode("latin1")))
+    if p.suffix == ".gz" and (m := unique.search(gzip.decompress(data))):
+        hits.append((rel, "compressed", m.group(0).decode("latin1")))
+    if rel.startswith("experiments/") and p.suffix in (".json", ".md") and "/data/" not in rel and address.search(data):
+        hits.append((rel, "raw", "an e-mail address"))
     if p.suffix.lower() == ".pdf":
         for sm in stream_re.finditer(data):
             raw_s = sm.group(1)
@@ -171,7 +197,7 @@ for p in sorted(pkg.rglob("*")):
 if hits:
     print("ERROR: Anonymity leak detected in final staged files:", hits, file=sys.stderr)
     sys.exit(1)
-print("Final binary + text + decoded-PDF-stream anonymity scan: 0 hits across all packaged files.")
+print("Final anonymity scan of text, compressed data and decoded PDF streams: 0 hits across all packaged files.")
 PY
 
 # -X strips Unix UID/GID extra fields; atomic move after clean archive creation

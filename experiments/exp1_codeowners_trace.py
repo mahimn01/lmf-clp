@@ -29,6 +29,7 @@ import shutil
 import statistics
 import subprocess
 import time
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -186,18 +187,12 @@ def fetch_k8s_style_repo(repo: str, target_multi: int = 120) -> dict[str, Any]:
 
 
 def _parse_codeowners_rules(codeowners_raw: str) -> list[dict[str, Any]]:
+    """Every rule in order. A rule that names no owner stays in the list: it takes its files away from earlier rules."""
     rules: list[dict[str, Any]] = []
     for raw_line in codeowners_raw.splitlines():
-        line = raw_line.split("#", 1)[0].strip()
-        if not line:
-            continue
-        parts = line.split()
-        if len(parts) < 2:
-            continue
-        pattern = parts[0]
-        tokens = [t for t in parts[1:] if t.startswith("@") and t.upper() != "@UNOWNED"]
-        if tokens:
-            rules.append({"pattern": pattern, "owners": tokens})
+        parts = raw_line.split("#", 1)[0].split()
+        if parts:
+            rules.append({"pattern": parts[0], "owners": [t for t in parts[1:] if t.startswith("@") and t.upper() != "@UNOWNED"]})
     return rules
 
 
@@ -297,52 +292,38 @@ def fetch_airflow_repo(target_multi: int = 120) -> dict[str, Any]:
     }
 
 
+@lru_cache(maxsize=None)
+def _codeowners_regex(pattern: str) -> re.Pattern[str]:
+    """A CODEOWNERS pattern as a regular expression. GitHub follows gitignore, except that a final `/*` covers only the
+    files directly in a directory. Checked against the 153 test paths of github.com/hmarr/codeowners."""
+    parts = pattern.strip().split("/")
+    if parts[0] == "":
+        parts = parts[1:]  # a leading slash ties the pattern to the root
+    elif len([x for x in parts if x]) == 1 and parts[0] != "**":
+        parts = ["**", *parts]  # a single name matches at any depth
+    if len(parts) > 1 and parts[-1] == "":
+        parts[-1] = "**"  # a trailing slash covers everything below the directory
+    rx, slash = "", False
+    for i, part in enumerate(parts):
+        last = i == len(parts) - 1
+        if part == "**":
+            rx += ".+" if i == 0 and last else "(?:.+/)?" if i == 0 else "/.*" if last else "(?:/.+)?"
+            slash = i > 0
+            continue
+        rx += "/" if slash else ""
+        slash = True
+        if part == "*":
+            rx += "[^/]+"
+            continue
+        for char in re.findall(r"\\.|.", part):
+            rx += {"*": "[^/]*", "?": "[^/]"}.get(char, re.escape(char[-1]))
+        if last:
+            rx += "(?:/.*)?"  # a directory with this name brings its contents
+    return re.compile(rx)
+
+
 def _match_codeowners_pattern(pattern: str, filepath: str) -> bool:
-    """GitHub CODEOWNERS / gitignore-style path matching."""
-    fp = "/" + filepath.lstrip("/")
-    pat = pattern.strip()
-    if not pat:
-        return False
-    # Per GitHub CODEOWNERS spec: patterns with a non-trailing '/' are anchored at repo root;
-    # patterns with no non-trailing '/' match at any directory level.
-    stripped_trailing = pat[:-1] if pat.endswith("/") else pat
-    if pat.startswith("/"):
-        norm = pat
-    elif "/" in stripped_trailing:
-        norm = "/" + pat
-    else:
-        norm = "/**/" + pat
-
-    dir_prefix_only = norm.endswith("/")
-    if dir_prefix_only:
-        norm = norm + "**"
-    ends_with_single_wildcard = norm.endswith("/*") and not norm.endswith("/**")
-
-    i = 0
-    rx = ["^"]
-    while i < len(norm):
-        if norm[i : i + 4] == "/**/":
-            rx.append("(?:/|/.+/)")
-            i += 4
-        elif norm[i : i + 2] == "**":
-            rx.append(".*")
-            i += 2
-        elif norm[i] == "*":
-            rx.append("[^/]*")
-            i += 1
-        elif norm[i] == "?":
-            rx.append("[^/]")
-            i += 1
-        else:
-            rx.append(re.escape(norm[i]))
-            i += 1
-
-    # In CODEOWNERS, `/dir/*` matches direct files in `/dir` only, whereas `/dir/sub` matches `/dir/sub` and `/dir/sub/...`
-    if ends_with_single_wildcard or "*" in PurePosixPath(pat).name:
-        rx.append("$")
-    else:
-        rx.append("(?:$|/.*$)")
-    return re.match("".join(rx), fp) is not None
+    return bool(pattern.strip()) and _codeowners_regex(pattern).fullmatch(filepath.lstrip("/")) is not None
 
 
 def _extract_k8s_tokens(owners_dict: dict[str, Any], filepath: str, owners_path: str = "OWNERS") -> set[str]:
@@ -418,11 +399,11 @@ def build_acl_for_repo(
             if codeowners_mode == "root_inherited":
                 # Prow-style root super-group + union of all matching ancestor/path patterns
                 gset.add(f"team:{default_team_slug}")
-            if not matched_rules:
+            selected_lists = matched_rules[-1:] if codeowners_mode == "native_last_match" else matched_rules
+            if not any(selected_lists):  # no rule, or a rule that names no owner
                 gset.add(f"team:{default_team_slug}")
             else:
                 explicit_matched_files += 1
-                selected_lists = [matched_rules[-1]] if codeowners_mode == "native_last_match" else matched_rules
                 for owner_list in selected_lists:
                     for tok in owner_list:
                         tl = tok.lower()

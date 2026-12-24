@@ -2561,12 +2561,52 @@
         ]
       },
       {
+        "pattern": "/*/extensions/filters/common",
+        "owners": []
+      },
+      {
+        "pattern": "/*/extensions/filters/http/common",
+        "owners": []
+      },
+      {
+        "pattern": "/*/extensions/filters/network/common",
+        "owners": []
+      },
+      {
+        "pattern": "/*/extensions/clusters/static",
+        "owners": []
+      },
+      {
+        "pattern": "/*/extensions/clusters/strict_dns",
+        "owners": []
+      },
+      {
         "pattern": "/*/extensions/clusters/original_dst",
         "owners": [
           "@nezdolik",
           "@tonya11en",
           "@jronak"
         ]
+      },
+      {
+        "pattern": "/*/extensions/clusters/logical_dns/",
+        "owners": []
+      },
+      {
+        "pattern": "/*/extensions/clusters/common/",
+        "owners": []
+      },
+      {
+        "pattern": "/*/extensions/clusters/eds/",
+        "owners": []
+      },
+      {
+        "pattern": "/*/extensions/clusters/dns",
+        "owners": []
+      },
+      {
+        "pattern": "/source/extensions/api_listeners/default_api_listener",
+        "owners": []
       },
       {
         "pattern": "/source/extensions/listener_managers/validation_listener_manager",
@@ -2580,6 +2620,14 @@
           "@agrawroh",
           "@kyessenov"
         ]
+      },
+      {
+        "pattern": "/source/extensions/config_subscription/",
+        "owners": []
+      },
+      {
+        "pattern": "/source/extensions/config_subscription/grpc",
+        "owners": []
       },
       {
         "pattern": "/*/extensions/path/uri_template_lib",
@@ -2635,6 +2683,10 @@
           "@cpakulski",
           "@cpakulski"
         ]
+      },
+      {
+        "pattern": "/contrib/dynamo/",
+        "owners": []
       },
       {
         "pattern": "/contrib/golang/",
@@ -6841,6 +6893,10 @@
         "owners": [
           "@hmellor"
         ]
+      },
+      {
+        "pattern": "/tools/pre_commit/*_allowlist.txt",
+        "owners": []
       },
       {
         "pattern": "/vllm/platforms/interface.py",

@@ -9,13 +9,18 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 from scipy import stats as sp_stats
+
+
+def _grouped(x: float, digits: int = 0) -> str:
+    """1234.5 -> 1{,}234.5, so that LaTeX math mode adds no space after the comma."""
+    return f"{x:,.{digits}f}".replace(",", "{,}")
 
 
 def _round_half_up_str(val: float, places: int) -> str:
@@ -81,7 +86,7 @@ def _fmt_p(p: float) -> str:
         s = f"{p:.1e}"
         mant_s, exp_s = s.split("e")
         return f"= {float(mant_s):.1f} \\times 10^{{{int(exp_s)}}}"
-    return f"= {p:.3f}"
+    return f"= {_round_half_up_str(p, 3)}"  # 0.0625, the smallest p-value of some group tests, prints as 0.063
 
 
 def _mcnemar_p(flags_a: list[bool], flags_b: list[bool]) -> float:
@@ -93,12 +98,643 @@ def _mcnemar_p(flags_a: list[bool], flags_b: list[bool]) -> float:
     return float(sp_stats.binomtest(min(b01, b10), nd, 0.5, alternative="two-sided").pvalue)
 
 
+NUM_WORD = {2: "Two", 3: "Three", 5: "Five", 10: "Ten"}
+RETRIEVAL_ARMS = {"Bm": "LMF-BM25-NoOverlap", "Ns": "LMF-CLP-NoSup"}  # chunks, spans
+
+
+def _pct(x: float, places: int = 1) -> str:
+    return _round_half_up_str(100.0 * x, places)
+
+
+def _news_clusters(manifest: dict[str, Any]) -> dict[str, int]:
+    """Number each answerable news question by its group; questions linked by any chain of shared articles share one."""
+    docs = {q: set(r["required_docs"]) for q, r in manifest["queries"].items() if r["answerable"]}
+    group: dict[str, int] = {}
+    for q in sorted(docs):
+        if q in group:
+            continue
+        gid, stack = len(set(group.values())), [q]
+        while stack:
+            cur = stack.pop()
+            if cur not in group:
+                group[cur] = gid
+                stack += [o for o in docs if o not in group and docs[o] & docs[cur]]
+    return group
+
+
+# Methods shown in the right/declined/wrong figure for news: macro tag, label, results file (3 = main runs, 4 = controls), arm
+NEWS_METHODS = (
+    ("Full", "Full text", 3, "Isolated-Full"),
+    ("Init", "Joint, initial", 3, "Mono-Lattice"),
+    ("Long", "Joint, long", 4, "Mono-Lattice-Untrunc"),
+    ("Short", "Joint, compact", 4, "Mono-Lattice-Short"),
+    ("Sum", "Per-file, long", 4, "LMF-Summary-Untrunc"),
+    ("Bm", "Chunks", 3, "LMF-BM25-NoOverlap"),
+    ("Ns", "Spans", 3, "LMF-CLP-NoSup"),
+)
+
+
+def _outcome(row: dict[str, Any]) -> str:
+    """A reply to an answerable question is right, declined (a recognized refusal) or wrong."""
+    return "right" if row["correct_allowed"] else "declined" if row["abstained_allowed"] else "wrong"
+
+
+def _converted_answers() -> dict[str, str]:
+    """Two specification templates set seconds against minutes or hours and expect an answer from the bare numbers.
+    This gives the answers a reader gets by converting the units first: T05 subtracts minutes from a timeout in
+    seconds, and T06 asks whether a timeout of at most a few minutes exceeds a grace period of hours."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import exp2_v2_overhaul_mlx as v2
+
+    out = {}
+    for seed in range(101, 106):
+        _, docs, _, questions, _ = v2.build_suite_a_v2_seed(seed)
+        for q in questions:
+            if q.template_id == "T05":
+                minutes = int(re.search(r"INCIDENT_ESCALATION_MIN: (\d+)", docs[q.doc_ids[1]]).group(1))
+                out[q.qid] = str(int(q.gold_answer) - 59 * minutes)
+            elif q.template_id == "T06":
+                out[q.qid] = "No"
+    return out
+
+
+def lenient_grader() -> Callable[[dict[str, Any]], str]:
+    """The same grading with three mercies: two aliases on news, converted units on two templates, and short denials
+    such as "not found" counted as declining."""
+    converted = _converted_answers()
+    denial = re.compile(r"not (?:mentioned|found|configured|specified)(?: in (?:the )?(?:provided )?(?:context|text))?\.?", re.I)
+
+    def grade(row: dict[str, Any]) -> str:
+        first = _outcome(row)
+        if first != "wrong":
+            return first
+        reply = _extract_plain_final(row["pred_allowed"]).replace("\u2212", "-").strip()
+        plain = lambda text: " ".join(re.findall(r"[a-z0-9]+", text.lower()))
+        if {plain(reply), plain(row["gold"])} in ({"true", "yes"}, {"alameda", "alameda research"}):
+            return "right"
+        if row["qid"] in converted:
+            found = re.findall(r"\b(yes|no)\b", reply.lower())[:1] or re.findall(r"-?\d+", reply.replace(",", ""))[-1:]
+            if found == [converted[row["qid"]].lower()]:
+                return "right"
+        return "declined" if denial.fullmatch(reply) else "wrong"
+
+    return grade
+
+
+def news_outcomes(root: Path) -> list[dict[str, Any]]:
+    """Counts of right, declined and wrong replies on the 120 answerable news questions, per model and method."""
+    res = root / "experiments" / "results"
+    rows3 = {r["model_id"]: r for r in json.loads((res / "exp2_v3_h100_bf16_results_rows.json").read_text(encoding="utf-8"))}
+    rows4 = json.loads((res / "exp2_v4_controls_rows.json").read_text(encoding="utf-8"))
+    out = []
+    for mid, mtag in (("Qwen/Qwen3.5-4B", "FourB"), ("Qwen/Qwen3.5-9B", "NineB")):
+        for tag, label, run, arm in NEWS_METHODS:
+            rows = rows4[mid][arm] if run == 4 else [r for r in rows3[mid]["multihop_rag_rows"] if r["arm"] == arm]
+            counts = Counter(_outcome(r) for r in rows if r["answerable"])
+            out.append({"model": mtag, "tag": tag, "label": label, **{k: counts[k] for k in ("right", "declined", "wrong")}})
+    return out
+
+
+def accuracy_comparisons(
+    root: Path, outcome: str = "right", grade: Callable[[dict[str, Any]], str] = _outcome
+) -> list[dict[str, Any]]:
+    """Paired accuracy differences on answerable questions, tested question by question and by groups of related questions.
+    With outcome="wrong" it compares how often two methods answer wrongly instead. `grade` sorts each reply.
+
+    Covers per-file retrieval minus every joint summary, full text minus retrieval, full text minus joint summaries, and
+    per-file minus joint summaries. Groups are question templates for specifications and shared articles for news. News
+    has only nine groups, too few for a bootstrap over groups, so groups get an exact sign-flip test and no interval.
+    """
+    res = root / "experiments" / "results"
+    rows3 = {r["model_id"]: r for r in json.loads((res / "exp2_v3_h100_bf16_results_rows.json").read_text(encoding="utf-8"))}
+    rows4 = json.loads((res / "exp2_v4_controls_rows.json").read_text(encoding="utf-8"))
+    news_group = _news_clusters(json.loads((res / "multihop_rag_qtuple_manifest.json").read_text(encoding="utf-8")))
+
+    def hits(rows: list[dict[str, Any]], arm: str | None = None) -> dict[str, bool]:
+        return {r["qid"]: grade(r) == outcome for r in rows if r["answerable"] and arm in (None, r["arm"])}
+
+    out: list[dict[str, Any]] = []
+    for mid, mtag in (("Qwen/Qwen3.5-4B", "FourB"), ("Qwen/Qwen3.5-9B", "NineB")):
+        for suite, rows in (("Sa", rows3[mid]["suite_a_rows"]), ("Mh", rows3[mid]["multihop_rag_rows"])):
+            template = {r["qid"]: r["template_id"] for r in rows if r["answerable"]} if suite == "Sa" else news_group
+            joint = {"Init": hits(rows, "Mono-Lattice")}
+            pairs = []
+            if suite == "Mh":
+                joint["Long"] = hits(rows4[mid]["Mono-Lattice-Untrunc"])
+                joint["Short"] = hits(rows4[mid]["Mono-Lattice-Short"])
+                pairs.append(("Sum", hits(rows4[mid]["LMF-Summary-Untrunc"]), "Long", joint["Long"]))
+            full = hits(rows, "Isolated-Full")
+            for tag, arm in RETRIEVAL_ARMS.items():
+                pairs += [(tag, hits(rows, arm), base, vec) for base, vec in joint.items()]
+                pairs.append(("Full", full, tag, hits(rows, arm)))
+            pairs += [("Full", full, base, vec) for base, vec in joint.items()]
+            for left, a, right, b in pairs:
+                if a.keys() != b.keys() or a.keys() != template.keys():
+                    raise RuntimeError(f"Question sets differ: {mid} {suite} {left} vs {right}")
+                qids = sorted(a)
+                va, vb = [a[q] for q in qids], [b[q] for q in qids]
+                sums: dict[Any, int] = defaultdict(int)
+                for q in qids:
+                    sums[template[q]] += int(a[q]) - int(b[q])
+                size = Counter(template[q] for q in qids)
+                lo, hi = _paired_boot_ci_pct(va, vb)
+                out.append({
+                    "model": mtag, "suite": suite, "left": left, "right": right, "n": len(qids), "groups": len(sums),
+                    "diff": 100.0 * (sum(va) - sum(vb)) / len(qids), "lo": lo, "hi": hi,
+                    "p": _mcnemar_p(va, vb), "group_p": _exact_sign_flip_p(list(sums.values())),
+                    # The smallest difference that is left when any one group is dropped
+                    "without_one": min(100.0 * (sum(sums.values()) - s) / (len(qids) - size[g]) for g, s in sums.items()),
+                })
+    return out
+
+
+def _comparison_macros(comps: list[dict[str, Any]]) -> list[str]:
+    """One set of macros per comparison, e.g. \\frNineBMhNsLongD, plus counts over retrieval minus joint summary."""
+    lines = []
+    for c in comps:
+        p = f"\\newcommand{{\\fr{c['model']}{c['suite']}{c['left']}{c['right']}"
+        for suf, key in (("D", "diff"), ("Lo", "lo"), ("Hi", "hi")):
+            lines.append(f"{p}{suf}}}{{{c[key]:+.1f}}}")
+        for suf, key in (("P", "p"), ("GP", "group_p")):
+            text = _fmt_p(c[key])
+            lines += [f"{p}{suf}}}{{{text}}}", f"{p}{suf}T}}{{{text.removeprefix('= ')}}}"]
+    main16 = [c for c in comps if c["left"] in RETRIEVAL_ARMS and c["right"] in ("Init", "Long", "Short")]
+    counts = {
+        "frTotal": len(main16),
+        "frAhead": sum(c["diff"] > 0 for c in main16),
+        "frItemSig": sum(c["p"] < 0.05 for c in main16),
+        "frGroupSig": sum(c["group_p"] < 0.05 for c in main16),
+    }
+    lines += [f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in counts.items()]
+    lines.append(f"\\newcommand{{\\frWorstLo}}{{{min(c['lo'] for c in main16):+.1f}}}")
+    # Smallest and largest retrieval gain, and how far full text leads spans in the settings where it leads
+    full_lead = [c["diff"] for c in comps if (c["left"], c["right"]) == ("Full", "Ns") and c["diff"] > 0]
+    for name, value in (
+        ("frMinD", min(c["diff"] for c in main16)), ("frMaxD", max(c["diff"] for c in main16)),
+        ("frFullLeadMin", min(full_lead)), ("frFullLeadMax", max(full_lead)),
+    ):
+        lines.append(f"\\newcommand{{\\{name}}}{{{_round_half_up_str(value, 1)}}}")
+    return lines
+
+
+def _wrong_answer_macros(root: Path) -> list[str]:
+    """News only: \\oc + model + method + R, D, W, Prec (right among answered) or Net (right minus wrong),
+    and counts over the wrong-answer comparisons with joint summaries."""
+    lines = []
+    for o in news_outcomes(root):
+        p = f"\\newcommand{{\\oc{o['model']}{o['tag']}"
+        lines += [f"{p}{suf}}}{{{o[key]}}}" for suf, key in (("R", "right"), ("D", "declined"), ("W", "wrong"))]
+        lines.append(f"{p}Prec}}{{{_round_half_up_str(100.0 * o['right'] / (o['right'] + o['wrong']), 1)}}}")
+        lines.append(f"{p}Net}}{{{o['right'] - o['wrong']}}}")
+    comps = [
+        c for c in accuracy_comparisons(root, "wrong")
+        if c["suite"] == "Mh" and c["left"] in RETRIEVAL_ARMS and c["right"] in ("Init", "Long", "Short")
+    ]
+    for name, value in (
+        ("wrTotal", len(comps)), ("wrMore", sum(c["diff"] > 0 for c in comps)), ("wrItemSig", sum(c["p"] < 0.05 for c in comps)),
+        ("wrGroupSig", sum(c["group_p"] < 0.05 for c in comps)),
+        ("wrMinD", _round_half_up_str(min(c["diff"] for c in comps), 1)), ("wrMaxD", _round_half_up_str(max(c["diff"] for c in comps), 1)),
+        ("wrMinGP", f"{min(c['group_p'] for c in comps):.3f}"),
+    ):
+        lines.append(f"\\newcommand{{\\{name}}}{{{value}}}")
+    return lines
+
+
+def _both_gradings_macros(root: Path) -> list[str]:
+    """The paper's headline counts as graded (\\gA...) and under the lenient grading (\\gL...). Exploratory."""
+    lines = []
+    lenient = lenient_grader()
+    for tag, grade in (("A", _outcome), ("L", lenient)):
+        right, wrong = accuracy_comparisons(root, "right", grade), accuracy_comparisons(root, "wrong", grade)
+        joint = lambda comps, suite=None: [
+            c for c in comps
+            if c["left"] in RETRIEVAL_ARMS and c["right"] in ("Init", "Long", "Short") and suite in (None, c["suite"])
+        ]
+        gains, errors = joint(right), joint(wrong, "Mh")
+        full = [c for c in right if (c["left"], c["right"]) == ("Full", "Ns")]
+        net = [r["diff"] - w["diff"] for r, w in zip(joint(right, "Mh"), errors)]
+        assert [(c["model"], c["left"], c["right"]) for c in joint(right, "Mh")] == [(c["model"], c["left"], c["right"]) for c in errors]
+        for name, value in (
+            ("Ahead", sum(c["diff"] > 0 for c in gains)), ("ItemSig", sum(c["p"] < 0.05 and c["diff"] > 0 for c in gains)),
+            ("GroupSig", sum(c["group_p"] < 0.05 and c["diff"] > 0 for c in gains)),
+            ("Stay", sum(c["without_one"] > 0 for c in gains)),
+            ("Min", f"{min(c['diff'] for c in gains):+.1f}"), ("Max", f"{max(c['diff'] for c in gains):+.1f}"),
+            ("NewsAhead", sum(c["diff"] > 0 for c in joint(right, "Mh"))),
+            ("NewsItemSig", sum(c["p"] < 0.05 and c["diff"] > 0 for c in joint(right, "Mh"))),
+            ("WrongMore", sum(c["diff"] > 0 for c in errors)), ("WrongItemSig", sum(c["p"] < 0.05 for c in errors)),
+            ("WrongMin", f"{min(c['diff'] for c in errors):+.1f}"), ("WrongMax", f"{max(c['diff'] for c in errors):+.1f}"),
+            ("NetAhead", sum(d > 1e-9 for d in net)),
+            ("FullLead", sum(c["diff"] > 0 for c in full)), ("FullGroupSig", sum(c["group_p"] < 0.05 for c in full)),
+        ):
+            lines.append(f"\\newcommand{{\\g{tag}{name}}}{{{value}}}")
+        # Specifications: right answers of 120 for the four methods in the figure
+        rows3 = json.loads((root / "experiments/results/exp2_v3_h100_bf16_results_rows.json").read_text(encoding="utf-8"))
+        for m in rows3:
+            mtag = "FourB" if m["model_id"].endswith("4B") else "NineB"
+            for arm, atag in (("Isolated-Full", "Full"), ("Mono-Lattice", "Init"), ("LMF-BM25-NoOverlap", "Bm"), ("LMF-CLP-NoSup", "Ns")):
+                n = sum(grade(r) == "right" for r in m["suite_a_rows"] if r["arm"] == arm and r["answerable"])
+                lines.append(f"\\newcommand{{\\g{tag}Sa{mtag}{atag}}}{{{n}}}")
+
+    # Which marks the lenient grading changes, over all replies to answerable questions by methods that see documents
+    rows4 = json.loads((root / "experiments/results/exp2_v4_controls_rows.json").read_text(encoding="utf-8"))
+    replies = [("Units", r) for m in rows3 for r in m["suite_a_rows"]] + [("Alias", r) for m in rows3 for r in m["multihop_rag_rows"]]
+    replies += [("Alias", r) for arms in rows4.values() for a in ("Mono-Lattice-Untrunc", "Mono-Lattice-Short", "LMF-Summary-Untrunc") for r in arms[a]]
+    replies = [(kind, r) for kind, r in replies if r["answerable"] and not r["arm"].startswith("No-Context")]
+    wrong = [(kind, lenient(r)) for kind, r in replies if _outcome(r) == "wrong"]
+    changed = Counter(kind if new == "right" else "Denial" for kind, new in wrong if new != "wrong")
+    for name, value in (("Replies", _grouped(len(replies))), ("Wrong", len(wrong)), ("Units", changed["Units"]), ("Alias", changed["Alias"]),
+                        ("Denial", changed["Denial"]), ("Fixed", changed["Units"] + changed["Alias"])):
+        lines.append(f"\\newcommand{{\\gc{name}}}{{{value}}}")
+    return lines
+
+
+def _verifier_news_macros(root: Path) -> list[str]:
+    """What the verifier does to right and wrong news answers: \\vn + model + Full/Ns + W, R, P (share right among
+    those answered), each without (A) and with (B) the verifier, and GP, the group test on the wrong answers. The test by
+    question belongs to the family of 13 per model and is exported as \\Mh...PFerr."""
+    rows3 = json.loads((root / "experiments/results/exp2_v3_h100_bf16_results_rows.json").read_text(encoding="utf-8"))
+    group = _news_clusters(json.loads((root / "experiments/results/multihop_rag_qtuple_manifest.json").read_text(encoding="utf-8")))
+    lines = []
+    for m in rows3:
+        mtag = "FourB" if m["model_id"].endswith("4B") else "NineB"
+        for tag, before, after in (("Full", "Isolated-Full", "Isolated-Full+Gate"), ("Ns", "LMF-CLP-NoGate", "LMF-CLP")):
+            got = [{r["qid"]: _outcome(r) for r in m["multihop_rag_rows"] if r["arm"] == arm and r["answerable"]} for arm in (before, after)]
+            p = f"\\newcommand{{\\vn{mtag}{tag}"
+            for side, out in zip("AB", got):
+                n = Counter(out.values())
+                lines += [f"{p}W{side}}}{{{n['wrong']}}}", f"{p}R{side}}}{{{n['right']}}}",
+                          f"{p}P{side}}}{{{_round_half_up_str(100.0 * n['right'] / (n['right'] + n['wrong']), 1)}}}"]
+            sums: dict[int, int] = defaultdict(int)
+            for q in got[0]:
+                sums[group[q]] += (got[0][q] == "wrong") - (got[1][q] == "wrong")
+            lines.append(f"{p}GP}}{{{_fmt_p(_exact_sign_flip_p(list(sums.values())))}}}")
+    return lines
+
+
+def _earlier_round_macros(root: Path) -> list[str]:
+    """Right answers in the four rounds before the pilot, in percent: \\er + round + question set + model + method."""
+    res = root / "experiments" / "results"
+    names = {"Isolated-Full": "Full", "Mono-Lattice": "Joint", "LMF-Summary": "Sum", "LMF-BM25": "Bm", "LMF-CLP-NoGate": "Ng", "LMF-CLP": "Ver"}
+    lines, leads = [], []
+    for rtag, file in (("One", "exp2_stageb_results"), ("Two", "exp2_stageb_amended"), ("Three", "exp2_confirmatory_s20261208"), ("Four", "exp2_overhaul_results")):
+        for run in json.loads((res / f"{file}.json").read_text(encoding="utf-8"))["runs"]:
+            mtag = "FourB" if "4B-4bit" in run["model_id"] else "NineB"
+            for suite, part in (("Sa", run.get("suite_a_5seed", run)), ("Mh", run.get("suite_b_multihop_rag"))):
+                if part is None:
+                    continue
+                acc = {names[a]: v["answerable_acc_pct"] for a, v in part["arms"].items() if a in names}
+                lines += [f"\\newcommand{{\\er{rtag}{suite}{mtag}{k}}}{{{_round_half_up_str(v, 1)}}}" for k, v in acc.items()]
+                if rtag == "Four":
+                    leads += [acc["Joint"] > acc[k] for k in ("Bm", "Ng")]
+    # Fourth round: how often the joint summary was ahead of chunks or of spans with the stale filter, and how many of
+    # the leads on either side are significant question by question
+    lines += [f"\\newcommand{{\\erFourJointAhead}}{{{sum(leads)}}}", f"\\newcommand{{\\erFourPairs}}{{{len(leads)}}}"]
+    sig = Counter()
+    for run in json.loads((res / "exp2_overhaul_results_rows.json").read_text(encoding="utf-8")):
+        for rows in (run["suite_a_rows"], run["multihop_rag_rows"]):
+            hit = {a: {r["qid"]: r["correct_allowed"] for r in rows if r["arm"] == a and r["answerable"]} for a in names}
+            for a in ("LMF-BM25", "LMF-CLP-NoGate"):
+                qids = sorted(hit[a])
+                va, vj = [hit[a][q] for q in qids], [hit["Mono-Lattice"][q] for q in qids]
+                sig["Joint" if sum(vj) > sum(va) else "Retr"] += _mcnemar_p(va, vj) < 0.05
+    lines += [f"\\newcommand{{\\erFourJointSig}}{{{sig['Joint']}}}", f"\\newcommand{{\\erFourRetrSig}}{{{sig['Retr']}}}"]
+    # Pilot on news: right answers of 120 with short per-file summaries
+    for run in json.loads((res / "exp2_v2_overhaul_results_rows.json").read_text(encoding="utf-8")):
+        mtag = "FourB" if "4B-4bit" in run["model_id"] else "NineB"
+        n = sum(r["correct_allowed"] for r in run["multihop_rag_rows"] if r["arm"] == "LMF-Summary" and r["answerable"])
+        lines.append(f"\\newcommand{{\\vTwoMh{mtag}SumC}}{{{n}}}")
+    # Follow-up to the pilot on 4B: summaries as long as the retrieved passages, accuracy in percent
+    follow = json.loads((res / "exp2_v2_followup_results.json").read_text(encoding="utf-8"))["runs"][0]
+    for tag, part in (("Sa", follow["suite_a_followup_512"]), ("Mh", follow["multihop_followup"])):
+        for arm, atag in (("Mono-Lattice-Matched", "Joint"), ("LMF-Summary-Matched", "Sum")):
+            lines.append(f"\\newcommand{{\\fu{tag}{atag}}}{{{_round_half_up_str(part[arm]['answerable_acc_pct'], 1)}}}")
+    return lines
+
+
+def _email_macros(root: Path) -> list[str]:
+    """Email audiences: \\em + corpus (En, Eu) + variant (none, Hid, Grp) + unit (Thr, Rnd, Fol*, Rec*, Sim*) + metric."""
+    d = json.loads((root / "experiments" / "results" / "exp3_email_audience.json").read_text(encoding="utf-8"))
+    lines = []
+
+    def add(name: str, value: str) -> None:
+        lines.append(f"\\newcommand{{\\{name}}}{{{value}}}")
+
+    unit_tag = {"thread": "Thr", "thread_random": "Rnd"}
+    for k, word in NUM_WORD.items():
+        unit_tag |= {f"folder_k{k}": f"Fol{word}", f"recent_k{k}": f"Rec{word}", f"similar_k{k}": f"Sim{word}"}
+    unit_tag["similar_k5_closest_quarter"] = "SimClose"
+    likeness = d["enron"]["similar_text"].pop("mean_similarity")
+    d["enron"]["units"]["main"] |= {f"similar_{unit}": u for unit, u in d["enron"]["similar_text"].items()}
+    for key, tag in (("all_groups", "All"), ("closest_quarter", "Close")):
+        add(f"emEnSimLike{tag}", _round_half_up_str(likeness[key], 2))
+    for corpus, ctag in (("enron", "En"), ("eu_core", "Eu")):
+        for variant, vtag in (("main", ""), ("with_hidden_and_lists", "Hid"), ("group_mail", "Grp")):
+            for unit, u in d[corpus]["units"].get(variant, {}).items():
+                p = f"em{ctag}{vtag}{unit_tag[unit]}"
+                for key, mtag in (("owner_only", "OO"), ("retention", "Ret"), ("access_kept", "Kept")):
+                    add(f"{p}{mtag}", _pct(u[key]))
+                    add(f"{p}{mtag}Lo", _pct(u[f"{key}_ci95"][0]))
+                    add(f"{p}{mtag}Hi", _pct(u[f"{key}_ci95"][1]))
+                add(f"{p}N", f"{u['n_mailboxes']:,}")
+                add(f"{p}Sets", f"{u['n_sets']:,}")
+    en, eu = d["enron"], d["eu_core"]
+    flow = en["message_flow"]
+    for name, value in (
+        ("emEnBoxes", en["n_mailboxes_total"]), ("emEnOwners", en["n_mailboxes_with_owner"]),
+        ("emEnUnique", flow["unique_in_mailbox"]), ("emEnKept", flow["kept"]), ("emEnHidden", flow["owner_not_listed"]),
+        ("emEnListMail", flow["has_list_like_address"]), ("emEnOwnerOnlyMail", flow["only_owner_listed"]),
+        ("emEnListLike", en["n_list_like_addresses"]), ("emEnAddresses", en["parse_counts"]["distinct_addresses"]),
+        ("emEuBoxes", eu["n_mailboxes_total"]), ("emEuMail", eu["n_messages"]),
+    ):
+        add(name, f"{value:,}")
+    add("emEnOneReader", _pct(en["other_readers_per_message"]["share_equal_to_one"]))
+    add("emEnMeanReaders", _round_half_up_str(en["other_readers_per_message"]["mean"], 1))
+    add("emEnThrMean", _round_half_up_str(en["messages_per_thread"]["mean"], 1))
+    add("emEnThrMedian", f"{en['messages_per_thread']['median']:.0f}")
+    add("emEnTwoBoxes", _pct(en["copies_per_message"]["share_in_two_or_more"]))
+    # Merging only messages with exactly the same other readers: coverage of the mailbox and days per entry
+    for corpus, ctag in ((en, "En"), (eu, "Eu")):
+        for key, v in corpus["merge_by_audience"].items():
+            p = f"em{ctag}Aud{NUM_WORD[int(key[1:])]}"
+            for suf, share in zip(("Cov", "CovLo", "CovHi"), (v["coverage"], *v["coverage_ci95"])):
+                add(f"{p}{suf}", _pct(share))
+            add(f"{p}N", f"{v['n_mailboxes']:,}")
+            add(f"{p}NGroup", f"{v['n_mailboxes_with_a_group']:,}")
+            for suf, days in (("Days", v["median_days_same_audience"]), ("DaysRec", v["median_days_recent_mail"])):
+                add(f"{p}{suf}", _round_half_up_str(days, 1))
+    # Standard errors in points: mailboxes taken as independent, and allowing for the messages they share
+    for corpus, unit, tag in ((en, "thread", "EnThr"), (en, "recent_k5", "EnRecFive"), (eu, "recent_k5", "EuRecFive")):
+        e, share = corpus["shared_mail_error"][unit], 100 * corpus["units"]["main"][unit]["owner_only"]
+        tied = e["mailboxes_sharing_mail_dependent"]
+        for suf, v in (("Se", e["mailboxes_independent"]), ("SeTied", tied), ("TiedLo", share - 1.96 * tied), ("TiedHi", share + 1.96 * tied)):
+            add(f"em{tag}{suf}", _round_half_up_str(v, 1))
+    # How far the shares move when mail with hidden readers or list addresses is put back: the main ones, and all planned ones
+    main, hid = en["units"]["main"], en["units"]["with_hidden_and_lists"]
+    shift = {u: abs(main[u]["owner_only"] - hid[u]["owner_only"]) for u in hid if u in main}
+    add("emEnHidShift", _pct(max(shift[u] for u in ("thread", "folder_k5", "recent_k5"))))
+    add("emEnHidShiftAny", _pct(max(shift.values())))
+    return lines
+
+
+def _fixed_k_macros(root: Path) -> list[str]:
+    """Pull requests: share of k-file notes only the author could read, as \\cf + repository + All/Two/Three/Five/Ten."""
+    d = json.loads((root / "experiments" / "results" / "exp1b_fixed_k.json").read_text(encoding="utf-8"))
+    repo_tag = {
+        "vllm-project/vllm": "Vllm", "envoyproxy/envoy": "Env", "apache/airflow": "Air",
+        "kubernetes/kubernetes": "Kube", "kubernetes-sigs/cluster-api": "Capi", "knative/serving": "Knat",
+    }
+    unit_tag = {"all_files": "All"} | {f"k{k}": word for k, word in NUM_WORD.items()}
+    lines = []
+    for repo, units in d["repositories"].items():
+        for unit, u in units.items():
+            p = f"\\newcommand{{\\cf{repo_tag[repo]}{unit_tag[unit]}"
+            for key, mtag in (("author_only", "AO"), ("empty", "NR")):
+                vals = (u[key]["pct"], *u[key]["ci95"])
+                lines += [f"{p}{mtag}{suf}}}{{{_round_half_up_str(v, 1)}}}" for suf, v in zip(("", "Lo", "Hi"), vals)]
+            lines.append(f"{p}N}}{{{u['n_prs']}}}")
+    # How alike the rosters inside one pull request are
+    for repo, v in d["rosters_within_pr"].items():
+        lines += [
+            f"\\newcommand{{\\cf{repo_tag[repo]}Same}}{{{_round_half_up_str(v['same_roster_pct'], 1)}}}",
+            f"\\newcommand{{\\cf{repo_tag[repo]}Share}}{{{_round_half_up_str(v['different_rosters_sharing_a_person_pct'], 1)}}}",
+            f"\\newcommand{{\\cf{repo_tag[repo]}Files}}{{{_round_half_up_str(v['mean_files'], 1)}}}",
+            f"\\newcommand{{\\cf{repo_tag[repo]}Rosters}}{{{_round_half_up_str(v['mean_distinct_rosters'], 1)}}}",
+        ]
+    # Exact 95% upper bound when none of n pull requests loses its readers: whole samples, and the smaller ones at ten files
+    def zero_upper(n: int) -> str:
+        return _round_half_up_str(100.0 * (1.0 - 0.025 ** (1.0 / n)), 1)
+
+    lines.append(f"\\newcommand{{\\cfZeroUpper}}{{{zero_upper(d['repositories']['knative/serving']['all_files']['n_prs'])}}}")
+    at_ten = [u["k10"]["n_prs"] for u in d["repositories"].values() if u["k10"]["author_only"]["pct"] == 0.0]
+    lines.append(f"\\newcommand{{\\cfZeroUpperTenLo}}{{{zero_upper(max(at_ten))}}}")
+    lines.append(f"\\newcommand{{\\cfZeroUpperTenHi}}{{{zero_upper(min(at_ten))}}}")
+    # Kubernetes and its two relatives if a directory's reviewers were not added to those of its parents
+    for repo, v in d["only_the_nearest_roster"].items():
+        lines.append(f"\\newcommand{{\\cf{repo_tag[repo]}NearAO}}{{{_round_half_up_str(v['author_only']['pct'], 1)}}}")
+    # Other readings of the three CODEOWNERS repositories
+    reading_tag = {
+        "files_without_a_rule_restrict_nobody": "Free", "two_or_more_files_with_a_rule": "Ruled",
+        "without_files_only_the_author_reviews": "NoSole", "maintainers_read_every_file": "MaintAll",
+    }
+    for repo, v in d["sensitivity"].items():
+        p = f"\\newcommand{{\\cs{repo_tag[repo]}"
+        lines.append(f"{p}Cov}}{{{_round_half_up_str(v['files_with_a_rule_pct'], 1)}}}")
+        lines.append(f"{p}NoRule}}{{{_round_half_up_str(100.0 - v['files_with_a_rule_pct'], 1)}}}")
+        lines += [f"{p}{tag}}}{{{_round_half_up_str(v[key]['pct'], 1)}}}" for key, tag in reading_tag.items()]
+        lines.append(f"{p}RuledN}}{{{v['two_or_more_files_with_a_rule']['n_prs']}}}")
+        w = v["different_written_rosters"]
+        lines += [f"{p}WrittenShare}}{{{_round_half_up_str(w['sharing_a_person_mean_over_prs_pct'], 1)}}}", f"{p}WrittenN}}{{{w['n_prs']}}}",
+                  f"{p}WrittenAll}}{{{_round_half_up_str(w['sharing_a_person_all_pairs_pct'], 1)}}}"]
+        if "unlisted_teams" in v:
+            t = v["unlisted_teams"]
+            lines += [f"{p}LeftOut}}{{{t['files_left_out']}}}", f"{p}LeftOutPrs}}{{{t['prs_with_such_a_file']}}}"]
+            for key, tag in (("members_guessed", "Guess"), ("docs_team_is_every_maintainer", "DocsAll"),
+                             ("docs_team_is_one_guessed_member", "DocsOne"), ("all_three_are_every_maintainer", "TeamsAll")):
+                lines.append(f"{p}{tag}}}{{{_round_half_up_str(t[key]['pct'], 1)}}}")
+    return lines
+
+
+def share_interval(m: dict) -> tuple[float, float]:
+    """95% interval of a repository's share. A bootstrap of a zero count has no width, so there we use the exact upper bound."""
+    return (0.0, 100 * (1 - 0.025 ** (1 / m["n_prs"]))) if m["n_lost"] == 0 else tuple(m["ci95"])
+
+
+def _repository_sample_macros(root: Path) -> list[str]:
+    """The sample of popular repositories: \\rs + reading + N, Mean, Lo, Hi, Med, QLo, QHi, Zero, Ten, TwentyFive, Fifty."""
+    d = json.loads((root / "experiments" / "results" / "exp1c_repository_sample.json").read_text(encoding="utf-8"))
+    one = lambda v: _round_half_up_str(v, 1)
+    define = lambda name, value: f"\\newcommand{{\\rs{name}}}{{{value}}}"
+    tags = {
+        "main": "Main", "without_the_two_known_before": "New", "with_files_only_the_author_reviews": "Sole", "only_owners_github_accepts": "Valid",
+        "at_least_two_rosters_in_the_file": "TwoRosters", "at_least_ten_people": "TenPeople", "pull_requests_with_several_rosters": "Mixed",
+        "retention": "Ret", "k2": "Two", "k3": "Three", "k5": "Five",
+    }
+    lines = []
+    for key, tag in tags.items():
+        v = d["summary"][key]
+        values = {"Mean": v["mean"], "Lo": v["ci95"][0], "Hi": v["ci95"][1], "Med": v["median"], "QLo": v["quartiles"][0], "QHi": v["quartiles"][1]}
+        counts = {"N": v["n_repositories"], "Zero": v["at_zero"], "Ten": v["above_10"], "TwentyFive": v["above_25"], "Fifty": v["above_50"]}
+        lines += [define(tag + k, one(x)) for k, x in values.items()] + [define(tag + k, x) for k, x in counts.items()]
+    kept = sorted((r for r in d["repositories"] if r["main"]["n_prs"] >= 30), key=lambda r: (-r["main"]["lost_pct"], r["repo"].lower()))
+    rest = sorted((r["repo"] for r in d["repositories"] if r["main"]["n_prs"] < 30), key=str.lower)
+    steps = d["steps"]
+    assert len(kept) == steps["enough_pull_requests"] == d["summary"]["main"]["n_repositories"]
+    lines += [
+        define("Frame", _grouped(steps["frame"])), define("FewestStars", _grouped(steps["fewest_stars"])), define("Archived", steps["archived"]),
+        define("WithFile", steps["with_file"]), define("NoPerson", steps["no_person_named"]), define("Eligible", steps["eligible"]),
+        define("TooFew", len(rest)), define("Fetched", _grouped(sum(r["n_prs_examined"] for r in d["repositories"]))),
+        define("Usable", _grouped(sum(r["main"]["n_prs"] for r in kept))),
+        define("Max", one(kept[0]["main"]["lost_pct"])),
+        define("TooFewNames", ", ".join(f"\\texttt{{{r}}}" for r in rest)),
+        # One row per repository, largest share first: people named, share of files with known reviewers, pull requests, rosters, result
+        define("Rows", " ".join(
+            f"\\texttt{{{r['repo']}}} & {_grouped(r['people'])} & {one(r['files_with_known_people_pct'])} & {r['main']['n_prs']} & {one(r['main']['mean_rosters'])} & "
+            f"{one(r['main']['lost_pct'])} [{one(share_interval(r['main'])[0])}, {one(share_interval(r['main'])[1])}] \\\\" for r in kept)),
+    ]
+    row = {r["repo"]: r["main"] for r in kept}["vllm-project/vllm"]
+    lines += [define("Vllm", one(row["lost_pct"])), define("VllmLo", one(row["ci95"][0])), define("VllmHi", one(row["ci95"][1]))]
+    old = {"vllm-project/vllm": "Vllm", "envoyproxy/envoy": "Env", "apache/airflow": "Air", "kubernetes/kubernetes": "Kube",
+           "kubernetes-sigs/cluster-api": "Capi", "knative/serving": "Knat"}
+    for r in d["experiment_1_repositories"]:
+        lines += [define(f"Old{old[r['repo']]}", one(r["main"]["lost_pct"])), define(f"Old{old[r['repo']]}N", r["main"]["n_prs"])]
+    return lines
+
+
+MAIL_MODELS = (("Qwen3.5-4B", "FourB"), ("Granite-4.2-8B", "Gran"), ("Qwen3.5-9B", "NineB"))
+MAIL_STORES = {"full": "Full", "joint": "Joint", "per_message": "Each", "passages": "Pass", "fixed_passages": "Fix", "same_audience": "Same"}
+MAIL_TESTS = {"T2": "TTwo", "T3": "TThree", "T4": "TFour"}
+
+
+def mail_summaries(root: Path, kind: str = "recent") -> dict[str, dict[str, Any]]:
+    """Finished runs of the questions about real mail, by model tag. Empty before the experiment has run."""
+    paths = {tag: root / "experiments" / "results" / f"exp4_email_qa_{model}_main_{kind}_summary.json" for model, tag in MAIL_MODELS}
+    found = {tag: json.loads(path.read_text(encoding="utf-8")) for tag, path in paths.items() if path.exists()}
+    if len({(d["setup"]["script_sha256"], d["setup"]["sample_sha256"]) for d in found.values()}) > 1:
+        raise SystemExit("The summaries of the mail questions come from different scripts or samples")
+    if any(d["questions"] != d["mailboxes"] * d["sets_per_mailbox"] for d in found.values()):
+        raise SystemExit("A summary of the mail questions does not cover complete rounds")
+    return found
+
+
+def _mail_question_macros(root: Path) -> list[str]:
+    """Questions about real mail: \\mq + model + (Thr for threads) + Own/Col + store + outcome, and TOne to TFour for the planned comparisons."""
+    one = lambda v: _round_half_up_str(v, 1)
+    lines: list[str] = []
+
+    def signed(v: float) -> str:
+        """A difference. One that is not zero but would print as zero gets up to three more decimals, as +0.04: an interval that just
+        leaves out zero would otherwise look as if it touched it."""
+        if abs(v) < 1e-9:
+            return "0.0"
+        places = next((n for n in range(1, 5) if float(_round_half_up_str(v, n)) != 0), 1)
+        return ("+" if v > 0 else "") + _round_half_up_str(v, places)
+
+    def add(name: str, value: Any) -> None:
+        lines.append(f"\\newcommand{{\\mq{name}}}{{{value}}}")
+
+    def spread(name: str, v: dict[str, Any], show: Callable[[float], str] = one) -> None:
+        add(name, show(v["mean"]))
+        add(name + "Lo", show(v["ci95"][0]))
+        add(name + "Hi", show(v["ci95"][1]))
+
+    sample = json.loads((root / "experiments" / "results" / "exp4_email_qa_sample.json").read_text(encoding="utf-8"))
+    add("Eligible", sample["mailboxes_with_enough_sets"])
+    for key, tag in (("main_recent", ""), ("main_thread", "Thr")):
+        s = sample["samples"][key]
+        add(tag + "Boxes", s["mailboxes"])
+        add(tag + "Sets", f"{s['sets']:,}")
+        add(tag + "ColReadsJoint", _pct(s["colleague_may_read_joint_entry"]))
+        add(tag + "NoOther", _pct(s["joint_entry_has_no_other_reader"]))
+        add(tag + "ColMsgs", one(s["messages_colleague_may_read"]))
+        add(tag + "PerSet", one(s["messages_per_set"]))
+        add(tag + "ColSent", s["sets_where_the_colleague_sent_the_asked_message"])
+    s = sample["samples"]["main_recent"]
+    add("SameAlone", s["same_audience_group_size"]["1"])
+    add("SameOutside", s["same_audience_entries_with_messages_outside_the_set"])
+    add("SameLater", s["same_audience_entries_with_a_message_later_than_the_set"])
+
+    for kind, ktag in (("recent", ""), ("thread", "Thr")):
+        found = mail_summaries(root, kind)
+        name_of = lambda arm: "None" if arm == "none" else arm.split("/")[0][:3].capitalize() + MAIL_STORES[arm.split("/")[1]]
+        for model, d in found.items():
+            p = model + ktag
+            add(p + "N", f"{d['questions']:,}")
+            add(p + "Rounds", d["sets_per_mailbox"])
+            add(p + "Ties", sum(d["questions_with_equal_best_scores"].values()))
+            for arm, v in d["questions_where_no_passage_fits"].items():
+                add(p + name_of(arm).removesuffix("Pass") + "NoFit", v["questions"])
+                add(p + name_of(arm).removesuffix("Pass") + "NoFitRight", v["right"])
+            for arm, share in d["shares"].items():
+                for outcome, tag in (("right", "Right"), ("wrong", "Wrong"), ("declined", "Decl"), ("no entry", "NoEnt")):
+                    spread(p + name_of(arm) + tag, share[outcome])
+            for store in ("passages", "joint"):  # every mailbox has the same number of questions, so a mean over mailboxes gives back a whole number of answers
+                wrong = d["shares"][f"owner/{store}"]["wrong"]["mean"] * d["questions"] / 100
+                if abs(wrong - round(wrong)) > 0.01:
+                    raise SystemExit(f"{model} {kind}: {wrong} wrong answers of the owner from {store} is no whole number")
+                add(f"{p}Own{MAIL_STORES[store]}WrongN", round(wrong))
+            for arm, v in d["right_if_forced_to_choose"].items():
+                spread(p + name_of(arm) + "Forced", v)
+            for arm, v in d["tokens"].items():
+                for end, n in (("", v["mean"]), ("Lo", v["ci95"][0]), ("Hi", v["ci95"][1])):
+                    add(p + name_of(arm) + "Tok" + end, f"{_round_half_up_int(n):,}")
+            for arm, mass in d["mean_probability_on_the_letters"].items():
+                add(p + name_of(arm) + "Mass", _pct(mass))
+            for note, tag in (("joint", "Joint"), ("each", "Each"), ("same_audience", "Same")):
+                if note in d["notes_that_hit_the_limit"]:
+                    spread(f"{p}Cut{tag}", d["notes_that_hit_the_limit"][note])
+            spread(p + "TOne", d["T1_colleague_passages_minus_joint"], signed)
+            for part, tag in (("joint_entry_closed", "Closed"), ("joint_entry_open", "Open")):
+                spread(p + "TOne" + tag, d["T1_in_two_parts"][part], signed)
+            if shut := d["colleagues_without_a_joint_entry"]:
+                add(p + "ShutN", f"{shut['questions']:,}")
+                spread(p + "Shut", shut["passages_minus_no_notes"], signed)
+                spread(p + "ShutForced", shut["passages_minus_no_notes_if_forced_to_choose"], signed)
+            for asker in ("colleague", "owner"):
+                v, who = d["passages_with_a_fixed_room"][asker], asker[:3].capitalize()
+                spread(f"{p}{who}FixOther", v["other_passages_than_with_the_matched_room"])
+                spread(f"{p}{who}FixMatched", v["minus_matched_room"], signed)
+                spread(f"{p}{who}FixJoint", v["minus_joint_summary"], signed)
+            for test, tag in MAIL_TESTS.items():
+                if test in d["tests"]:
+                    spread(p + tag, d["tests"][test], signed)
+                    add(p + tag + "Abs", one(abs(d["tests"][test]["mean"])))
+                    add(p + tag + "PHolm", _fmt_p(d["tests"][test]["p_holm"]))
+                    add(p + tag + "Star", "$^{*}$" if d["tests"][test]["p_holm"] < 0.05 else "")
+            # Split by the messages a colleague may read, by the place of the asked message, and by the size of the same-audience entry
+            for key, tag in (("colleague_right_by_messages_readable", "Read"), ("owner_right_by_position_of_the_message", "Pos")):
+                for n, v in d[key].items():
+                    if kind == "recent":
+                        place = ("One", "Two", "Three", "Four", "Five")[int(n) - (tag == "Read")]
+                        for store, stag in MAIL_STORES.items():
+                            for end, x in (("", v[store]["mean"]), ("Lo", v[store]["ci95"][0]), ("Hi", v[store]["ci95"][1])):
+                                add(f"{p}{tag}{place}{stag}{end}", _round_half_up_int(x))
+                        add(f"{p}{tag}{place}N", v["questions"])
+            for size, tag in (("one", "SizeOne"), ("two_to_four", "SizeMid"), ("five", "SizeFive")):
+                if size in d["T4_by_messages_behind_the_entry"]:
+                    v = d["T4_by_messages_behind_the_entry"][size]
+                    spread(p + tag, v, signed)
+                    add(p + tag + "N", v["questions"])
+            # The same differences where no summary in the comparison reached its limit (Free) and where one did (Hit). A group can be empty
+            for test, parts in d["tests_by_whether_a_compared_summary_hit_its_limit"].items():
+                name, v = p + "Free" + MAIL_TESTS[test], parts.get("no")
+                add(name + "N", f"{v['questions']:,}" if v else 0)
+                add(name + "Boxes", v["mailboxes"] if v else 0)
+                if v:
+                    spread(name, v["difference"], signed)
+                for end in () if v else ("", "Lo", "Hi"):
+                    add(name + end, "\\text{n/a}")
+                if hit := parts.get("yes"):
+                    add(f"{p}Hit{MAIL_TESTS[test]}N", f"{hit['questions']:,}")
+                    spread(f"{p}Hit{MAIL_TESTS[test]}", hit["difference"], signed)
+        # Smallest and largest share over the models, for sentences about all of them
+        if found:
+            add(ktag + "Models", len(found))
+            add(ktag + "FixedRoom", next(iter(found.values()))["passages_with_a_fixed_room"]["tokens"])
+            for test, tag in MAIL_TESTS.items():  # smallest and largest difference, without the sign, if all models moved the same way
+                means = [d["tests"][test]["mean"] for d in found.values() if test in d["tests"]]
+                if means and (min(means) > 0 or max(means) < 0):
+                    add(f"{ktag}Min{tag}Abs", one(min(map(abs, means))))
+                    add(f"{ktag}Max{tag}Abs", one(max(map(abs, means))))
+            for arm in next(iter(found.values()))["shares"]:
+                for outcome, tag in (("right", "Right"), ("wrong", "Wrong"), ("declined", "Decl")):
+                    values = [d["shares"][arm][outcome]["mean"] for d in found.values()]
+                    add(f"{ktag}Min{name_of(arm)}{tag}", one(min(values)))
+                    add(f"{ktag}Max{name_of(arm)}{tag}", one(max(values)))
+    return lines
+
+
 def main() -> None:
     root = Path(__file__).resolve().parent.parent
     exp1 = json.loads((root / "experiments" / "results" / "exp1_codeowners_results.json").read_text(encoding="utf-8"))
     exp3 = json.loads((root / "experiments" / "results" / "exp2_v3_h100_bf16_results.json").read_text(encoding="utf-8"))
     rows3 = json.loads((root / "experiments" / "results" / "exp2_v3_h100_bf16_results_rows.json").read_text(encoding="utf-8"))
     rows3_by_m = {r["model_id"]: r for r in rows3}
+    # Repositories with a CODEOWNERS file are replayed in exp1b, which has the fixed rule matcher and leaves out files of
+    # envoy teams with no public member list
+    exp1b = json.loads((root / "experiments" / "results" / "exp1b_fixed_k.json").read_text(encoding="utf-8"))
+    redone = {(r["repo"], r["mode"]): r for runs in exp1b["whole_requests"].values() for r in runs}
+    exp1["repositories"] = [redone.get((r["repo"], r["mode"]), r) for r in exp1["repositories"]]
     out_path = root / "paper" / "v3_metrics.tex"
 
     lines = ["% Auto-generated from primary JSON artifacts (Exp1 + Exp2 v3 H100 bf16) -- DO NOT EDIT BY HAND"]
@@ -136,7 +772,8 @@ def main() -> None:
         import sys as _sys
         _sys.path.insert(0, str(root / "experiments"))
         import exp1_codeowners_trace as _e1
-        for spec in json.loads(raw_prs_p.read_text(encoding="utf-8")):
+        import exp1b_fixed_k_replay as _e1b
+        for spec in map(_e1b.listed_members_only, json.loads(raw_prs_p.read_text(encoding="utf-8"))):
             repo = spec["repo"]
             is_co = spec["kind"] == "github_codeowners"
             mode = "github_codeowners_native" if is_co else "prow_owners_inherited"
@@ -158,9 +795,7 @@ def main() -> None:
                     narrow_slots += len(ft)
             exact_native_mono3[(repo, mode)] = 100.0 * narrow_slots / max(1, tot_slots)
             if is_co:
-                rules = spec["rules"]
-                ev_matched = sum(1 for fp in eval_files if any(_e1._match_codeowners_pattern(rl["pattern"], fp) for rl in rules))
-                exact_eval_cov[(repo, mode)] = 100.0 * ev_matched / max(1, len(eval_files))
+                exact_eval_cov[(repo, mode)] = 100.0 * len(eval_files & _e1b.deciding_rules(spec).keys()) / max(1, len(eval_files))
             else:
                 exact_eval_cov[(repo, mode)] = 100.0
 
@@ -274,7 +909,7 @@ def main() -> None:
         mhm = run["multihop_rag_meta"]
         lines.append(f"\\newcommand{{\\mhDocCount}}{{{mhm['selected_articles']}}}")
         lines.append(f"\\newcommand{{\\mhUniqueTuples}}{{{mhm['unique_tuples']}}}")
-        lines.append(f"\\newcommand{{\\mhQualPool}}{{{mhm['qualifying_answerable_pool']}}}")
+        lines.append(f"\\newcommand{{\\mhQualPool}}{{{_grouped(mhm['qualifying_answerable_pool'])}}}")
         lines.append(f"\\newcommand{{\\mhMaxArtFreq}}{{{mhm['max_observed_article_freq_ans']}}}")
         lines.append(f"\\newcommand{{\\mhAlwaysYes}}{{{mhm['always_yes_acc_pct']:.1f}}}")
 
@@ -316,10 +951,10 @@ def main() -> None:
                 lines.append(f"{p}LabFAns}}{{{rec['labelled_guesses_forced_ans_only']}}}")
                 lines.append(f"{p}UnansCertF}}{{{rec['unans_certified_forced_count']}}}")
                 lines.append(f"{p}FlagCorrF}}{{{rec['ans_flagged_but_correct_forced']}}}")
-                lines.append(f"{p}CtxC}}{{{rec['avg_context_chars']:.0f}}}")
+                lines.append(f"{p}CtxC}}{{{_grouped(rec['avg_context_chars'])}}}")
                 lines.append(f"{p}IngK}}{{{rec['ingest_tokens'] / 1000.0:.1f}}}")
                 lines.append(f"{p}QTokK}}{{{rec['query_tokens'] / 1000.0:.1f}}}")
-                lines.append(f"{p}TotK}}{{{rec['total_tokens'] / 1000.0:.1f}}}")
+                lines.append(f"{p}TotK}}{{{_grouped(rec['total_tokens'] / 1000.0, 1)}}}")
                 lines.append(f"{p}QTokR}}{{{rec['query_token_ratio']:.2f}}}")
                 lines.append(f"{p}TokR}}{{{rec['token_ratio']:.2f}}}")
                 lines.append(f"{p}WallS}}{{{rec['wall_seconds']:.1f}}}")
@@ -441,6 +1076,11 @@ def main() -> None:
                 ovs, lost_absts, lost_wrongs = [], [], []
                 for ra in ("LMF-BM25", "LMF-BM25-NoOverlap", "LMF-CLP-NoSup", "LMF-CLP-NoGate"):
                     ra_ans = [r for r in by_arm[ra] if r["answerable"] and r["qid"] in nc_ok]
+                    if ra in RETRIEVAL_ARMS.values():
+                        kept = Counter(_outcome(r) for r in ra_ans)
+                        rtag = next(k for k, v in RETRIEVAL_ARMS.items() if v == ra)
+                        lines.append(f"\\newcommand{{\\Mh{mtag}Known{rtag}D}}{{{kept['declined']}}}")
+                        lines.append(f"\\newcommand{{\\Mh{mtag}Known{rtag}W}}{{{kept['wrong']}}}")
                     ovs.append(sum(1 for r in ra_ans if r["correct_allowed"]))
                     lost_absts.append(sum(1 for r in ra_ans if r["abstained_allowed"]))
                     lost_wrongs.append(sum(1 for r in ra_ans if (not r["correct_allowed"]) and (not r["abstained_allowed"])))
@@ -627,10 +1267,10 @@ def main() -> None:
                 lines.append(f"{p}W}}{{{rec['wrong_ans']}}}")
                 lines.append(f"{p}Joint}}{{{rec['joint_160_acc_pct']:.1f}}}")
                 # Half-up integer rounding from saved mean (2296.5 -> 2297)
-                lines.append(f"{p}CtxC}}{{{_round_half_up_int(rec['avg_context_chars'])}}}")
+                lines.append(f"{p}CtxC}}{{{_grouped(_round_half_up_int(rec['avg_context_chars']))}}}")
                 lines.append(f"{p}IngCap}}{{{rec['ingest_cap_hits']}}}")
                 lines.append(f"{p}IngCalls}}{{{rec['ingest_calls']}}}")
-                lines.append(f"{p}TotK}}{{{rec['total_tokens'] / 1000.0:.1f}}}")
+                lines.append(f"{p}TotK}}{{{_grouped(rec['total_tokens'] / 1000.0, 1)}}}")
                 lines.append(f"{p}TokR}}{{{rec['total_tokens'] / max(1, full_tok):.2f}}}")
                 # Exact count-derived differences (no subtracting rounded percentages!)
                 diff_ns = 100.0 * (ns_c - rec["correct_ans"]) / max(1, n_ans_mh)
@@ -826,6 +1466,15 @@ def main() -> None:
                 lines.append(f"\\newcommand{{\\MhNineBSensAliasInfAb}}{{{inf_ab}}}")
                 lines.append(f"\\newcommand{{\\MhNineBSensAliasInfMin}}{{{min(ret_infs)}}}")
                 lines.append(f"\\newcommand{{\\MhNineBSensAliasInfMax}}{{{max(ret_infs)}}}")
+
+    lines += _email_macros(root) + _fixed_k_macros(root) + _repository_sample_macros(root) + _mail_question_macros(root)
+    lines += _comparison_macros(accuracy_comparisons(root)) + _wrong_answer_macros(root)
+    lines += _both_gradings_macros(root) + _verifier_news_macros(root) + _earlier_round_macros(root)
+    lines.append(f"\\newcommand{{\\resultFiles}}{{{len(list((root / 'experiments' / 'results').glob('exp*.json'))) + 1}}}")
+    # How many news questions the two largest groups of related questions hold
+    manifest = json.loads((root / "experiments" / "results" / "multihop_rag_qtuple_manifest.json").read_text(encoding="utf-8"))
+    group_sizes = Counter(_news_clusters(manifest).values())
+    lines.append(f"\\newcommand{{\\frNewsTopTwo}}{{{sum(n for _, n in group_sizes.most_common(2))}}}")
 
     dedup: list[str] = []
     seen: set[str] = set()

@@ -1,0 +1,1082 @@
+{
+ "headline_k": 5,
+ "min_sets_per_mailbox": 10,
+ "bootstrap": {
+  "draws": 10000,
+  "seed": 20261222,
+  "unit": "mailbox"
+ },
+ "enron": {
+  "archive_sha256": "b3da1b3fe0369ec3140bb4fbce94702c33b7da810ec15d718b3fadf5cd748ca7",
+  "n_mailboxes_total": 150,
+  "n_mailboxes_with_owner": 148,
+  "parse_counts": {
+   "files": 517394,
+   "dropped_no_sender_or_recipient": 20451,
+   "distinct_addresses": 86659
+  },
+  "message_flow": {
+   "unique_in_mailbox": 271064,
+   "owner_not_listed": 46321,
+   "has_list_like_address": 26813,
+   "only_owner_listed": 2060,
+   "kept": 195870
+  },
+  "n_list_like_addresses": 30514,
+  "copies_per_message": {
+   "unique_messages": 184286,
+   "mean_mailboxes_holding": 1.0629,
+   "share_in_two_or_more": 0.0467
+  },
+  "other_readers_per_message": {
+   "mean": 3.183,
+   "median": 1.0,
+   "share_equal_to_one": 0.5978
+  },
+  "messages_per_thread": {
+   "mean": 2.868,
+   "median": 2.0,
+   "share_equal_to_one": 0.0
+  },
+  "merge_by_audience": {
+   "k2": {
+    "n_mailboxes": 147,
+    "coverage": 0.658963,
+    "coverage_ci95": [
+     0.640021,
+     0.677918
+    ],
+    "n_mailboxes_with_a_group": 147,
+    "median_days_same_audience": 1.108,
+    "median_days_recent_mail": 0.051
+   },
+   "k3": {
+    "n_mailboxes": 144,
+    "coverage": 0.532753,
+    "coverage_ci95": [
+     0.510132,
+     0.555828
+    ],
+    "n_mailboxes_with_a_group": 144,
+    "median_days_same_audience": 6.758,
+    "median_days_recent_mail": 0.178
+   },
+   "k5": {
+    "n_mailboxes": 144,
+    "coverage": 0.410059,
+    "coverage_ci95": [
+     0.384324,
+     0.436731
+    ],
+    "n_mailboxes_with_a_group": 144,
+    "median_days_same_audience": 16.44,
+    "median_days_recent_mail": 0.771
+   },
+   "k10": {
+    "n_mailboxes": 143,
+    "coverage": 0.287113,
+    "coverage_ci95": [
+     0.25979,
+     0.316128
+    ],
+    "n_mailboxes_with_a_group": 140,
+    "median_days_same_audience": 37.415,
+    "median_days_recent_mail": 1.931
+   }
+  },
+  "similar_text": {
+   "k2": {
+    "n_mailboxes": 147,
+    "n_sets": 97885,
+    "median_mailbox_owner_only": 0.473783,
+    "set_weighted_owner_only": 0.461603,
+    "owner_only": 0.464343,
+    "owner_only_ci95": [
+     0.44517,
+     0.482826
+    ],
+    "retention": 0.499169,
+    "retention_ci95": [
+     0.481316,
+     0.518234
+    ],
+    "access_kept": 0.451056,
+    "access_kept_ci95": [
+     0.429432,
+     0.473981
+    ]
+   },
+   "k3": {
+    "n_mailboxes": 144,
+    "n_sets": 65208,
+    "median_mailbox_owner_only": 0.712,
+    "set_weighted_owner_only": 0.687569,
+    "owner_only": 0.685305,
+    "owner_only_ci95": [
+     0.661799,
+     0.707206
+    ],
+    "retention": 0.286327,
+    "retention_ci95": [
+     0.264884,
+     0.309562
+    ],
+    "access_kept": 0.256153,
+    "access_kept_ci95": [
+     0.231597,
+     0.282753
+    ]
+   },
+   "k5": {
+    "n_mailboxes": 144,
+    "n_sets": 39096,
+    "median_mailbox_owner_only": 0.881155,
+    "set_weighted_owner_only": 0.860011,
+    "owner_only": 0.850159,
+    "owner_only_ci95": [
+     0.826076,
+     0.871996
+    ],
+    "retention": 0.136949,
+    "retention_ci95": [
+     0.115584,
+     0.160863
+    ],
+    "access_kept": 0.129302,
+    "access_kept_ci95": [
+     0.104586,
+     0.156595
+    ]
+   },
+   "k10": {
+    "n_mailboxes": 143,
+    "n_sets": 19503,
+    "median_mailbox_owner_only": 0.978873,
+    "set_weighted_owner_only": 0.947444,
+    "owner_only": 0.937306,
+    "owner_only_ci95": [
+     0.913481,
+     0.956697
+    ],
+    "retention": 0.058461,
+    "retention_ci95": [
+     0.039433,
+     0.082116
+    ],
+    "access_kept": 0.060585,
+    "access_kept_ci95": [
+     0.039071,
+     0.086644
+    ]
+   },
+   "k5_closest_quarter": {
+    "n_mailboxes": 137,
+    "n_sets": 9673,
+    "median_mailbox_owner_only": 0.727273,
+    "set_weighted_owner_only": 0.699369,
+    "owner_only": 0.651386,
+    "owner_only_ci95": [
+     0.609711,
+     0.691136
+    ],
+    "retention": 0.328231,
+    "retention_ci95": [
+     0.289551,
+     0.368316
+    ],
+    "access_kept": 0.316473,
+    "access_kept_ci95": [
+     0.272695,
+     0.362016
+    ]
+   },
+   "mean_similarity": {
+    "all_groups": 0.2564,
+    "closest_quarter": 0.5226
+   }
+  },
+  "shared_mail_error": {
+   "thread": {
+    "mailboxes_independent": 0.8936,
+    "mailboxes_sharing_mail_dependent": 0.9707,
+    "mean_mailboxes_sharing_mail": 23.2
+   },
+   "recent_k5": {
+    "mailboxes_independent": 1.0597,
+    "mailboxes_sharing_mail_dependent": 1.5847,
+    "mean_mailboxes_sharing_mail": 22.8
+   }
+  },
+  "units": {
+   "main": {
+    "thread": {
+     "n_mailboxes": 141,
+     "n_sets": 30315,
+     "median_mailbox_owner_only": 0.291667,
+     "set_weighted_owner_only": 0.325713,
+     "owner_only": 0.291435,
+     "owner_only_ci95": [
+      0.273651,
+      0.308845
+     ],
+     "retention": 0.693581,
+     "retention_ci95": [
+      0.675846,
+      0.711485
+     ],
+     "access_kept": 0.580325,
+     "access_kept_ci95": [
+      0.556246,
+      0.603859
+     ]
+    },
+    "thread_random": {
+     "n_mailboxes": 141,
+     "n_sets": 30315,
+     "median_mailbox_owner_only": 0.95,
+     "set_weighted_owner_only": 0.944813,
+     "owner_only": 0.926903,
+     "owner_only_ci95": [
+      0.915691,
+      0.937301
+     ],
+     "retention": 0.054933,
+     "retention_ci95": [
+      0.046455,
+      0.064143
+     ],
+     "access_kept": 0.03495,
+     "access_kept_ci95": [
+      0.027189,
+      0.043932
+     ]
+    },
+    "folder_k2": {
+     "n_mailboxes": 79,
+     "n_sets": 21040,
+     "median_mailbox_owner_only": 0.465409,
+     "set_weighted_owner_only": 0.509316,
+     "owner_only": 0.500034,
+     "owner_only_ci95": [
+      0.459679,
+      0.5402
+     ],
+     "retention": 0.434238,
+     "retention_ci95": [
+      0.397036,
+      0.471493
+     ],
+     "access_kept": 0.357887,
+     "access_kept_ci95": [
+      0.320419,
+      0.396136
+     ]
+    },
+    "folder_k3": {
+     "n_mailboxes": 74,
+     "n_sets": 13674,
+     "median_mailbox_owner_only": 0.670543,
+     "set_weighted_owner_only": 0.670762,
+     "owner_only": 0.662494,
+     "owner_only_ci95": [
+      0.618465,
+      0.70577
+     ],
+     "retention": 0.283677,
+     "retention_ci95": [
+      0.244879,
+      0.324478
+     ],
+     "access_kept": 0.211324,
+     "access_kept_ci95": [
+      0.175101,
+      0.249955
+     ]
+    },
+    "folder_k5": {
+     "n_mailboxes": 65,
+     "n_sets": 7827,
+     "median_mailbox_owner_only": 0.803571,
+     "set_weighted_owner_only": 0.79609,
+     "owner_only": 0.777392,
+     "owner_only_ci95": [
+      0.73607,
+      0.817587
+     ],
+     "retention": 0.185978,
+     "retention_ci95": [
+      0.149276,
+      0.225079
+     ],
+     "access_kept": 0.128236,
+     "access_kept_ci95": [
+      0.091983,
+      0.170432
+     ]
+    },
+    "folder_k10": {
+     "n_mailboxes": 50,
+     "n_sets": 3527,
+     "median_mailbox_owner_only": 0.912143,
+     "set_weighted_owner_only": 0.876949,
+     "owner_only": 0.857278,
+     "owner_only_ci95": [
+      0.804568,
+      0.903262
+     ],
+     "retention": 0.12557,
+     "retention_ci95": [
+      0.082354,
+      0.174931
+     ],
+     "access_kept": 0.087987,
+     "access_kept_ci95": [
+      0.047762,
+      0.137034
+     ]
+    },
+    "recent_k2": {
+     "n_mailboxes": 147,
+     "n_sets": 97885,
+     "median_mailbox_owner_only": 0.735795,
+     "set_weighted_owner_only": 0.735424,
+     "owner_only": 0.708824,
+     "owner_only_ci95": [
+      0.687258,
+      0.728438
+     ],
+     "retention": 0.257531,
+     "retention_ci95": [
+      0.238509,
+      0.279092
+     ],
+     "access_kept": 0.217551,
+     "access_kept_ci95": [
+      0.196973,
+      0.241053
+     ]
+    },
+    "recent_k3": {
+     "n_mailboxes": 144,
+     "n_sets": 65208,
+     "median_mailbox_owner_only": 0.903262,
+     "set_weighted_owner_only": 0.890581,
+     "owner_only": 0.869142,
+     "owner_only_ci95": [
+      0.846219,
+      0.888763
+     ],
+     "retention": 0.112763,
+     "retention_ci95": [
+      0.093581,
+      0.135694
+     ],
+     "access_kept": 0.09273,
+     "access_kept_ci95": [
+      0.072743,
+      0.116368
+     ]
+    },
+    "recent_k5": {
+     "n_mailboxes": 144,
+     "n_sets": 39096,
+     "median_mailbox_owner_only": 0.97821,
+     "set_weighted_owner_only": 0.956696,
+     "owner_only": 0.946931,
+     "owner_only_ci95": [
+      0.924572,
+      0.965172
+     ],
+     "retention": 0.047465,
+     "retention_ci95": [
+      0.029522,
+      0.069477
+     ],
+     "access_kept": 0.040138,
+     "access_kept_ci95": [
+      0.021919,
+      0.063088
+     ]
+    },
+    "recent_k10": {
+     "n_mailboxes": 143,
+     "n_sets": 19503,
+     "median_mailbox_owner_only": 1.0,
+     "set_weighted_owner_only": 0.978106,
+     "owner_only": 0.975547,
+     "owner_only_ci95": [
+      0.955031,
+      0.991124
+     ],
+     "retention": 0.0234,
+     "retention_ci95": [
+      0.008114,
+      0.043613
+     ],
+     "access_kept": 0.021489,
+     "access_kept_ci95": [
+      0.005778,
+      0.041638
+     ]
+    }
+   },
+   "with_hidden_and_lists": {
+    "thread": {
+     "n_mailboxes": 145,
+     "n_sets": 38216,
+     "median_mailbox_owner_only": 0.279739,
+     "set_weighted_owner_only": 0.321855,
+     "owner_only": 0.278295,
+     "owner_only_ci95": [
+      0.259286,
+      0.297186
+     ],
+     "retention": 0.685419,
+     "retention_ci95": [
+      0.66776,
+      0.703134
+     ],
+     "access_kept": 0.574821,
+     "access_kept_ci95": [
+      0.546505,
+      0.603514
+     ]
+    },
+    "thread_random": {
+     "n_mailboxes": 145,
+     "n_sets": 38216,
+     "median_mailbox_owner_only": 0.94382,
+     "set_weighted_owner_only": 0.934792,
+     "owner_only": 0.912813,
+     "owner_only_ci95": [
+      0.893736,
+      0.929162
+     ],
+     "retention": 0.061422,
+     "retention_ci95": [
+      0.046998,
+      0.078778
+     ],
+     "access_kept": 0.032074,
+     "access_kept_ci95": [
+      0.01878,
+      0.049178
+     ]
+    },
+    "folder_k2": {
+     "n_mailboxes": 91,
+     "n_sets": 31550,
+     "median_mailbox_owner_only": 0.411348,
+     "set_weighted_owner_only": 0.477242,
+     "owner_only": 0.447537,
+     "owner_only_ci95": [
+      0.407846,
+      0.487916
+     ],
+     "retention": 0.457061,
+     "retention_ci95": [
+      0.420479,
+      0.494676
+     ],
+     "access_kept": 0.358867,
+     "access_kept_ci95": [
+      0.319759,
+      0.398592
+     ]
+    },
+    "folder_k3": {
+     "n_mailboxes": 82,
+     "n_sets": 20617,
+     "median_mailbox_owner_only": 0.629372,
+     "set_weighted_owner_only": 0.653344,
+     "owner_only": 0.617756,
+     "owner_only_ci95": [
+      0.571904,
+      0.662409
+     ],
+     "retention": 0.305754,
+     "retention_ci95": [
+      0.265793,
+      0.347027
+     ],
+     "access_kept": 0.243014,
+     "access_kept_ci95": [
+      0.202733,
+      0.286217
+     ]
+    },
+    "folder_k5": {
+     "n_mailboxes": 76,
+     "n_sets": 11978,
+     "median_mailbox_owner_only": 0.767004,
+     "set_weighted_owner_only": 0.786191,
+     "owner_only": 0.729032,
+     "owner_only_ci95": [
+      0.680011,
+      0.774339
+     ],
+     "retention": 0.210424,
+     "retention_ci95": [
+      0.170683,
+      0.254361
+     ],
+     "access_kept": 0.143422,
+     "access_kept_ci95": [
+      0.107156,
+      0.183463
+     ]
+    },
+    "folder_k10": {
+     "n_mailboxes": 62,
+     "n_sets": 5557,
+     "median_mailbox_owner_only": 0.924953,
+     "set_weighted_owner_only": 0.881591,
+     "owner_only": 0.865926,
+     "owner_only_ci95": [
+      0.826345,
+      0.902029
+     ],
+     "retention": 0.106546,
+     "retention_ci95": [
+      0.075596,
+      0.14113
+     ],
+     "access_kept": 0.061518,
+     "access_kept_ci95": [
+      0.034339,
+      0.09488
+     ]
+    },
+    "recent_k2": {
+     "n_mailboxes": 148,
+     "n_sets": 134467,
+     "median_mailbox_owner_only": 0.745453,
+     "set_weighted_owner_only": 0.731213,
+     "owner_only": 0.714215,
+     "owner_only_ci95": [
+      0.694989,
+      0.731823
+     ],
+     "retention": 0.234069,
+     "retention_ci95": [
+      0.217233,
+      0.25276
+     ],
+     "access_kept": 0.153127,
+     "access_kept_ci95": [
+      0.136534,
+      0.171716
+     ]
+    },
+    "recent_k3": {
+     "n_mailboxes": 148,
+     "n_sets": 89621,
+     "median_mailbox_owner_only": 0.91204,
+     "set_weighted_owner_only": 0.890651,
+     "owner_only": 0.875749,
+     "owner_only_ci95": [
+      0.855168,
+      0.893502
+     ],
+     "retention": 0.100212,
+     "retention_ci95": [
+      0.083567,
+      0.119932
+     ],
+     "access_kept": 0.059872,
+     "access_kept_ci95": [
+      0.044687,
+      0.077824
+     ]
+    },
+    "recent_k5": {
+     "n_mailboxes": 147,
+     "n_sets": 53733,
+     "median_mailbox_owner_only": 0.979391,
+     "set_weighted_owner_only": 0.958052,
+     "owner_only": 0.950315,
+     "owner_only_ci95": [
+      0.932173,
+      0.965905
+     ],
+     "retention": 0.041631,
+     "retention_ci95": [
+      0.027144,
+      0.058743
+     ],
+     "access_kept": 0.026592,
+     "access_kept_ci95": [
+      0.014164,
+      0.041752
+     ]
+    },
+    "recent_k10": {
+     "n_mailboxes": 147,
+     "n_sets": 26834,
+     "median_mailbox_owner_only": 1.0,
+     "set_weighted_owner_only": 0.979466,
+     "owner_only": 0.977587,
+     "owner_only_ci95": [
+      0.963132,
+      0.989644
+     ],
+     "retention": 0.019629,
+     "retention_ci95": [
+      0.008634,
+      0.032965
+     ],
+     "access_kept": 0.014234,
+     "access_kept_ci95": [
+      0.005318,
+      0.025451
+     ]
+    }
+   },
+   "group_mail": {
+    "thread": {
+     "n_mailboxes": 105,
+     "n_sets": 10336,
+     "median_mailbox_owner_only": 0.080429,
+     "set_weighted_owner_only": 0.124807,
+     "owner_only": 0.101264,
+     "owner_only_ci95": [
+      0.086448,
+      0.117162
+     ],
+     "retention": 0.8117,
+     "retention_ci95": [
+      0.793501,
+      0.82931
+     ],
+     "access_kept": 0.733103,
+     "access_kept_ci95": [
+      0.710061,
+      0.756109
+     ]
+    },
+    "thread_random": {
+     "n_mailboxes": 105,
+     "n_sets": 10336,
+     "median_mailbox_owner_only": 0.789474,
+     "set_weighted_owner_only": 0.81308,
+     "owner_only": 0.761756,
+     "owner_only_ci95": [
+      0.732221,
+      0.789209
+     ],
+     "retention": 0.12003,
+     "retention_ci95": [
+      0.102543,
+      0.139788
+     ],
+     "access_kept": 0.074976,
+     "access_kept_ci95": [
+      0.060266,
+      0.092004
+     ]
+    },
+    "folder_k2": {
+     "n_mailboxes": 70,
+     "n_sets": 12384,
+     "median_mailbox_owner_only": 0.300602,
+     "set_weighted_owner_only": 0.332445,
+     "owner_only": 0.339594,
+     "owner_only_ci95": [
+      0.29853,
+      0.383228
+     ],
+     "retention": 0.488384,
+     "retention_ci95": [
+      0.448579,
+      0.527982
+     ],
+     "access_kept": 0.420475,
+     "access_kept_ci95": [
+      0.376604,
+      0.464387
+     ]
+    },
+    "folder_k3": {
+     "n_mailboxes": 62,
+     "n_sets": 7947,
+     "median_mailbox_owner_only": 0.482556,
+     "set_weighted_owner_only": 0.501321,
+     "owner_only": 0.467867,
+     "owner_only_ci95": [
+      0.418657,
+      0.518574
+     ],
+     "retention": 0.364632,
+     "retention_ci95": [
+      0.323992,
+      0.405899
+     ],
+     "access_kept": 0.287089,
+     "access_kept_ci95": [
+      0.243931,
+      0.332203
+     ]
+    },
+    "folder_k5": {
+     "n_mailboxes": 51,
+     "n_sets": 4473,
+     "median_mailbox_owner_only": 0.626866,
+     "set_weighted_owner_only": 0.659736,
+     "owner_only": 0.609171,
+     "owner_only_ci95": [
+      0.55569,
+      0.660297
+     ],
+     "retention": 0.245626,
+     "retention_ci95": [
+      0.20428,
+      0.291336
+     ],
+     "access_kept": 0.18227,
+     "access_kept_ci95": [
+      0.138528,
+      0.233384
+     ]
+    },
+    "folder_k10": {
+     "n_mailboxes": 31,
+     "n_sets": 1896,
+     "median_mailbox_owner_only": 0.823077,
+     "set_weighted_owner_only": 0.797468,
+     "owner_only": 0.781276,
+     "owner_only_ci95": [
+      0.706645,
+      0.844795
+     ],
+     "retention": 0.13705,
+     "retention_ci95": [
+      0.087955,
+      0.199704
+     ],
+     "access_kept": 0.093197,
+     "access_kept_ci95": [
+      0.047923,
+      0.156639
+     ]
+    },
+    "recent_k2": {
+     "n_mailboxes": 142,
+     "n_sets": 39322,
+     "median_mailbox_owner_only": 0.50203,
+     "set_weighted_owner_only": 0.537969,
+     "owner_only": 0.482224,
+     "owner_only_ci95": [
+      0.455046,
+      0.507947
+     ],
+     "retention": 0.360311,
+     "retention_ci95": [
+      0.337794,
+      0.384895
+     ],
+     "access_kept": 0.304375,
+     "access_kept_ci95": [
+      0.281336,
+      0.329944
+     ]
+    },
+    "recent_k3": {
+     "n_mailboxes": 141,
+     "n_sets": 26186,
+     "median_mailbox_owner_only": 0.735849,
+     "set_weighted_owner_only": 0.743527,
+     "owner_only": 0.687007,
+     "owner_only_ci95": [
+      0.65342,
+      0.718862
+     ],
+     "retention": 0.195351,
+     "retention_ci95": [
+      0.169988,
+      0.223705
+     ],
+     "access_kept": 0.153854,
+     "access_kept_ci95": [
+      0.12947,
+      0.181953
+     ]
+    },
+    "recent_k5": {
+     "n_mailboxes": 137,
+     "n_sets": 15653,
+     "median_mailbox_owner_only": 0.915789,
+     "set_weighted_owner_only": 0.877979,
+     "owner_only": 0.838857,
+     "owner_only_ci95": [
+      0.805462,
+      0.869103
+     ],
+     "retention": 0.096599,
+     "retention_ci95": [
+      0.072844,
+      0.12484
+     ],
+     "access_kept": 0.073972,
+     "access_kept_ci95": [
+      0.050914,
+      0.102123
+     ]
+    },
+    "recent_k10": {
+     "n_mailboxes": 121,
+     "n_sets": 7678,
+     "median_mailbox_owner_only": 1.0,
+     "set_weighted_owner_only": 0.941261,
+     "owner_only": 0.943514,
+     "owner_only_ci95": [
+      0.913422,
+      0.968358
+     ],
+     "retention": 0.040908,
+     "retention_ci95": [
+      0.018247,
+      0.069558
+     ],
+     "access_kept": 0.037774,
+     "access_kept_ci95": [
+      0.014502,
+      0.06687
+     ]
+    }
+   }
+  }
+ },
+ "eu_core": {
+  "archive_sha256": "f6cc93249978e59d1aba111b55ea10ec553917419a3be1210012b5db3580efa6",
+  "n_messages": 209508,
+  "n_mailboxes_total": 986,
+  "mean_audience": 2.562,
+  "merge_by_audience": {
+   "k2": {
+    "n_mailboxes": 776,
+    "coverage": 0.824683,
+    "coverage_ci95": [
+     0.816174,
+     0.832786
+    ],
+    "n_mailboxes_with_a_group": 776,
+    "median_days_same_audience": 1.963,
+    "median_days_recent_mail": 0.151
+   },
+   "k3": {
+    "n_mailboxes": 726,
+    "coverage": 0.75969,
+    "coverage_ci95": [
+     0.749747,
+     0.769096
+    ],
+    "n_mailboxes_with_a_group": 726,
+    "median_days_same_audience": 8.089,
+    "median_days_recent_mail": 0.943
+   },
+   "k5": {
+    "n_mailboxes": 692,
+    "coverage": 0.681704,
+    "coverage_ci95": [
+     0.669988,
+     0.692751
+    ],
+    "n_mailboxes_with_a_group": 692,
+    "median_days_same_audience": 21.725,
+    "median_days_recent_mail": 2.706
+   },
+   "k10": {
+    "n_mailboxes": 619,
+    "coverage": 0.568416,
+    "coverage_ci95": [
+     0.554864,
+     0.581928
+    ],
+    "n_mailboxes_with_a_group": 617,
+    "median_days_same_audience": 50.009,
+    "median_days_recent_mail": 5.983
+   }
+  },
+  "shared_mail_error": {
+   "recent_k5": {
+    "mailboxes_independent": 0.8009,
+    "mailboxes_sharing_mail_dependent": 3.0085,
+    "mean_mailboxes_sharing_mail": 83.7
+   }
+  },
+  "units": {
+   "main": {
+    "recent_k2": {
+     "n_mailboxes": 776,
+     "n_sets": 267621,
+     "median_mailbox_owner_only": 0.445474,
+     "set_weighted_owner_only": 0.486651,
+     "owner_only": 0.432392,
+     "owner_only_ci95": [
+      0.419478,
+      0.445616
+     ],
+     "retention": 0.541481,
+     "retention_ci95": [
+      0.528579,
+      0.553898
+     ],
+     "access_kept": 0.415307,
+     "access_kept_ci95": [
+      0.402346,
+      0.428094
+     ]
+    },
+    "recent_k3": {
+     "n_mailboxes": 726,
+     "n_sets": 177903,
+     "median_mailbox_owner_only": 0.675187,
+     "set_weighted_owner_only": 0.685981,
+     "owner_only": 0.629786,
+     "owner_only_ci95": [
+      0.614153,
+      0.645549
+     ],
+     "retention": 0.348518,
+     "retention_ci95": [
+      0.333791,
+      0.363359
+     ],
+     "access_kept": 0.239989,
+     "access_kept_ci95": [
+      0.226863,
+      0.253446
+     ]
+    },
+    "recent_k5": {
+     "n_mailboxes": 692,
+     "n_sets": 106342,
+     "median_mailbox_owner_only": 0.870266,
+     "set_weighted_owner_only": 0.837176,
+     "owner_only": 0.795131,
+     "owner_only_ci95": [
+      0.778873,
+      0.810406
+     ],
+     "retention": 0.190432,
+     "retention_ci95": [
+      0.176171,
+      0.205519
+     ],
+     "access_kept": 0.121412,
+     "access_kept_ci95": [
+      0.109589,
+      0.133982
+     ]
+    },
+    "recent_k10": {
+     "n_mailboxes": 619,
+     "n_sets": 52506,
+     "median_mailbox_owner_only": 0.982759,
+     "set_weighted_owner_only": 0.932712,
+     "owner_only": 0.921092,
+     "owner_only_ci95": [
+      0.908333,
+      0.932941
+     ],
+     "retention": 0.072293,
+     "retention_ci95": [
+      0.061476,
+      0.083927
+     ],
+     "access_kept": 0.04361,
+     "access_kept_ci95": [
+      0.03506,
+      0.053034
+     ]
+    }
+   },
+   "group_mail": {
+    "recent_k2": {
+     "n_mailboxes": 638,
+     "n_sets": 94191,
+     "median_mailbox_owner_only": 0.197478,
+     "set_weighted_owner_only": 0.245958,
+     "owner_only": 0.229562,
+     "owner_only_ci95": [
+      0.21598,
+      0.24258
+     ],
+     "retention": 0.632295,
+     "retention_ci95": [
+      0.617934,
+      0.647214
+     ],
+     "access_kept": 0.530268,
+     "access_kept_ci95": [
+      0.515102,
+      0.545577
+     ]
+    },
+    "recent_k3": {
+     "n_mailboxes": 595,
+     "n_sets": 62369,
+     "median_mailbox_owner_only": 0.367347,
+     "set_weighted_owner_only": 0.399109,
+     "owner_only": 0.374287,
+     "owner_only_ci95": [
+      0.354531,
+      0.394368
+     ],
+     "retention": 0.478276,
+     "retention_ci95": [
+      0.459377,
+      0.497228
+     ],
+     "access_kept": 0.359011,
+     "access_kept_ci95": [
+      0.34151,
+      0.376591
+     ]
+    },
+    "recent_k5": {
+     "n_mailboxes": 534,
+     "n_sets": 36850,
+     "median_mailbox_owner_only": 0.598507,
+     "set_weighted_owner_only": 0.572239,
+     "owner_only": 0.544239,
+     "owner_only_ci95": [
+      0.51964,
+      0.568481
+     ],
+     "retention": 0.325508,
+     "retention_ci95": [
+      0.305,
+      0.346563
+     ],
+     "access_kept": 0.218723,
+     "access_kept_ci95": [
+      0.201745,
+      0.23625
+     ]
+    },
+    "recent_k10": {
+     "n_mailboxes": 425,
+     "n_sets": 17549,
+     "median_mailbox_owner_only": 0.846154,
+     "set_weighted_owner_only": 0.757137,
+     "owner_only": 0.736882,
+     "owner_only_ci95": [
+      0.709901,
+      0.762247
+     ],
+     "retention": 0.175676,
+     "retention_ci95": [
+      0.15671,
+      0.195762
+     ],
+     "access_kept": 0.103741,
+     "access_kept_ci95": [
+      0.089878,
+      0.119
+     ]
+    }
+   }
+  }
+ }
+}

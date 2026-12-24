@@ -1,0 +1,32 @@
+{
+ "model": "Granite-4.2-8B",
+ "questions": 10,
+ "prompts": 148,
+ "longest_prompt": 5302,
+ "largest": {
+  "value": 13888.0,
+  "attention_score": 14508.873046875
+ },
+ "identical_prompts": 90,
+ "same_letter": 90,
+ "seconds": {
+  "bfloat16": {
+   "gates": 99.3,
+   "notes": 398.5,
+   "answers": 128.7
+  },
+  "float16": {
+   "gates": 65.8,
+   "notes": 326.5,
+   "answers": 85.3
+  }
+ },
+ "rule": {
+  "finished_in_float16": true,
+  "timing_undisturbed": true,
+  "values_far_below_the_limit": true,
+  "same_letters": true,
+  "saves_time": true
+ },
+ "number_format": "float16"
+}

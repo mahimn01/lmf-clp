@@ -1,0 +1,60 @@
+{
+ "model": "Qwen3.5-9B",
+ "split": "main",
+ "sets_per_mailbox": 8,
+ "mailboxes": 137,
+ "questions": 1096,
+ "shares": {
+  "none": {
+   "right": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "wrong": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "declined": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   }
+  },
+  "owner/full": {
+   "right": {
+    "mean": 98.0839,
+    "ci95": [
+     97.354,
+     98.8139
+    ]
+   },
+   "wrong": {
+    "mean": 0.365,
+    "ci95": [
+     0.0912,
+     0.7299
+    ]
+   },
+   "declined": {
+    "mean": 1.5511,
+    "ci95": [
+     0.9124,
+     2.281
+    ]
+   }
+  }
+ },
+ "mean_probability_on_the_letters": {
+  "none": 0.9992,
+  "owner/full": 0.9997
+ },
+ "usable_as_evidence": true
+}

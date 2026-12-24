@@ -431,10 +431,12 @@ def test_exp1_native_narrow_work_matches_raw_trace_fractions() -> None:
 
     sys.path.insert(0, str(root / "experiments"))
     import exp1_codeowners_trace as e1
+    import exp1b_fixed_k_replay as e1b
 
+    # envoy without the files of three teams whose members the repository does not list (867 of 1,039 with them)
     expected_fracs = {
         "vllm-project/vllm": (602, 657, "Vllm"),
-        "envoyproxy/envoy": (867, 1039, "Env"),
+        "envoyproxy/envoy": (514, 838, "Env"),
         "apache/airflow": (285, 635, "Air"),
         "kubernetes/kubernetes": (25, 706, "Kube"),
         "kubernetes-sigs/cluster-api": (0, 804, "Capi"),
@@ -443,8 +445,10 @@ def test_exp1_native_narrow_work_matches_raw_trace_fractions() -> None:
     macros = dict(re.findall(r"\\newcommand\{\\(\w+)\}\{([^}]*)\}", metrics_p.read_text(encoding="utf-8")))
     exp1 = json.loads(exp1_p.read_text(encoding="utf-8"))
     exp1_by_key = {(r["repo"], r["mode"]): r for r in exp1["repositories"]}
+    redone = json.loads((root / "experiments" / "results" / "exp1b_fixed_k.json").read_text(encoding="utf-8"))["whole_requests"]
+    exp1_by_key |= {(r["repo"], r["mode"]): r for runs in redone.values() for r in runs}
 
-    for spec in json.loads(raw_prs_p.read_text(encoding="utf-8")):
+    for spec in map(e1b.listed_members_only, json.loads(raw_prs_p.read_text(encoding="utf-8"))):
         repo = spec["repo"]
         is_co = spec["kind"] == "github_codeowners"
         mode = "github_codeowners_native" if is_co else "prow_owners_inherited"
@@ -467,3 +471,100 @@ def test_exp1_native_narrow_work_matches_raw_trace_fractions() -> None:
         assert macros[f"rp{tag}MonoW"] == pct_str, f"rp{tag}MonoW={macros[f'rp{tag}MonoW']} != {pct_str}"
         cdf5 = float(exp1_by_key[(repo, mode)]["cdf_mono_weighted_pct"]["5"])
         assert float(macros[f"rp{tag}MonoW"]) <= cdf5 + 0.06, f"{repo}: Mono@3 > Mono@5 ({cdf5})"
+
+
+def test_envoy_leaves_out_teams_whose_members_are_not_public() -> None:
+    """The author-only share under each reading of envoy's team lists, as an independent audit computed them."""
+    import json
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / "experiments"))
+    import exp1b_fixed_k_replay as e1b
+
+    envoy = next(s for s in json.loads((root / "experiments/data/real_codeowners_prs.json").read_text()) if s["repo"] == "envoyproxy/envoy")
+    known = e1b.listed_members_only(envoy)
+    kept = {f for pr in known["prs"] for f in pr["files"]}
+    dropped = {f for pr in envoy["prs"] for f in pr["files"][:15]} - kept
+    assert dropped and all(f.startswith(("changelogs/", "docs/", "api/", "compat/openssl/")) for f in dropped)
+    saved = json.loads((root / "experiments/results/exp1b_fixed_k.json").read_text())["sensitivity"]["envoyproxy/envoy"]
+    teams = saved["unlisted_teams"]
+    assert (saved["main"]["n_lost"], saved["main"]["n_prs"]) == (7, 116)
+    assert (teams["files_left_out"], teams["prs_with_such_a_file"]) == (199, 79)
+    lost = {k: teams[k]["n_lost"] for k in ("members_guessed", "docs_team_is_every_maintainer", "docs_team_is_one_guessed_member", "all_three_are_every_maintainer")}
+    assert list(lost.values()) == [43, 15, 56, 8]
+
+
+def test_lenient_grading_only_forgives_what_it_says() -> None:
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
+    import export_v3_macros as ex
+
+    grade = ex.lenient_grader()
+    converted = ex._converted_answers()
+    assert {q: a for q, a in converted.items() if q.endswith("T05")} == {
+        "s101_T05": "-740", "s102_T05": "-260", "s103_T05": "-635", "s104_T05": "-385", "s105_T05": "-685"}
+    assert {a for q, a in converted.items() if q.endswith("T06")} == {"No"} and len(converted) == 10
+
+    def reply(text: str, gold: str, qid: str = "mh_001", right: bool = False, declined: bool = False) -> str:
+        return grade({"qid": qid, "gold": gold, "pred_allowed": text, "correct_allowed": right, "abstained_allowed": declined})
+
+    assert reply("FINAL: Alameda", "Alameda Research") == "right"
+    assert reply("FINAL: True", "Yes") == "right"
+    assert reply("FINAL: Alameda", "FTX") == "wrong"
+    assert reply("FINAL: False", "Yes") == "wrong"
+    assert reply("FINAL: -740", "27", "s101_T05") == "right"
+    assert reply("FINAL: \u2212740 seconds", "27", "s101_T05") == "right"
+    assert reply("FINAL: 740", "27", "s101_T05") == "wrong"
+    assert reply("FINAL: -740", "27", "s101_T07") == "wrong"
+    assert reply("FINAL: No", "Yes", "s101_T06") == "right"
+    assert reply("FINAL: Not mentioned in the provided context.", "FTX") == "declined"
+    # Replies the released grader already settled keep their grade
+    assert reply("FINAL: 12", "12", right=True) == "right"
+    assert reply("FINAL: Yes", "Yes", declined=True) == "declined"
+
+
+def test_codeowners_patterns_follow_github() -> None:
+    """The examples in GitHub's CODEOWNERS documentation, and names with a wildcard that match a directory."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
+    from exp1_codeowners_trace import _match_codeowners_pattern as match
+
+    cases = {
+        "*": (["a.md", "src/deep/a.py"], []),
+        "*.js": (["a.js", "web/a.js"], ["a.json", "web/a.jsx"]),
+        "/build/logs/": (["build/logs/x", "build/logs/deep/x"], ["build/logs", "ci/build/logs/x"]),
+        "docs/*": (["docs/start.md"], ["docs/build/fix.md", "app/docs/start.md"]),
+        "apps/": (["apps/x", "web/apps/deep/x"], ["apps", "myapps/x"]),
+        "**/logs": (["logs/x", "build/logs/x", "deep/build/logs"], ["blogs/x"]),
+        "/docs": (["docs", "docs/deep/x"], ["docs.md", "web/docs/x"]),
+        "a/**/z": (["a/z", "a/b/c/z", "a/b/z/x"], ["a/bz", "b/a/z"]),
+        "/tests/**/*nemotron*": (["tests/x_nemotron.py", "tests/models/nemotron_small/test_a.py"], ["src/nemotron.py"]),
+        "": ([], ["a.md"]),
+    }
+    for pattern, (yes, no) in cases.items():
+        assert [p for p in yes if not match(pattern, p)] == [], pattern
+        assert [p for p in no if match(pattern, p)] == [], pattern
+
+
+def test_a_rule_without_an_owner_takes_its_files_away_from_earlier_rules() -> None:
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
+    import exp1_codeowners_trace as e1
+    import exp1b_fixed_k_replay as e1b
+
+    rules = e1._parse_codeowners_rules("# who reviews\n/src/ @Ann @bob  # core\n/src/free/\n/lib/ @UNOWNED\n")
+    assert rules == [{"pattern": "/src/", "owners": ["@Ann", "@bob"]}, {"pattern": "/src/free/", "owners": []}, {"pattern": "/lib/", "owners": []}]
+    files = ["lib/x", "src/a", "src/free/b"]
+    spec = {"repo": "x", "kind": "github_codeowners", "team_map": {"@x/all": ["cat"]}, "default_team": "@x/all", "rules": rules,
+            "prs": [{"author": "dan", "files": files}]}
+    assert e1b.deciding_rules(spec) == {"src/a": ["@ann", "@bob"]}
+    acl, _, covered = e1.build_acl_for_repo(spec)
+    assert [set(acl.audience(f, acl.users())) for f in files] == [{"cat"}, {"ann", "bob"}, {"cat"}] and covered == 33.33

@@ -9,6 +9,15 @@
   doi       = {10.1145/360051.360056}
 }
 
+@inproceedings{myers1997decentralized,
+  author    = {Andrew C. Myers and Barbara Liskov},
+  title     = {A Decentralized Model for Information Flow Control},
+  booktitle = {Proceedings of the Sixteenth ACM Symposium on Operating Systems Principles (SOSP)},
+  pages     = {129--142},
+  year      = {1997},
+  doi       = {10.1145/268998.266669}
+}
+
 @inproceedings{merkle1987digital,
   author    = {Ralph C. Merkle},
   title     = {A Digital Signature Based on a Conventional Encryption Function},
@@ -18,7 +27,7 @@
 }
 
 @inproceedings{lewis2020rag,
-  author    = {Patrick Lewis and Ethan Perez and Aleksandra Piktus and Fabio Petroni and Vladimir Karpukhin and Naman Goyal and Heinrich K{\"u}ttler and Mike Lewis and Wen-tau Yih and Tim Rockt{\"a}schel and Sebastian Riedel and Douwe Kiela},
+  author    = {Patrick Lewis and Ethan Perez and Aleksandra Piktus and Fabio Petroni and Vladimir Karpukhin and Naman Goyal and Heinrich K{\"u}ttler and Mike Lewis and Yih, Wen-tau and Tim Rockt{\"a}schel and Sebastian Riedel and Douwe Kiela},
   title     = {Retrieval-Augmented Generation for Knowledge-Intensive {NLP} Tasks},
   booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
   volume    = {33},
@@ -30,7 +39,9 @@
   author    = {Chenchen Gu and Xiang Lisa Li and Rohith Kuditipudi and Percy Liang and Tatsunori Hashimoto},
   title     = {Auditing Prompt Caching in Language Model {APIs}},
   booktitle = {International Conference on Machine Learning (ICML)},
+  series    = {Proceedings of Machine Learning Research},
   volume    = {267},
+  pages     = {20477--20496},
   year      = {2025}
 }
 
@@ -44,15 +55,20 @@
 @article{song2024earlybird,
   author    = {Linke Song and Zixuan Pang and Wenhao Wang and Zihao Wang and XiaoFeng Wang and Hongbo Chen and Wei Song and Yier Jin and Dan Meng and Rui Hou},
   title     = {The Early Bird Catches the Leak: Unveiling Timing Side Channels in {LLM} Serving Systems},
-  journal   = {arXiv preprint arXiv:2409.20002},
-  year      = {2024}
+  journal   = {IEEE Transactions on Information Forensics and Security},
+  volume    = {20},
+  pages     = {11431--11446},
+  year      = {2025},
+  doi       = {10.1109/TIFS.2025.3622954}
 }
 
-@article{pennas2026cachesolidarity,
+@inproceedings{pennas2026cachesolidarity,
   author    = {Panagiotis Georgios Pennas and Konstantinos Papaioannou and Marco Guarnieri and Thaleia Dimitra Doudali},
   title     = {{CacheSolidarity}: Preventing Prefix Caching Side Channels in Multi-Tenant {LLM} Serving Systems},
-  journal   = {arXiv preprint arXiv:2603.10726},
-  year      = {2026}
+  booktitle = {Proceedings of the 27th International Middleware Conference},
+  pages     = {324--338},
+  year      = {2026},
+  doi       = {10.1145/3801927.3858638}
 }
 
 @article{wu2026cacheprune,
@@ -83,11 +99,12 @@
   year      = {2025}
 }
 
-@article{eyuboglu2025cartridges,
-  author    = {Sabri Eyuboglu and Ryan Ehrlich and Simran Arora and Neel Guha and Dylan Zinsley and Emily Liu and Will Tennien and Atri Rudra and James Zou and Azalia Mirhoseini and Christopher R{\'e}},
+@inproceedings{eyuboglu2025cartridges,
+  author    = {Sabri Eyuboglu and Ryan Ehrlich and Simran Arora and Neel Guha and Dylan Zinsley and Emily Liu and Atri Rudra and James Zou and Azalia Mirhoseini and Christopher R{\'e}},
   title     = {Cartridges: Lightweight and General-Purpose Long Context Representations via Self-Study},
-  journal   = {arXiv preprint arXiv:2506.06266},
-  year      = {2025}
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  pages     = {42642--42687},
+  year      = {2026}
 }
 
 @article{tessera2026ucsc,
@@ -122,6 +139,7 @@
   author    = {Parth Sarthi and Salman Abdullah and Aditi Tuli and Shubh Khanna and Anna Goldie and Christopher D. Manning},
   title     = {{RAPTOR}: Recursive Abstractive Processing for Tree-Organized Retrieval},
   booktitle = {International Conference on Learning Representations (ICLR)},
+  pages     = {32628--32649},
   year      = {2024}
 }
 
@@ -129,14 +147,17 @@
   author    = {Akari Asai and Zeqiu Wu and Yizhong Wang and Avirup Sil and Hannaneh Hajishirzi},
   title     = {Self-{RAG}: Learning to Retrieve, Generate, and Critique through Self-Reflection},
   booktitle = {International Conference on Learning Representations (ICLR)},
+  pages     = {9112--9141},
   year      = {2024}
 }
 
-@article{yan2024crag,
+@inproceedings{yan2024crag,
   author    = {Shi-Qi Yan and Jia-Chen Gu and Yun Zhu and Zhen-Hua Ling},
   title     = {Corrective Retrieval Augmented Generation},
-  journal   = {arXiv preprint arXiv:2401.15884},
-  year      = {2024}
+  booktitle = {Findings of the Association for Computational Linguistics: IJCNLP-AACL 2026},
+  pages     = {2991--3003},
+  year      = {2026},
+  doi       = {10.18653/2026.findings-aacl.151}
 }
 
 @inproceedings{geifman2017selective,
@@ -144,6 +165,7 @@
   title     = {Selective Classification for Deep Neural Networks},
   booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
   volume    = {30},
+  pages     = {4878--4887},
   year      = {2017}
 }
 
@@ -185,14 +207,15 @@
 
 @misc{qwen35team2026,
   author       = {{Qwen Team}},
-  title        = {Qwen3.5 Technical Release ({Qwen3.5-4B} and {Qwen3.5-9B} Open Weights)},
-  howpublished = {Alibaba Cloud Qwen Model Cards, \url{https://huggingface.co/Qwen/Qwen3.5-4B} and \url{https://huggingface.co/Qwen/Qwen3.5-9B}},
+  title        = {{Qwen3.5}: Towards Native Multimodal Agents},
+  howpublished = {\url{https://qwen.ai/blog?id=qwen3.5}},
+  month        = feb,
   year         = {2026}
 }
 
 @misc{hannun2023mlx,
   author       = {Awni Hannun and Jagrit Digani and Angelos Katharopoulos and Ronan Collobert},
-  title        = {{MLX}: Efficient and Flexible Machine Learning on Apple Silicon},
+  title        = {{MLX}: Efficient and Flexible Machine Learning on {Apple} Silicon},
   howpublished = {\url{https://github.com/ml-explore/mlx}},
   year         = {2023}
 }
@@ -218,7 +241,7 @@
 }
 
 @inproceedings{pang2019zanzibar,
-  author    = {Ruoming Pang and Ram{\'o}n C{\'a}ceres and Mike Burrows and Zhifeng Chen and Pratik Dave and Nathan Germer and Alexander Golynski and Kevin Graney and Nina Kang and Lea Kissner and Jeffrey L. Korn and Abhishek Parmar and Christopher D. Richards and Mengzhi Wang},
+  author    = {Ruoming Pang and Ram{\'o}n C{\'a}ceres and Mike Burrows and Zhifeng Chen and Pratik Dave and Nathan Germer and Alexander Golynski and Kevin Graney and Nina Kang and Lea Kissner and Jeffrey L. Korn and Abhishek Parmar and Christina D. Richards and Mengzhi Wang},
   title     = {Zanzibar: {Google}'s Consistent, Global Authorization System},
   booktitle = {Proceedings of the 2019 USENIX Annual Technical Conference (USENIX ATC)},
   pages     = {33--46},
@@ -258,8 +281,137 @@
 
 @inproceedings{bird2011ownership,
   author    = {Christian Bird and Nachiappan Nagappan and Brendan Murphy and Harald Gall and Premkumar Devanbu},
-  title     = {Don't Touch My Code! Examining the Effects of Ownership on Software Quality},
+  title     = {Don't Touch My Code! {E}xamining the Effects of Ownership on Software Quality},
   booktitle = {Proceedings of the 19th ACM SIGSOFT Symposium and the 13th European Conference on Foundations of Software Engineering (ESEC/FSE)},
   pages     = {4--14},
-  year      = {2011}
+  year      = {2011},
+  doi       = {10.1145/2025113.2025119}
+}
+
+@inproceedings{klimt2004enron,
+  author    = {Bryan Klimt and Yiming Yang},
+  title     = {The {Enron} Corpus: A New Dataset for Email Classification Research},
+  booktitle = {Machine Learning: ECML 2004},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {3201},
+  pages     = {217--226},
+  year      = {2004},
+  doi       = {10.1007/978-3-540-30115-8_22}
+}
+
+@inproceedings{paranjape2017motifs,
+  author    = {Ashwin Paranjape and Austin R. Benson and Jure Leskovec},
+  title     = {Motifs in Temporal Networks},
+  booktitle = {Proceedings of the Tenth ACM International Conference on Web Search and Data Mining (WSDM)},
+  pages     = {601--610},
+  year      = {2017},
+  doi       = {10.1145/3018661.3018731}
+}
+
+@article{sangaraju2026lineage,
+  author    = {Venkata M. Sangaraju and Sudhir Vissa},
+  title     = {Lineage-Aware Memory Governance: A Derivation-Gated Framework for Privacy-Preserving Column-Level Access Control in Enterprise {AI} Agents},
+  journal   = {IEEE Access},
+  volume    = {14},
+  pages     = {139683--139693},
+  year      = {2026},
+  doi       = {10.1109/ACCESS.2026.3730363}
+}
+
+@article{ryan2025enronqa,
+  author    = {Michael J. Ryan and Danmei Xu and Chris Nivera and Daniel Campos},
+  title     = {{EnronQA}: Towards Personalized {RAG} over Private Documents},
+  journal   = {arXiv preprint arXiv:2505.00263},
+  year      = {2025}
+}
+
+@article{li2026safemem,
+  author    = {Haoming Li and Dingyi Kang and Xu Hu and Jinxin Yang and Zhu Xu and Chenru Wang and Yi Ge and Miao Yin and Guanpeng Li and Feng Chen and Bingzhe Li},
+  title     = {{SAFE-Mem}: Secure Agentic Memory with Fine-Grained Authority and Governance-Aware Retrieval},
+  journal   = {arXiv preprint arXiv:2610.22959},
+  year      = {2026}
+}
+
+@article{ren2026gatemem,
+  author    = {Zhe Ren and Yibo Yang and Yimeng Chen and Zijun Zhao and Benshuo Fu and Zhihao Shu and Bingjie Zhang and Yangyang Xu and Dandan Guo and Shuicheng Yan},
+  title     = {{GateMem}: Benchmarking Memory Governance in Multi-Principal Shared-Memory Agents},
+  journal   = {arXiv preprint arXiv:2606.18829},
+  year      = {2026}
+}
+
+@article{cerruti2026eal,
+  author    = {Tommaso Cerruti and Mika Okamoto and Ansel Kaplan Erol},
+  title     = {Agent Memory Is a Surface for Endogenous Authorization Laundering},
+  journal   = {arXiv preprint arXiv:2609.01836},
+  year      = {2026}
+}
+
+@article{lulla2025codeowners,
+  author    = {Jai Lal Lulla and Raula Gaikovina Kula and Christoph Treude},
+  title     = {Automated Code Review Assignments: An Alternative Perspective of Code Ownership on {GitHub}},
+  journal   = {arXiv preprint arXiv:2512.05551},
+  year      = {2025}
+}
+
+@misc{granite2026,
+  author       = {{IBM Granite Team}},
+  title        = {{Granite-4.2-8B}},
+  howpublished = {\url{https://huggingface.co/ibm-granite/granite-4.2-8b}},
+  month        = aug,
+  year         = {2026}
+}
+
+@article{liu2026audience,
+  author    = {Sibo Liu},
+  title     = {Audience-Bound Persistent Memory: Authorization Across the Memory Lifecycle},
+  journal   = {arXiv preprint arXiv:2609.36373},
+  year      = {2026}
+}
+
+@article{kher2026answercache,
+  author    = {Gaurang Kher},
+  title     = {Permission-Aware Answer Caching for the Agentic Web},
+  journal   = {arXiv preprint arXiv:2612.11779},
+  year      = {2026}
+}
+
+@article{thornton2026overdelivers,
+  author    = {Rya Thornton and Mir Pritom and Manaak Gupta},
+  title     = {When Correct Access Control Over-Delivers: A Case Study on Measuring Information-Type Exposure in {LLM}-Based Document Retrieval},
+  journal   = {arXiv preprint arXiv:2612.15633},
+  year      = {2026}
+}
+
+@inproceedings{verma2026ssc,
+  author    = {Akshay Verma and Siddharth Pillai and Sambit Das and Deepak Gupta},
+  title     = {Safe and Sufficient Caching: Validated Evidence Reuse for Production Retrieval-Augmented Generation},
+  booktitle = {Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing: Industry Track},
+  pages     = {1272--1279},
+  year      = {2026},
+  doi       = {10.18653/2026.emnlp-industry.75}
+}
+
+@article{wang2026writepath,
+  author    = {Fei Wang and Nizar Kadri},
+  title     = {A Write-Path Reconciliation Leak in Shared Agent Memory},
+  journal   = {arXiv preprint arXiv:2612.12108},
+  year      = {2026}
+}
+
+@inproceedings{namboothiri2026authorization,
+  author    = {Rohith Namboothiri},
+  title     = {Authorization-First Retrieval: Enforcing Least Privilege in Multi-Agent {RAG} Systems},
+  booktitle = {Proceedings of the 6th Workshop on Trustworthy {NLP} (TrustNLP 2026)},
+  pages     = {256--271},
+  year      = {2026},
+  doi       = {10.18653/v1/2026.trustnlp-main.15}
+}
+
+@inproceedings{wu2026collabmem,
+  author    = {Shun Wu and Di Wu and XueYou Zhang and Kang Liu},
+  title     = {{COLLABMEM}: A Diagnostic Benchmark for Collaborative Memory Operations in Multi-Agent {LLM} Systems},
+  booktitle = {Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing},
+  pages     = {27343--27356},
+  year      = {2026},
+  doi       = {10.18653/2026.emnlp-main.1194}
 }

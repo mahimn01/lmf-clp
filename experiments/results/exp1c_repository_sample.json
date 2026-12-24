@@ -1,0 +1,4347 @@
+{
+ "fetched": "2026-12-22T23:30:03-0500",
+ "steps": {
+  "frame": 1000,
+  "fewest_stars": 35489,
+  "archived": 32,
+  "with_file": 238,
+  "no_person_named": 76,
+  "eligible": 44,
+  "enough_pull_requests": 31
+ },
+ "summary": {
+  "main": {
+   "n_repositories": 31,
+   "mean": 19.9549,
+   "ci95": [
+    13.63285,
+    26.97245
+   ],
+   "median": 13.24503,
+   "quartiles": [
+    5.83972,
+    26.2734
+   ],
+   "at_zero": 5,
+   "above_10": 20,
+   "above_25": 10,
+   "above_50": 3
+  },
+  "without_the_two_known_before": {
+   "n_repositories": 29,
+   "mean": 19.30056,
+   "ci95": [
+    12.74579,
+    26.64705
+   ],
+   "median": 13.24503,
+   "quartiles": [
+    5.7971,
+    25.36232
+   ],
+   "at_zero": 5,
+   "above_10": 18,
+   "above_25": 9,
+   "above_50": 3
+  },
+  "with_files_only_the_author_reviews": {
+   "n_repositories": 31,
+   "mean": 27.2266,
+   "ci95": [
+    20.06597,
+    34.70427
+   ],
+   "median": 24.68619,
+   "quartiles": [
+    11.67791,
+    41.77894
+   ],
+   "at_zero": 4,
+   "above_10": 25,
+   "above_25": 15,
+   "above_50": 5
+  },
+  "only_owners_github_accepts": {
+   "n_repositories": 30,
+   "mean": 18.82444,
+   "ci95": [
+    12.63069,
+    25.73962
+   ],
+   "median": 13.09932,
+   "quartiles": [
+    6.24103,
+    25.27174
+   ],
+   "at_zero": 5,
+   "above_10": 19,
+   "above_25": 8,
+   "above_50": 2
+  },
+  "at_least_two_rosters_in_the_file": {
+   "n_repositories": 31,
+   "mean": 19.9549,
+   "ci95": [
+    13.63285,
+    26.97245
+   ],
+   "median": 13.24503,
+   "quartiles": [
+    5.83972,
+    26.2734
+   ],
+   "at_zero": 5,
+   "above_10": 20,
+   "above_25": 10,
+   "above_50": 3
+  },
+  "at_least_ten_people": {
+   "n_repositories": 18,
+   "mean": 24.54665,
+   "ci95": [
+    15.22173,
+    34.72379
+   ],
+   "median": 14.83586,
+   "quartiles": [
+    6.55462,
+    43.49169
+   ],
+   "at_zero": 1,
+   "above_10": 12,
+   "above_25": 8,
+   "above_50": 3
+  },
+  "pull_requests_with_several_rosters": {
+   "n_repositories": 27,
+   "mean": 57.62975,
+   "ci95": [
+    44.54919,
+    70.31071
+   ],
+   "median": 63.15789,
+   "quartiles": [
+    33.90805,
+    89.15608
+   ],
+   "at_zero": 4,
+   "above_10": 23,
+   "above_25": 22,
+   "above_50": 16
+  },
+  "retention": {
+   "n_repositories": 31,
+   "mean": 77.80141,
+   "ci95": [
+    70.54058,
+    84.32709
+   ],
+   "median": 83.30357,
+   "quartiles": [
+    66.24473,
+    92.97164
+   ],
+   "at_zero": 0,
+   "above_10": 31,
+   "above_25": 30,
+   "above_50": 27
+  },
+  "k2": {
+   "n_repositories": 31,
+   "mean": 12.12889,
+   "ci95": [
+    8.00736,
+    16.88046
+   ],
+   "median": 8.01437,
+   "quartiles": [
+    3.23771,
+    16.82424
+   ],
+   "at_zero": 5,
+   "above_10": 12,
+   "above_25": 5,
+   "above_50": 1
+  },
+  "k3": {
+   "n_repositories": 28,
+   "mean": 19.96999,
+   "ci95": [
+    13.47933,
+    26.69489
+   ],
+   "median": 15.95694,
+   "quartiles": [
+    4.92167,
+    30.48447
+   ],
+   "at_zero": 5,
+   "above_10": 16,
+   "above_25": 10,
+   "above_50": 2
+  },
+  "k5": {
+   "n_repositories": 23,
+   "mean": 26.25892,
+   "ci95": [
+    16.77369,
+    36.06527
+   ],
+   "median": 23.10154,
+   "quartiles": [
+    4.85438,
+    47.3113
+   ],
+   "at_zero": 5,
+   "above_10": 14,
+   "above_25": 10,
+   "above_50": 6
+  }
+ },
+ "repositories": [
+  {
+   "repo": "morluto/rea",
+   "stars": 508054,
+   "people": 5,
+   "n_rules": 12,
+   "n_rosters_in_file": 1,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 1.53322,
+   "main": {
+    "n_prs": 1,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 1,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 1,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 3.0,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 1,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 1,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 1,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 3.0,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 1,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 1,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 1,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 3.0,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   }
+  },
+  {
+   "repo": "firecrawl/firecrawl",
+   "stars": 223173,
+   "people": 6,
+   "n_rules": 47,
+   "n_rosters_in_file": 9,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 13.9607,
+   "main": {
+    "n_prs": 63,
+    "n_lost": 10,
+    "lost_pct": 15.87302,
+    "ci95": [
+     7.93651,
+     25.39683
+    ],
+    "retention_pct": 84.12698,
+    "by_k": {
+     "k2": {
+      "n_prs": 63,
+      "pct": 8.49584
+     },
+     "k3": {
+      "n_prs": 36,
+      "pct": 19.27579
+     },
+     "k5": {
+      "n_prs": 12,
+      "pct": 48.95833
+     }
+    },
+    "mean_files": 3.68254,
+    "mean_rosters": 1.52381,
+    "n_prs_with_several_rosters": 29,
+    "lost_pct_with_several_rosters": 34.48276
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 80,
+    "n_lost": 40,
+    "lost_pct": 50.0,
+    "ci95": [
+     38.75,
+     61.25
+    ],
+    "retention_pct": 50.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 80,
+      "pct": 38.47268
+     },
+     "k3": {
+      "n_prs": 53,
+      "pct": 55.22327
+     },
+     "k5": {
+      "n_prs": 26,
+      "pct": 83.90812
+     }
+    },
+    "mean_files": 4.1125,
+    "mean_rosters": 1.65,
+    "n_prs_with_several_rosters": 43,
+    "lost_pct_with_several_rosters": 67.44186
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 63,
+    "n_lost": 10,
+    "lost_pct": 15.87302,
+    "ci95": [
+     7.93651,
+     25.39683
+    ],
+    "retention_pct": 84.12698,
+    "by_k": {
+     "k2": {
+      "n_prs": 63,
+      "pct": 8.49584
+     },
+     "k3": {
+      "n_prs": 36,
+      "pct": 19.27579
+     },
+     "k5": {
+      "n_prs": 12,
+      "pct": 48.95833
+     }
+    },
+    "mean_files": 3.68254,
+    "mean_rosters": 1.52381,
+    "n_prs_with_several_rosters": 29,
+    "lost_pct_with_several_rosters": 34.48276
+   }
+  },
+  {
+   "repo": "tensorflow/tensorflow",
+   "stars": 200324,
+   "people": 10,
+   "n_rules": 14,
+   "n_rosters_in_file": 9,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 12.1547,
+   "main": {
+    "n_prs": 0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 0
+   },
+   "n_unknown_people": 4,
+   "only_owners_github_accepts": {
+    "n_prs": 0
+   }
+  },
+  {
+   "repo": "microsoft/vscode",
+   "stars": 194678,
+   "people": 12,
+   "n_rules": 14,
+   "n_rosters_in_file": 7,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 0.28626,
+   "main": {
+    "n_prs": 1,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 1,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 2.0,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 1,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 1,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 2.0,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 1,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 1,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 2.0,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   }
+  },
+  {
+   "repo": "ohmyzsh/ohmyzsh",
+   "stars": 191507,
+   "people": 15,
+   "n_rules": 19,
+   "n_rosters_in_file": 15,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 6.30631,
+   "main": {
+    "n_prs": 13,
+    "n_lost": 1,
+    "lost_pct": 7.69231,
+    "ci95": [
+     0.0,
+     23.07692
+    ],
+    "retention_pct": 92.30769,
+    "by_k": {
+     "k2": {
+      "n_prs": 13,
+      "pct": 7.69231
+     }
+    },
+    "mean_files": 2.0,
+    "mean_rosters": 1.07692,
+    "n_prs_with_several_rosters": 1,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 14,
+    "n_lost": 2,
+    "lost_pct": 14.28571,
+    "ci95": [
+     0.0,
+     35.71429
+    ],
+    "retention_pct": 85.71429,
+    "by_k": {
+     "k2": {
+      "n_prs": 14,
+      "pct": 14.28571
+     }
+    },
+    "mean_files": 2.0,
+    "mean_rosters": 1.07143,
+    "n_prs_with_several_rosters": 1,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "n_unknown_people": 14,
+   "only_owners_github_accepts": {
+    "n_prs": 6,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 6,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 2.0,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   }
+  },
+  {
+   "repo": "langgenius/dify",
+   "stars": 163563,
+   "people": 24,
+   "n_rules": 530,
+   "n_rosters_in_file": 192,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 99.95316,
+   "main": {
+    "n_prs": 254,
+    "n_lost": 124,
+    "lost_pct": 48.8189,
+    "ci95": [
+     42.51969,
+     55.11811
+    ],
+    "retention_pct": 43.50394,
+    "by_k": {
+     "k2": {
+      "n_prs": 254,
+      "pct": 19.71665
+     },
+     "k3": {
+      "n_prs": 204,
+      "pct": 34.31965
+     },
+     "k5": {
+      "n_prs": 157,
+      "pct": 53.97447
+     }
+    },
+    "mean_files": 7.79134,
+    "mean_rosters": 3.44882,
+    "n_prs_with_several_rosters": 206,
+    "lost_pct_with_several_rosters": 60.19417
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 266,
+    "n_lost": 152,
+    "lost_pct": 57.14286,
+    "ci95": [
+     51.50376,
+     63.15789
+    ],
+    "retention_pct": 35.71429,
+    "by_k": {
+     "k2": {
+      "n_prs": 266,
+      "pct": 28.9803
+     },
+     "k3": {
+      "n_prs": 214,
+      "pct": 43.98334
+     },
+     "k5": {
+      "n_prs": 167,
+      "pct": 64.0471
+     }
+    },
+    "mean_files": 7.91353,
+    "mean_rosters": 3.46241,
+    "n_prs_with_several_rosters": 217,
+    "lost_pct_with_several_rosters": 65.43779
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 254,
+    "n_lost": 124,
+    "lost_pct": 48.8189,
+    "ci95": [
+     42.51969,
+     55.11811
+    ],
+    "retention_pct": 43.50394,
+    "by_k": {
+     "k2": {
+      "n_prs": 254,
+      "pct": 19.71665
+     },
+     "k3": {
+      "n_prs": 204,
+      "pct": 34.31965
+     },
+     "k5": {
+      "n_prs": 157,
+      "pct": 53.97447
+     }
+    },
+    "mean_files": 7.79134,
+    "mean_rosters": 3.44882,
+    "n_prs_with_several_rosters": 206,
+    "lost_pct_with_several_rosters": 60.19417
+   }
+  },
+  {
+   "repo": "Comfy-Org/ComfyUI",
+   "stars": 152575,
+   "people": 7,
+   "n_rules": 6,
+   "n_rosters_in_file": 3,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 100.0,
+   "main": {
+    "n_prs": 158,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 158,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 65,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 32,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 3.55063,
+    "mean_rosters": 1.02532,
+    "n_prs_with_several_rosters": 4,
+    "lost_pct_with_several_rosters": 0.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 159,
+    "n_lost": 1,
+    "lost_pct": 0.62893,
+    "ci95": [
+     0.0,
+     1.88679
+    ],
+    "retention_pct": 99.37107,
+    "by_k": {
+     "k2": {
+      "n_prs": 159,
+      "pct": 0.62893
+     },
+     "k3": {
+      "n_prs": 66,
+      "pct": 1.51515
+     },
+     "k5": {
+      "n_prs": 32,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 3.54717,
+    "mean_rosters": 1.02516,
+    "n_prs_with_several_rosters": 4,
+    "lost_pct_with_several_rosters": 0.0
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 158,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 158,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 65,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 32,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 3.55063,
+    "mean_rosters": 1.02532,
+    "n_prs_with_several_rosters": 4,
+    "lost_pct_with_several_rosters": 0.0
+   }
+  },
+  {
+   "repo": "paperclipai/paperclip",
+   "stars": 123792,
+   "people": 8,
+   "n_rules": 19,
+   "n_rosters_in_file": 3,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 3.9604,
+   "main": {
+    "n_prs": 12,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 12,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 8,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 2,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 3.33333,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 12,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 12,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 8,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 2,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 3.33333,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 12,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 12,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 8,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 2,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 3.33333,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   }
+  },
+  {
+   "repo": "immich-app/immich",
+   "stars": 123643,
+   "people": 6,
+   "n_rules": 8,
+   "n_rosters_in_file": 5,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 91.36905,
+   "main": {
+    "n_prs": 114,
+    "n_lost": 9,
+    "lost_pct": 7.89474,
+    "ci95": [
+     3.50877,
+     13.15789
+    ],
+    "retention_pct": 92.10526,
+    "by_k": {
+     "k2": {
+      "n_prs": 114,
+      "pct": 2.45421
+     },
+     "k3": {
+      "n_prs": 82,
+      "pct": 5.06723
+     },
+     "k5": {
+      "n_prs": 54,
+      "pct": 8.58025
+     }
+    },
+    "mean_files": 6.18421,
+    "mean_rosters": 1.07895,
+    "n_prs_with_several_rosters": 9,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 126,
+    "n_lost": 24,
+    "lost_pct": 19.04762,
+    "ci95": [
+     12.69841,
+     26.19048
+    ],
+    "retention_pct": 80.95238,
+    "by_k": {
+     "k2": {
+      "n_prs": 126,
+      "pct": 13.33159
+     },
+     "k3": {
+      "n_prs": 90,
+      "pct": 15.17977
+     },
+     "k5": {
+      "n_prs": 59,
+      "pct": 16.38418
+     }
+    },
+    "mean_files": 6.06349,
+    "mean_rosters": 1.10317,
+    "n_prs_with_several_rosters": 13,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 114,
+    "n_lost": 9,
+    "lost_pct": 7.89474,
+    "ci95": [
+     3.50877,
+     13.15789
+    ],
+    "retention_pct": 92.10526,
+    "by_k": {
+     "k2": {
+      "n_prs": 114,
+      "pct": 2.45421
+     },
+     "k3": {
+      "n_prs": 82,
+      "pct": 5.06723
+     },
+     "k5": {
+      "n_prs": 54,
+      "pct": 8.58025
+     }
+    },
+    "mean_files": 6.18421,
+    "mean_rosters": 1.07895,
+    "n_prs_with_several_rosters": 9,
+    "lost_pct_with_several_rosters": 100.0
+   }
+  },
+  {
+   "repo": "vllm-project/vllm",
+   "stars": 99368,
+   "people": 65,
+   "n_rules": 255,
+   "n_rosters_in_file": 101,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 69.35615,
+   "main": {
+    "n_prs": 166,
+    "n_lost": 77,
+    "lost_pct": 46.38554,
+    "ci95": [
+     38.55422,
+     54.21687
+    ],
+    "retention_pct": 51.91767,
+    "by_k": {
+     "k2": {
+      "n_prs": 166,
+      "pct": 27.57191
+     },
+     "k3": {
+      "n_prs": 116,
+      "pct": 40.75975
+     },
+     "k5": {
+      "n_prs": 71,
+      "pct": 60.75184
+     }
+    },
+    "mean_files": 5.54217,
+    "mean_rosters": 2.25301,
+    "n_prs_with_several_rosters": 103,
+    "lost_pct_with_several_rosters": 74.75728
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 168,
+    "n_lost": 79,
+    "lost_pct": 47.02381,
+    "ci95": [
+     39.88095,
+     54.16667
+    ],
+    "retention_pct": 51.2996,
+    "by_k": {
+     "k2": {
+      "n_prs": 168,
+      "pct": 28.6439
+     },
+     "k3": {
+      "n_prs": 117,
+      "pct": 41.45086
+     },
+     "k5": {
+      "n_prs": 73,
+      "pct": 61.84083
+     }
+    },
+    "mean_files": 5.54167,
+    "mean_rosters": 2.26786,
+    "n_prs_with_several_rosters": 105,
+    "lost_pct_with_several_rosters": 75.2381
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 166,
+    "n_lost": 77,
+    "lost_pct": 46.38554,
+    "ci95": [
+     38.55422,
+     54.21687
+    ],
+    "retention_pct": 51.91767,
+    "by_k": {
+     "k2": {
+      "n_prs": 166,
+      "pct": 27.57191
+     },
+     "k3": {
+      "n_prs": 116,
+      "pct": 40.75975
+     },
+     "k5": {
+      "n_prs": 71,
+      "pct": 60.75184
+     }
+    },
+    "mean_files": 5.54217,
+    "mean_rosters": 2.25301,
+    "n_prs_with_several_rosters": 103,
+    "lost_pct_with_several_rosters": 74.75728
+   }
+  },
+  {
+   "repo": "infiniflow/ragflow",
+   "stars": 95805,
+   "people": 12,
+   "n_rules": 112,
+   "n_rosters_in_file": 12,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 100.0,
+   "main": {
+    "n_prs": 216,
+    "n_lost": 116,
+    "lost_pct": 53.7037,
+    "ci95": [
+     47.22222,
+     60.18519
+    ],
+    "retention_pct": 46.2963,
+    "by_k": {
+     "k2": {
+      "n_prs": 216,
+      "pct": 35.85647
+     },
+     "k3": {
+      "n_prs": 160,
+      "pct": 53.59541
+     },
+     "k5": {
+      "n_prs": 111,
+      "pct": 67.50107
+     }
+    },
+    "mean_files": 7.00926,
+    "mean_rosters": 2.07407,
+    "n_prs_with_several_rosters": 116,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 262,
+    "n_lost": 167,
+    "lost_pct": 63.74046,
+    "ci95": [
+     58.01527,
+     69.46565
+    ],
+    "retention_pct": 36.25954,
+    "by_k": {
+     "k2": {
+      "n_prs": 262,
+      "pct": 49.65556
+     },
+     "k3": {
+      "n_prs": 200,
+      "pct": 65.58198
+     },
+     "k5": {
+      "n_prs": 143,
+      "pct": 77.51349
+     }
+    },
+    "mean_files": 7.40458,
+    "mean_rosters": 2.00382,
+    "n_prs_with_several_rosters": 127,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "n_unknown_people": 7,
+   "only_owners_github_accepts": {
+    "n_prs": 104,
+    "n_lost": 46,
+    "lost_pct": 44.23077,
+    "ci95": [
+     34.61538,
+     53.84615
+    ],
+    "retention_pct": 55.76923,
+    "by_k": {
+     "k2": {
+      "n_prs": 104,
+      "pct": 28.08085
+     },
+     "k3": {
+      "n_prs": 58,
+      "pct": 47.62707
+     },
+     "k5": {
+      "n_prs": 38,
+      "pct": 68.31955
+     }
+    },
+    "mean_files": 4.90385,
+    "mean_rosters": 1.52885,
+    "n_prs_with_several_rosters": 46,
+    "lost_pct_with_several_rosters": 100.0
+   }
+  },
+  {
+   "repo": "home-assistant/core",
+   "stars": 93127,
+   "people": 817,
+   "n_rules": 2349,
+   "n_rosters_in_file": 730,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 76.22683,
+   "main": {
+    "n_prs": 99,
+    "n_lost": 17,
+    "lost_pct": 17.17172,
+    "ci95": [
+     10.10101,
+     25.25253
+    ],
+    "retention_pct": 82.82828,
+    "by_k": {
+     "k2": {
+      "n_prs": 99,
+      "pct": 15.50962
+     },
+     "k3": {
+      "n_prs": 58,
+      "pct": 29.20608
+     },
+     "k5": {
+      "n_prs": 35,
+      "pct": 42.85714
+     }
+    },
+    "mean_files": 4.60606,
+    "mean_rosters": 2.33333,
+    "n_prs_with_several_rosters": 17,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 142,
+    "n_lost": 60,
+    "lost_pct": 42.25352,
+    "ci95": [
+     33.80282,
+     50.0
+    ],
+    "retention_pct": 57.74648,
+    "by_k": {
+     "k2": {
+      "n_prs": 142,
+      "pct": 41.09473
+     },
+     "k3": {
+      "n_prs": 87,
+      "pct": 52.80022
+     },
+     "k5": {
+      "n_prs": 48,
+      "pct": 58.33333
+     }
+    },
+    "mean_files": 4.48592,
+    "mean_rosters": 1.92958,
+    "n_prs_with_several_rosters": 17,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "n_unknown_people": 734,
+   "only_owners_github_accepts": {
+    "n_prs": 56,
+    "n_lost": 14,
+    "lost_pct": 25.0,
+    "ci95": [
+     14.28571,
+     37.5
+    ],
+    "retention_pct": 75.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 56,
+      "pct": 23.74695
+     },
+     "k3": {
+      "n_prs": 29,
+      "pct": 41.24138
+     },
+     "k5": {
+      "n_prs": 19,
+      "pct": 52.63158
+     }
+    },
+    "mean_files": 4.33929,
+    "mean_rosters": 2.23214,
+    "n_prs_with_several_rosters": 14,
+    "lost_pct_with_several_rosters": 100.0
+   }
+  },
+  {
+   "repo": "hoppscotch/hoppscotch",
+   "stars": 81197,
+   "people": 5,
+   "n_rules": 14,
+   "n_rosters_in_file": 5,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 35.49583,
+   "main": {
+    "n_prs": 98,
+    "n_lost": 44,
+    "lost_pct": 44.89796,
+    "ci95": [
+     34.69388,
+     55.10204
+    ],
+    "retention_pct": 55.10204,
+    "by_k": {
+     "k2": {
+      "n_prs": 98,
+      "pct": 28.53254
+     },
+     "k3": {
+      "n_prs": 74,
+      "pct": 47.74503
+     },
+     "k5": {
+      "n_prs": 50,
+      "pct": 58.86857
+     }
+    },
+    "mean_files": 6.44898,
+    "mean_rosters": 1.83673,
+    "n_prs_with_several_rosters": 44,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 108,
+    "n_lost": 55,
+    "lost_pct": 50.92593,
+    "ci95": [
+     41.66667,
+     60.18519
+    ],
+    "retention_pct": 49.07407,
+    "by_k": {
+     "k2": {
+      "n_prs": 108,
+      "pct": 36.067
+     },
+     "k3": {
+      "n_prs": 84,
+      "pct": 54.10475
+     },
+     "k5": {
+      "n_prs": 58,
+      "pct": 64.66831
+     }
+    },
+    "mean_files": 6.78704,
+    "mean_rosters": 1.76852,
+    "n_prs_with_several_rosters": 45,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "n_unknown_people": 3,
+   "only_owners_github_accepts": {
+    "n_prs": 41,
+    "n_lost": 3,
+    "lost_pct": 7.31707,
+    "ci95": [
+     0.0,
+     17.07317
+    ],
+    "retention_pct": 92.68293,
+    "by_k": {
+     "k2": {
+      "n_prs": 41,
+      "pct": 2.27642
+     },
+     "k3": {
+      "n_prs": 22,
+      "pct": 6.42424
+     },
+     "k5": {
+      "n_prs": 5,
+      "pct": 12.53333
+     }
+    },
+    "mean_files": 3.7561,
+    "mean_rosters": 1.07317,
+    "n_prs_with_several_rosters": 3,
+    "lost_pct_with_several_rosters": 100.0
+   }
+  },
+  {
+   "repo": "tensorflow/models",
+   "stars": 77617,
+   "people": 38,
+   "n_rules": 29,
+   "n_rosters_in_file": 26,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 90.98083,
+   "main": {
+    "n_prs": 119,
+    "n_lost": 5,
+    "lost_pct": 4.20168,
+    "ci95": [
+     0.84034,
+     8.40336
+    ],
+    "retention_pct": 95.79832,
+    "by_k": {
+     "k2": {
+      "n_prs": 119,
+      "pct": 2.46765
+     },
+     "k3": {
+      "n_prs": 92,
+      "pct": 4.48499
+     },
+     "k5": {
+      "n_prs": 66,
+      "pct": 4.20875
+     }
+    },
+    "mean_files": 7.22689,
+    "mean_rosters": 1.15966,
+    "n_prs_with_several_rosters": 15,
+    "lost_pct_with_several_rosters": 33.33333
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 126,
+    "n_lost": 13,
+    "lost_pct": 10.31746,
+    "ci95": [
+     5.55556,
+     15.87302
+    ],
+    "retention_pct": 89.68254,
+    "by_k": {
+     "k2": {
+      "n_prs": 126,
+      "pct": 8.65709
+     },
+     "k3": {
+      "n_prs": 99,
+      "pct": 12.24194
+     },
+     "k5": {
+      "n_prs": 72,
+      "pct": 12.19136
+     }
+    },
+    "mean_files": 7.27778,
+    "mean_rosters": 1.15873,
+    "n_prs_with_several_rosters": 16,
+    "lost_pct_with_several_rosters": 37.5
+   },
+   "n_unknown_people": 26,
+   "only_owners_github_accepts": {
+    "n_prs": 97,
+    "n_lost": 1,
+    "lost_pct": 1.03093,
+    "ci95": [
+     0.0,
+     3.09278
+    ],
+    "retention_pct": 98.96907,
+    "by_k": {
+     "k2": {
+      "n_prs": 97,
+      "pct": 1.03093
+     },
+     "k3": {
+      "n_prs": 73,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 50,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 6.92784,
+    "mean_rosters": 1.13402,
+    "n_prs_with_several_rosters": 11,
+    "lost_pct_with_several_rosters": 9.09091
+   }
+  },
+  {
+   "repo": "python/cpython",
+   "stars": 76939,
+   "people": 62,
+   "n_rules": 391,
+   "n_rosters_in_file": 82,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 38.85542,
+   "main": {
+    "n_prs": 102,
+    "n_lost": 12,
+    "lost_pct": 11.76471,
+    "ci95": [
+     5.88235,
+     18.62745
+    ],
+    "retention_pct": 87.05882,
+    "by_k": {
+     "k2": {
+      "n_prs": 102,
+      "pct": 7.02214
+     },
+     "k3": {
+      "n_prs": 25,
+      "pct": 22.75175
+     },
+     "k5": {
+      "n_prs": 9,
+      "pct": 50.46296
+     }
+    },
+    "mean_files": 2.66667,
+    "mean_rosters": 1.23529,
+    "n_prs_with_several_rosters": 19,
+    "lost_pct_with_several_rosters": 63.15789
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 103,
+    "n_lost": 13,
+    "lost_pct": 12.62136,
+    "ci95": [
+     6.79612,
+     19.41748
+    ],
+    "retention_pct": 86.21359,
+    "by_k": {
+     "k2": {
+      "n_prs": 103,
+      "pct": 7.92484
+     },
+     "k3": {
+      "n_prs": 25,
+      "pct": 22.75175
+     },
+     "k5": {
+      "n_prs": 9,
+      "pct": 50.46296
+     }
+    },
+    "mean_files": 2.66019,
+    "mean_rosters": 1.23301,
+    "n_prs_with_several_rosters": 19,
+    "lost_pct_with_several_rosters": 63.15789
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 102,
+    "n_lost": 12,
+    "lost_pct": 11.76471,
+    "ci95": [
+     5.88235,
+     18.62745
+    ],
+    "retention_pct": 87.05882,
+    "by_k": {
+     "k2": {
+      "n_prs": 102,
+      "pct": 7.02214
+     },
+     "k3": {
+      "n_prs": 25,
+      "pct": 22.75175
+     },
+     "k5": {
+      "n_prs": 9,
+      "pct": 50.46296
+     }
+    },
+    "mean_files": 2.66667,
+    "mean_rosters": 1.23529,
+    "n_prs_with_several_rosters": 19,
+    "lost_pct_with_several_rosters": 63.15789
+   }
+  },
+  {
+   "repo": "apache/superset",
+   "stars": 76090,
+   "people": 15,
+   "n_rules": 3,
+   "n_rosters_in_file": 2,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 4.09091,
+   "main": {
+    "n_prs": 9,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 9,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 8,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 3,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 4.11111,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 9,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 9,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 8,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 3,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 4.11111,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 9,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 9,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 8,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 3,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 4.11111,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   }
+  },
+  {
+   "repo": "unionlabs/union",
+   "stars": 73679,
+   "people": 9,
+   "n_rules": 12,
+   "n_rosters_in_file": 8,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 28.98955,
+   "main": {
+    "n_prs": 67,
+    "n_lost": 11,
+    "lost_pct": 16.41791,
+    "ci95": [
+     7.46269,
+     25.37313
+    ],
+    "retention_pct": 82.08955,
+    "by_k": {
+     "k2": {
+      "n_prs": 67,
+      "pct": 11.80526
+     },
+     "k3": {
+      "n_prs": 53,
+      "pct": 8.33333
+     },
+     "k5": {
+      "n_prs": 28,
+      "pct": 7.29762
+     }
+    },
+    "mean_files": 5.46269,
+    "mean_rosters": 1.23881,
+    "n_prs_with_several_rosters": 16,
+    "lost_pct_with_several_rosters": 68.75
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 92,
+    "n_lost": 38,
+    "lost_pct": 41.30435,
+    "ci95": [
+     31.52174,
+     51.08696
+    ],
+    "retention_pct": 57.6087,
+    "by_k": {
+     "k2": {
+      "n_prs": 92,
+      "pct": 37.50047
+     },
+     "k3": {
+      "n_prs": 71,
+      "pct": 32.49381
+     },
+     "k5": {
+      "n_prs": 40,
+      "pct": 37.46667
+     }
+    },
+    "mean_files": 5.84783,
+    "mean_rosters": 1.26087,
+    "n_prs_with_several_rosters": 22,
+    "lost_pct_with_several_rosters": 81.81818
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 67,
+    "n_lost": 11,
+    "lost_pct": 16.41791,
+    "ci95": [
+     7.46269,
+     25.37313
+    ],
+    "retention_pct": 82.08955,
+    "by_k": {
+     "k2": {
+      "n_prs": 67,
+      "pct": 11.80526
+     },
+     "k3": {
+      "n_prs": 53,
+      "pct": 8.33333
+     },
+     "k5": {
+      "n_prs": 28,
+      "pct": 7.29762
+     }
+    },
+    "mean_files": 5.46269,
+    "mean_rosters": 1.23881,
+    "n_prs_with_several_rosters": 16,
+    "lost_pct_with_several_rosters": 68.75
+   }
+  },
+  {
+   "repo": "swiftlang/swift",
+   "stars": 70764,
+   "people": 45,
+   "n_rules": 277,
+   "n_rosters_in_file": 64,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 64.34558,
+   "main": {
+    "n_prs": 197,
+    "n_lost": 100,
+    "lost_pct": 50.76142,
+    "ci95": [
+     43.65482,
+     57.86802
+    ],
+    "retention_pct": 47.54653,
+    "by_k": {
+     "k2": {
+      "n_prs": 197,
+      "pct": 32.74392
+     },
+     "k3": {
+      "n_prs": 142,
+      "pct": 48.1763
+     },
+     "k5": {
+      "n_prs": 82,
+      "pct": 66.55991
+     }
+    },
+    "mean_files": 5.51777,
+    "mean_rosters": 2.37563,
+    "n_prs_with_several_rosters": 143,
+    "lost_pct_with_several_rosters": 69.93007
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 219,
+    "n_lost": 130,
+    "lost_pct": 59.36073,
+    "ci95": [
+     52.51142,
+     65.75342
+    ],
+    "retention_pct": 39.57382,
+    "by_k": {
+     "k2": {
+      "n_prs": 219,
+      "pct": 43.33336
+     },
+     "k3": {
+      "n_prs": 156,
+      "pct": 56.16839
+     },
+     "k5": {
+      "n_prs": 92,
+      "pct": 73.57212
+     }
+    },
+    "mean_files": 5.6484,
+    "mean_rosters": 2.37443,
+    "n_prs_with_several_rosters": 157,
+    "lost_pct_with_several_rosters": 75.79618
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 197,
+    "n_lost": 100,
+    "lost_pct": 50.76142,
+    "ci95": [
+     43.65482,
+     57.86802
+    ],
+    "retention_pct": 47.54653,
+    "by_k": {
+     "k2": {
+      "n_prs": 197,
+      "pct": 32.74392
+     },
+     "k3": {
+      "n_prs": 142,
+      "pct": 48.1763
+     },
+     "k5": {
+      "n_prs": 82,
+      "pct": 66.55991
+     }
+    },
+    "mean_files": 5.51777,
+    "mean_rosters": 2.37563,
+    "n_prs_with_several_rosters": 143,
+    "lost_pct_with_several_rosters": 69.93007
+   }
+  },
+  {
+   "repo": "BerriAI/litellm",
+   "stars": 65554,
+   "people": 9,
+   "n_rules": 13,
+   "n_rosters_in_file": 4,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 1.08696,
+   "main": {
+    "n_prs": 9,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 9,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 3,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 1,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 2.88889,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 9,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 9,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 3,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 1,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 2.88889,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "n_unknown_people": 1,
+   "only_owners_github_accepts": {
+    "n_prs": 9,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 9,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 3,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 1,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 2.88889,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   }
+  },
+  {
+   "repo": "makeplane/plane",
+   "stars": 64569,
+   "people": 5,
+   "n_rules": 9,
+   "n_rosters_in_file": 5,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 66.164,
+   "main": {
+    "n_prs": 228,
+    "n_lost": 25,
+    "lost_pct": 10.96491,
+    "ci95": [
+     7.01754,
+     15.35088
+    ],
+    "retention_pct": 89.03509,
+    "by_k": {
+     "k2": {
+      "n_prs": 228,
+      "pct": 6.75988
+     },
+     "k3": {
+      "n_prs": 133,
+      "pct": 13.2126
+     },
+     "k5": {
+      "n_prs": 63,
+      "pct": 23.10154
+     }
+    },
+    "mean_files": 4.2807,
+    "mean_rosters": 1.16667,
+    "n_prs_with_several_rosters": 29,
+    "lost_pct_with_several_rosters": 86.2069
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 235,
+    "n_lost": 36,
+    "lost_pct": 15.31915,
+    "ci95": [
+     11.06383,
+     20.0
+    ],
+    "retention_pct": 84.68085,
+    "by_k": {
+     "k2": {
+      "n_prs": 235,
+      "pct": 10.51087
+     },
+     "k3": {
+      "n_prs": 140,
+      "pct": 19.41814
+     },
+     "k5": {
+      "n_prs": 67,
+      "pct": 31.82753
+     }
+    },
+    "mean_files": 4.4,
+    "mean_rosters": 1.20426,
+    "n_prs_with_several_rosters": 34,
+    "lost_pct_with_several_rosters": 88.23529
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 228,
+    "n_lost": 25,
+    "lost_pct": 10.96491,
+    "ci95": [
+     7.01754,
+     15.35088
+    ],
+    "retention_pct": 89.03509,
+    "by_k": {
+     "k2": {
+      "n_prs": 228,
+      "pct": 6.75988
+     },
+     "k3": {
+      "n_prs": 133,
+      "pct": 13.2126
+     },
+     "k5": {
+      "n_prs": 63,
+      "pct": 23.10154
+     }
+    },
+    "mean_files": 4.2807,
+    "mean_rosters": 1.16667,
+    "n_prs_with_several_rosters": 29,
+    "lost_pct_with_several_rosters": 86.2069
+   }
+  },
+  {
+   "repo": "tldr-pages/tldr",
+   "stars": 64500,
+   "people": 33,
+   "n_rules": 53,
+   "n_rosters_in_file": 25,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 89.309,
+   "main": {
+    "n_prs": 177,
+    "n_lost": 19,
+    "lost_pct": 10.73446,
+    "ci95": [
+     6.77966,
+     15.25424
+    ],
+    "retention_pct": 89.26554,
+    "by_k": {
+     "k2": {
+      "n_prs": 177,
+      "pct": 9.37274
+     },
+     "k3": {
+      "n_prs": 171,
+      "pct": 8.92869
+     },
+     "k5": {
+      "n_prs": 147,
+      "pct": 9.48299
+     }
+    },
+    "mean_files": 7.29944,
+    "mean_rosters": 1.41243,
+    "n_prs_with_several_rosters": 19,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 177,
+    "n_lost": 19,
+    "lost_pct": 10.73446,
+    "ci95": [
+     6.77966,
+     15.25424
+    ],
+    "retention_pct": 89.26554,
+    "by_k": {
+     "k2": {
+      "n_prs": 177,
+      "pct": 9.37274
+     },
+     "k3": {
+      "n_prs": 171,
+      "pct": 8.92869
+     },
+     "k5": {
+      "n_prs": 147,
+      "pct": 9.48299
+     }
+    },
+    "mean_files": 7.29944,
+    "mean_rosters": 1.41243,
+    "n_prs_with_several_rosters": 19,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 177,
+    "n_lost": 19,
+    "lost_pct": 10.73446,
+    "ci95": [
+     6.77966,
+     15.25424
+    ],
+    "retention_pct": 89.26554,
+    "by_k": {
+     "k2": {
+      "n_prs": 177,
+      "pct": 9.37274
+     },
+     "k3": {
+      "n_prs": 171,
+      "pct": 8.92869
+     },
+     "k5": {
+      "n_prs": 147,
+      "pct": 9.48299
+     }
+    },
+    "mean_files": 7.29944,
+    "mean_rosters": 1.41243,
+    "n_prs_with_several_rosters": 19,
+    "lost_pct_with_several_rosters": 100.0
+   }
+  },
+  {
+   "repo": "rclone/rclone",
+   "stars": 61887,
+   "people": 19,
+   "n_rules": 40,
+   "n_rosters_in_file": 22,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 100.0,
+   "main": {
+    "n_prs": 225,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 225,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 95,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 31,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 3.35556,
+    "mean_rosters": 1.19556,
+    "n_prs_with_several_rosters": 34,
+    "lost_pct_with_several_rosters": 0.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 225,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 225,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 95,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 31,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 3.35556,
+    "mean_rosters": 1.19556,
+    "n_prs_with_several_rosters": 34,
+    "lost_pct_with_several_rosters": 0.0
+   },
+   "n_unknown_people": 3,
+   "only_owners_github_accepts": {
+    "n_prs": 225,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 225,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 95,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 31,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 3.35556,
+    "mean_rosters": 1.19556,
+    "n_prs_with_several_rosters": 34,
+    "lost_pct_with_several_rosters": 0.0
+   }
+  },
+  {
+   "repo": "TryGhost/Ghost",
+   "stars": 56083,
+   "people": 6,
+   "n_rules": 18,
+   "n_rosters_in_file": 5,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 10.50142,
+   "main": {
+    "n_prs": 7,
+    "n_lost": 1,
+    "lost_pct": 14.28571,
+    "ci95": [
+     0.0,
+     42.85714
+    ],
+    "retention_pct": 85.71429,
+    "by_k": {
+     "k2": {
+      "n_prs": 7,
+      "pct": 5.71429
+     },
+     "k3": {
+      "n_prs": 6,
+      "pct": 10.0
+     },
+     "k5": {
+      "n_prs": 3,
+      "pct": 33.33333
+     }
+    },
+    "mean_files": 4.28571,
+    "mean_rosters": 1.14286,
+    "n_prs_with_several_rosters": 1,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 28,
+    "n_lost": 22,
+    "lost_pct": 78.57143,
+    "ci95": [
+     64.28571,
+     92.85714
+    ],
+    "retention_pct": 21.42857,
+    "by_k": {
+     "k2": {
+      "n_prs": 28,
+      "pct": 76.42857
+     },
+     "k3": {
+      "n_prs": 24,
+      "pct": 77.5
+     },
+     "k5": {
+      "n_prs": 14,
+      "pct": 85.71429
+     }
+    },
+    "mean_files": 5.71429,
+    "mean_rosters": 1.03571,
+    "n_prs_with_several_rosters": 1,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 7,
+    "n_lost": 1,
+    "lost_pct": 14.28571,
+    "ci95": [
+     0.0,
+     42.85714
+    ],
+    "retention_pct": 85.71429,
+    "by_k": {
+     "k2": {
+      "n_prs": 7,
+      "pct": 5.71429
+     },
+     "k3": {
+      "n_prs": 6,
+      "pct": 10.0
+     },
+     "k5": {
+      "n_prs": 3,
+      "pct": 33.33333
+     }
+    },
+    "mean_files": 4.28571,
+    "mean_rosters": 1.14286,
+    "n_prs_with_several_rosters": 1,
+    "lost_pct_with_several_rosters": 100.0
+   }
+  },
+  {
+   "repo": "DefinitelyTyped/DefinitelyTyped",
+   "stars": 51535,
+   "people": 4812,
+   "n_rules": 6706,
+   "n_rosters_in_file": 3784,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 41.0509,
+   "main": {
+    "n_prs": 138,
+    "n_lost": 8,
+    "lost_pct": 5.7971,
+    "ci95": [
+     2.17391,
+     10.14493
+    ],
+    "retention_pct": 93.99586,
+    "by_k": {
+     "k2": {
+      "n_prs": 138,
+      "pct": 4.65347
+     },
+     "k3": {
+      "n_prs": 63,
+      "pct": 8.40148
+     },
+     "k5": {
+      "n_prs": 22,
+      "pct": 21.86364
+     }
+    },
+    "mean_files": 3.75362,
+    "mean_rosters": 1.24638,
+    "n_prs_with_several_rosters": 14,
+    "lost_pct_with_several_rosters": 57.14286
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 150,
+    "n_lost": 20,
+    "lost_pct": 13.33333,
+    "ci95": [
+     8.0,
+     18.66667
+    ],
+    "retention_pct": 86.47619,
+    "by_k": {
+     "k2": {
+      "n_prs": 150,
+      "pct": 12.2812
+     },
+     "k3": {
+      "n_prs": 73,
+      "pct": 20.94922
+     },
+     "k5": {
+      "n_prs": 28,
+      "pct": 38.60714
+     }
+    },
+    "mean_files": 3.81333,
+    "mean_rosters": 1.22667,
+    "n_prs_with_several_rosters": 14,
+    "lost_pct_with_several_rosters": 57.14286
+   },
+   "n_unknown_people": 4788,
+   "only_owners_github_accepts": {
+    "n_prs": 27,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 27,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 12,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 3,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 3.18519,
+    "mean_rosters": 1.03704,
+    "n_prs_with_several_rosters": 1,
+    "lost_pct_with_several_rosters": 0.0
+   }
+  },
+  {
+   "repo": "ethereum/go-ethereum",
+   "stars": 51511,
+   "people": 7,
+   "n_rules": 28,
+   "n_rosters_in_file": 15,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 86.51163,
+   "main": {
+    "n_prs": 151,
+    "n_lost": 20,
+    "lost_pct": 13.24503,
+    "ci95": [
+     7.94702,
+     18.54305
+    ],
+    "retention_pct": 85.76159,
+    "by_k": {
+     "k2": {
+      "n_prs": 151,
+      "pct": 5.66439
+     },
+     "k3": {
+      "n_prs": 79,
+      "pct": 15.15151
+     },
+     "k5": {
+      "n_prs": 35,
+      "pct": 34.07075
+     }
+    },
+    "mean_files": 4.09934,
+    "mean_rosters": 1.27815,
+    "n_prs_with_several_rosters": 29,
+    "lost_pct_with_several_rosters": 68.96552
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 187,
+    "n_lost": 66,
+    "lost_pct": 35.29412,
+    "ci95": [
+     28.34225,
+     42.24599
+    ],
+    "retention_pct": 64.70588,
+    "by_k": {
+     "k2": {
+      "n_prs": 187,
+      "pct": 28.79138
+     },
+     "k3": {
+      "n_prs": 105,
+      "pct": 42.72067
+     },
+     "k5": {
+      "n_prs": 60,
+      "pct": 64.81746
+     }
+    },
+    "mean_files": 4.78075,
+    "mean_rosters": 1.31016,
+    "n_prs_with_several_rosters": 42,
+    "lost_pct_with_several_rosters": 85.71429
+   },
+   "n_unknown_people": 2,
+   "only_owners_github_accepts": {
+    "n_prs": 146,
+    "n_lost": 20,
+    "lost_pct": 13.69863,
+    "ci95": [
+     8.21918,
+     19.17808
+    ],
+    "retention_pct": 85.27397,
+    "by_k": {
+     "k2": {
+      "n_prs": 146,
+      "pct": 5.85838
+     },
+     "k3": {
+      "n_prs": 77,
+      "pct": 15.54506
+     },
+     "k5": {
+      "n_prs": 35,
+      "pct": 34.07075
+     }
+    },
+    "mean_files": 4.15753,
+    "mean_rosters": 1.26027,
+    "n_prs_with_several_rosters": 27,
+    "lost_pct_with_several_rosters": 74.07407
+   }
+  },
+  {
+   "repo": "pandas-dev/pandas",
+   "stars": 50944,
+   "people": 6,
+   "n_rules": 12,
+   "n_rosters_in_file": 6,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 14.54006,
+   "main": {
+    "n_prs": 15,
+    "n_lost": 9,
+    "lost_pct": 60.0,
+    "ci95": [
+     33.33333,
+     86.66667
+    ],
+    "retention_pct": 40.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 15,
+      "pct": 51.97802
+     },
+     "k3": {
+      "n_prs": 6,
+      "pct": 40.8254
+     },
+     "k5": {
+      "n_prs": 3,
+      "pct": 65.11111
+     }
+    },
+    "mean_files": 3.93333,
+    "mean_rosters": 1.73333,
+    "n_prs_with_several_rosters": 9,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 23,
+    "n_lost": 19,
+    "lost_pct": 82.6087,
+    "ci95": [
+     65.21739,
+     95.65217
+    ],
+    "retention_pct": 17.3913,
+    "by_k": {
+     "k2": {
+      "n_prs": 23,
+      "pct": 78.53002
+     },
+     "k3": {
+      "n_prs": 12,
+      "pct": 88.85714
+     },
+     "k5": {
+      "n_prs": 10,
+      "pct": 90.0
+     }
+    },
+    "mean_files": 6.47826,
+    "mean_rosters": 1.65217,
+    "n_prs_with_several_rosters": 13,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "n_unknown_people": 2,
+   "only_owners_github_accepts": {
+    "n_prs": 5,
+    "n_lost": 2,
+    "lost_pct": 40.0,
+    "ci95": [
+     0.0,
+     80.0
+    ],
+    "retention_pct": 60.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 5,
+      "pct": 14.44444
+     },
+     "k3": {
+      "n_prs": 3,
+      "pct": 36.11111
+     },
+     "k5": {
+      "n_prs": 1,
+      "pct": 55.55556
+     }
+    },
+    "mean_files": 4.0,
+    "mean_rosters": 1.4,
+    "n_prs_with_several_rosters": 2,
+    "lost_pct_with_several_rosters": 100.0
+   }
+  },
+  {
+   "repo": "JuliaLang/julia",
+   "stars": 49346,
+   "people": 10,
+   "n_rules": 19,
+   "n_rosters_in_file": 9,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 10.9462,
+   "main": {
+    "n_prs": 34,
+    "n_lost": 2,
+    "lost_pct": 5.88235,
+    "ci95": [
+     0.0,
+     14.70588
+    ],
+    "retention_pct": 94.11765,
+    "by_k": {
+     "k2": {
+      "n_prs": 34,
+      "pct": 4.00776
+     },
+     "k3": {
+      "n_prs": 12,
+      "pct": 4.25
+     },
+     "k5": {
+      "n_prs": 5,
+      "pct": 15.93333
+     }
+    },
+    "mean_files": 3.38235,
+    "mean_rosters": 1.05882,
+    "n_prs_with_several_rosters": 2,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 39,
+    "n_lost": 7,
+    "lost_pct": 17.94872,
+    "ci95": [
+     7.69231,
+     30.76923
+    ],
+    "retention_pct": 82.05128,
+    "by_k": {
+     "k2": {
+      "n_prs": 39,
+      "pct": 16.31445
+     },
+     "k3": {
+      "n_prs": 16,
+      "pct": 28.1875
+     },
+     "k5": {
+      "n_prs": 8,
+      "pct": 47.45833
+     }
+    },
+    "mean_files": 3.66667,
+    "mean_rosters": 1.05128,
+    "n_prs_with_several_rosters": 2,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 34,
+    "n_lost": 2,
+    "lost_pct": 5.88235,
+    "ci95": [
+     0.0,
+     14.70588
+    ],
+    "retention_pct": 94.11765,
+    "by_k": {
+     "k2": {
+      "n_prs": 34,
+      "pct": 4.00776
+     },
+     "k3": {
+      "n_prs": 12,
+      "pct": 4.25
+     },
+     "k5": {
+      "n_prs": 5,
+      "pct": 15.93333
+     }
+    },
+    "mean_files": 3.38235,
+    "mean_rosters": 1.05882,
+    "n_prs_with_several_rosters": 2,
+    "lost_pct_with_several_rosters": 100.0
+   }
+  },
+  {
+   "repo": "apache/airflow",
+   "stars": 48049,
+   "people": 39,
+   "n_rules": 124,
+   "n_rosters_in_file": 69,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 69.71581,
+   "main": {
+    "n_prs": 144,
+    "n_lost": 18,
+    "lost_pct": 12.5,
+    "ci95": [
+     7.63889,
+     18.05556
+    ],
+    "retention_pct": 83.30357,
+    "by_k": {
+     "k2": {
+      "n_prs": 144,
+      "pct": 8.01437
+     },
+     "k3": {
+      "n_prs": 89,
+      "pct": 9.85938
+     },
+     "k5": {
+      "n_prs": 51,
+      "pct": 15.37162
+     }
+    },
+    "mean_files": 5.27083,
+    "mean_rosters": 1.4375,
+    "n_prs_with_several_rosters": 42,
+    "lost_pct_with_several_rosters": 42.85714
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 146,
+    "n_lost": 21,
+    "lost_pct": 14.38356,
+    "ci95": [
+     8.90411,
+     19.86301
+    ],
+    "retention_pct": 81.4775,
+    "by_k": {
+     "k2": {
+      "n_prs": 146,
+      "pct": 9.89089
+     },
+     "k3": {
+      "n_prs": 92,
+      "pct": 12.79875
+     },
+     "k5": {
+      "n_prs": 52,
+      "pct": 16.99908
+     }
+    },
+    "mean_files": 5.26712,
+    "mean_rosters": 1.43836,
+    "n_prs_with_several_rosters": 43,
+    "lost_pct_with_several_rosters": 44.18605
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 144,
+    "n_lost": 18,
+    "lost_pct": 12.5,
+    "ci95": [
+     7.63889,
+     18.05556
+    ],
+    "retention_pct": 83.30357,
+    "by_k": {
+     "k2": {
+      "n_prs": 144,
+      "pct": 8.01437
+     },
+     "k3": {
+      "n_prs": 89,
+      "pct": 9.85938
+     },
+     "k5": {
+      "n_prs": 51,
+      "pct": 15.37162
+     }
+    },
+    "mean_files": 5.27083,
+    "mean_rosters": 1.4375,
+    "n_prs_with_several_rosters": 42,
+    "lost_pct_with_several_rosters": 42.85714
+   }
+  },
+  {
+   "repo": "HeyPuter/puter",
+   "stars": 44408,
+   "people": 6,
+   "n_rules": 50,
+   "n_rosters_in_file": 7,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 100.0,
+   "main": {
+    "n_prs": 216,
+    "n_lost": 39,
+    "lost_pct": 18.05556,
+    "ci95": [
+     12.96296,
+     23.61111
+    ],
+    "retention_pct": 77.08333,
+    "by_k": {
+     "k2": {
+      "n_prs": 216,
+      "pct": 9.84252
+     },
+     "k3": {
+      "n_prs": 171,
+      "pct": 16.76237
+     },
+     "k5": {
+      "n_prs": 110,
+      "pct": 19.18896
+     }
+    },
+    "mean_files": 6.78241,
+    "mean_rosters": 1.64815,
+    "n_prs_with_several_rosters": 111,
+    "lost_pct_with_several_rosters": 35.13514
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 252,
+    "n_lost": 99,
+    "lost_pct": 39.28571,
+    "ci95": [
+     33.33333,
+     45.2381
+    ],
+    "retention_pct": 56.54762,
+    "by_k": {
+     "k2": {
+      "n_prs": 252,
+      "pct": 34.40499
+     },
+     "k3": {
+      "n_prs": 209,
+      "pct": 39.65577
+     },
+     "k5": {
+      "n_prs": 154,
+      "pct": 48.29906
+     }
+    },
+    "mean_files": 7.8373,
+    "mean_rosters": 1.70635,
+    "n_prs_with_several_rosters": 137,
+    "lost_pct_with_several_rosters": 48.17518
+   },
+   "n_unknown_people": 1,
+   "only_owners_github_accepts": {
+    "n_prs": 214,
+    "n_lost": 33,
+    "lost_pct": 15.42056,
+    "ci95": [
+     10.74766,
+     20.56075
+    ],
+    "retention_pct": 79.6729,
+    "by_k": {
+     "k2": {
+      "n_prs": 214,
+      "pct": 7.77323
+     },
+     "k3": {
+      "n_prs": 166,
+      "pct": 12.94212
+     },
+     "k5": {
+      "n_prs": 107,
+      "pct": 15.87183
+     }
+    },
+    "mean_files": 6.63551,
+    "mean_rosters": 1.57009,
+    "n_prs_with_several_rosters": 102,
+    "lost_pct_with_several_rosters": 32.35294
+   }
+  },
+  {
+   "repo": "deepspeedai/DeepSpeed",
+   "stars": 43497,
+   "people": 6,
+   "n_rules": 35,
+   "n_rosters_in_file": 14,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 91.67883,
+   "main": {
+    "n_prs": 237,
+    "n_lost": 57,
+    "lost_pct": 24.05063,
+    "ci95": [
+     18.98734,
+     29.53586
+    ],
+    "retention_pct": 67.29958,
+    "by_k": {
+     "k2": {
+      "n_prs": 237,
+      "pct": 7.00111
+     },
+     "k3": {
+      "n_prs": 167,
+      "pct": 18.51453
+     },
+     "k5": {
+      "n_prs": 99,
+      "pct": 32.42745
+     }
+    },
+    "mean_files": 5.16034,
+    "mean_rosters": 2.5654,
+    "n_prs_with_several_rosters": 215,
+    "lost_pct_with_several_rosters": 26.51163
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 239,
+    "n_lost": 59,
+    "lost_pct": 24.68619,
+    "ci95": [
+     19.24686,
+     30.12552
+    ],
+    "retention_pct": 66.7364,
+    "by_k": {
+     "k2": {
+      "n_prs": 239,
+      "pct": 7.77934
+     },
+     "k3": {
+      "n_prs": 168,
+      "pct": 18.99956
+     },
+     "k5": {
+      "n_prs": 99,
+      "pct": 32.42745
+     }
+    },
+    "mean_files": 5.13808,
+    "mean_rosters": 2.55649,
+    "n_prs_with_several_rosters": 216,
+    "lost_pct_with_several_rosters": 26.85185
+   },
+   "n_unknown_people": 2,
+   "only_owners_github_accepts": {
+    "n_prs": 235,
+    "n_lost": 49,
+    "lost_pct": 20.85106,
+    "ci95": [
+     15.74468,
+     25.95745
+    ],
+    "retention_pct": 71.06383,
+    "by_k": {
+     "k2": {
+      "n_prs": 235,
+      "pct": 4.70405
+     },
+     "k3": {
+      "n_prs": 166,
+      "pct": 15.61373
+     },
+     "k5": {
+      "n_prs": 95,
+      "pct": 27.39081
+     }
+    },
+    "mean_files": 5.14043,
+    "mean_rosters": 2.50638,
+    "n_prs_with_several_rosters": 212,
+    "lost_pct_with_several_rosters": 23.11321
+   }
+  },
+  {
+   "repo": "frappe/erpnext",
+   "stars": 42381,
+   "people": 6,
+   "n_rules": 15,
+   "n_rosters_in_file": 6,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 79.93827,
+   "main": {
+    "n_prs": 138,
+    "n_lost": 35,
+    "lost_pct": 25.36232,
+    "ci95": [
+     18.11594,
+     32.6087
+    ],
+    "retention_pct": 74.63768,
+    "by_k": {
+     "k2": {
+      "n_prs": 138,
+      "pct": 17.54773
+     },
+     "k3": {
+      "n_prs": 65,
+      "pct": 28.19048
+     },
+     "k5": {
+      "n_prs": 16,
+      "pct": 36.80556
+     }
+    },
+    "mean_files": 3.15217,
+    "mean_rosters": 1.28261,
+    "n_prs_with_several_rosters": 38,
+    "lost_pct_with_several_rosters": 92.10526
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 143,
+    "n_lost": 40,
+    "lost_pct": 27.97203,
+    "ci95": [
+     20.97902,
+     35.66434
+    ],
+    "retention_pct": 72.02797,
+    "by_k": {
+     "k2": {
+      "n_prs": 143,
+      "pct": 20.79658
+     },
+     "k3": {
+      "n_prs": 68,
+      "pct": 32.30774
+     },
+     "k5": {
+      "n_prs": 16,
+      "pct": 40.85417
+     }
+    },
+    "mean_files": 3.16783,
+    "mean_rosters": 1.28671,
+    "n_prs_with_several_rosters": 38,
+    "lost_pct_with_several_rosters": 92.10526
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 138,
+    "n_lost": 35,
+    "lost_pct": 25.36232,
+    "ci95": [
+     18.11594,
+     32.6087
+    ],
+    "retention_pct": 74.63768,
+    "by_k": {
+     "k2": {
+      "n_prs": 138,
+      "pct": 17.54773
+     },
+     "k3": {
+      "n_prs": 65,
+      "pct": 28.19048
+     },
+     "k5": {
+      "n_prs": 16,
+      "pct": 36.80556
+     }
+    },
+    "mean_files": 3.15217,
+    "mean_rosters": 1.28261,
+    "n_prs_with_several_rosters": 38,
+    "lost_pct_with_several_rosters": 92.10526
+   }
+  },
+  {
+   "repo": "php/php-src",
+   "stars": 42051,
+   "people": 18,
+   "n_rules": 68,
+   "n_rosters_in_file": 24,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 72.57143,
+   "main": {
+    "n_prs": 158,
+    "n_lost": 55,
+    "lost_pct": 34.81013,
+    "ci95": [
+     27.21519,
+     42.40506
+    ],
+    "retention_pct": 65.18987,
+    "by_k": {
+     "k2": {
+      "n_prs": 158,
+      "pct": 21.31409
+     },
+     "k3": {
+      "n_prs": 93,
+      "pct": 39.37083
+     },
+     "k5": {
+      "n_prs": 47,
+      "pct": 51.76545
+     }
+    },
+    "mean_files": 4.59494,
+    "mean_rosters": 1.59494,
+    "n_prs_with_several_rosters": 57,
+    "lost_pct_with_several_rosters": 96.49123
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 165,
+    "n_lost": 62,
+    "lost_pct": 37.57576,
+    "ci95": [
+     30.30303,
+     44.84848
+    ],
+    "retention_pct": 62.42424,
+    "by_k": {
+     "k2": {
+      "n_prs": 165,
+      "pct": 24.80655
+     },
+     "k3": {
+      "n_prs": 97,
+      "pct": 42.27462
+     },
+     "k5": {
+      "n_prs": 48,
+      "pct": 53.48562
+     }
+    },
+    "mean_files": 4.54545,
+    "mean_rosters": 1.58182,
+    "n_prs_with_several_rosters": 58,
+    "lost_pct_with_several_rosters": 96.55172
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 158,
+    "n_lost": 55,
+    "lost_pct": 34.81013,
+    "ci95": [
+     27.21519,
+     42.40506
+    ],
+    "retention_pct": 65.18987,
+    "by_k": {
+     "k2": {
+      "n_prs": 158,
+      "pct": 21.31409
+     },
+     "k3": {
+      "n_prs": 93,
+      "pct": 39.37083
+     },
+     "k5": {
+      "n_prs": 47,
+      "pct": 51.76545
+     }
+    },
+    "mean_files": 4.59494,
+    "mean_rosters": 1.59494,
+    "n_prs_with_several_rosters": 57,
+    "lost_pct_with_several_rosters": 96.49123
+   }
+  },
+  {
+   "repo": "llvm/llvm-project",
+   "stars": 41935,
+   "people": 87,
+   "n_rules": 218,
+   "n_rosters_in_file": 58,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 13.66594,
+   "main": {
+    "n_prs": 25,
+    "n_lost": 2,
+    "lost_pct": 8.0,
+    "ci95": [
+     0.0,
+     20.0
+    ],
+    "retention_pct": 92.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 25,
+      "pct": 4.26667
+     },
+     "k3": {
+      "n_prs": 18,
+      "pct": 8.88889
+     },
+     "k5": {
+      "n_prs": 7,
+      "pct": 14.28571
+     }
+    },
+    "mean_files": 3.88,
+    "mean_rosters": 1.08,
+    "n_prs_with_several_rosters": 2,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 28,
+    "n_lost": 5,
+    "lost_pct": 17.85714,
+    "ci95": [
+     3.57143,
+     32.14286
+    ],
+    "retention_pct": 82.14286,
+    "by_k": {
+     "k2": {
+      "n_prs": 28,
+      "pct": 14.52381
+     },
+     "k3": {
+      "n_prs": 20,
+      "pct": 18.0
+     },
+     "k5": {
+      "n_prs": 8,
+      "pct": 25.0
+     }
+    },
+    "mean_files": 3.92857,
+    "mean_rosters": 1.07143,
+    "n_prs_with_several_rosters": 2,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "n_unknown_people": 1,
+   "only_owners_github_accepts": {
+    "n_prs": 25,
+    "n_lost": 2,
+    "lost_pct": 8.0,
+    "ci95": [
+     0.0,
+     20.0
+    ],
+    "retention_pct": 92.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 25,
+      "pct": 4.26667
+     },
+     "k3": {
+      "n_prs": 18,
+      "pct": 8.88889
+     },
+     "k5": {
+      "n_prs": 7,
+      "pct": 14.28571
+     }
+    },
+    "mean_files": 3.88,
+    "mean_rosters": 1.08,
+    "n_prs_with_several_rosters": 2,
+    "lost_pct_with_several_rosters": 100.0
+   }
+  },
+  {
+   "repo": "ToolJet/ToolJet",
+   "stars": 41405,
+   "people": 11,
+   "n_rules": 11,
+   "n_rosters_in_file": 6,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 6.4257,
+   "main": {
+    "n_prs": 95,
+    "n_lost": 71,
+    "lost_pct": 74.73684,
+    "ci95": [
+     65.26316,
+     83.15789
+    ],
+    "retention_pct": 24.73684,
+    "by_k": {
+     "k2": {
+      "n_prs": 95,
+      "pct": 55.91795
+     },
+     "k3": {
+      "n_prs": 49,
+      "pct": 63.19909
+     },
+     "k5": {
+      "n_prs": 17,
+      "pct": 78.76144
+     }
+    },
+    "mean_files": 3.47368,
+    "mean_rosters": 2.12632,
+    "n_prs_with_several_rosters": 84,
+    "lost_pct_with_several_rosters": 84.52381
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 95,
+    "n_lost": 71,
+    "lost_pct": 74.73684,
+    "ci95": [
+     65.26316,
+     83.15789
+    ],
+    "retention_pct": 24.73684,
+    "by_k": {
+     "k2": {
+      "n_prs": 95,
+      "pct": 55.91795
+     },
+     "k3": {
+      "n_prs": 51,
+      "pct": 64.64226
+     },
+     "k5": {
+      "n_prs": 17,
+      "pct": 78.76144
+     }
+    },
+    "mean_files": 3.49474,
+    "mean_rosters": 2.14737,
+    "n_prs_with_several_rosters": 84,
+    "lost_pct_with_several_rosters": 84.52381
+   },
+   "n_unknown_people": 1,
+   "only_owners_github_accepts": {
+    "n_prs": 95,
+    "n_lost": 71,
+    "lost_pct": 74.73684,
+    "ci95": [
+     65.26316,
+     83.15789
+    ],
+    "retention_pct": 24.73684,
+    "by_k": {
+     "k2": {
+      "n_prs": 95,
+      "pct": 55.91795
+     },
+     "k3": {
+      "n_prs": 49,
+      "pct": 63.19909
+     },
+     "k5": {
+      "n_prs": 17,
+      "pct": 78.76144
+     }
+    },
+    "mean_files": 3.47368,
+    "mean_rosters": 2.12632,
+    "n_prs_with_several_rosters": 84,
+    "lost_pct_with_several_rosters": 84.52381
+   }
+  },
+  {
+   "repo": "pola-rs/polars",
+   "stars": 40850,
+   "people": 9,
+   "n_rules": 9,
+   "n_rosters_in_file": 7,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 100.0,
+   "main": {
+    "n_prs": 242,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 82.8168,
+    "by_k": {
+     "k2": {
+      "n_prs": 242,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 187,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 133,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 6.61157,
+    "mean_rosters": 1.92562,
+    "n_prs_with_several_rosters": 183,
+    "lost_pct_with_several_rosters": 0.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 242,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 82.8168,
+    "by_k": {
+     "k2": {
+      "n_prs": 242,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 187,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 133,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 6.61157,
+    "mean_rosters": 1.92562,
+    "n_prs_with_several_rosters": 183,
+    "lost_pct_with_several_rosters": 0.0
+   },
+   "n_unknown_people": 3,
+   "only_owners_github_accepts": {
+    "n_prs": 242,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 83.12672,
+    "by_k": {
+     "k2": {
+      "n_prs": 242,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 187,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 133,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 6.61157,
+    "mean_rosters": 1.90083,
+    "n_prs_with_several_rosters": 182,
+    "lost_pct_with_several_rosters": 0.0
+   }
+  },
+  {
+   "repo": "sgl-project/sglang",
+   "stars": 40119,
+   "people": 113,
+   "n_rules": 122,
+   "n_rosters_in_file": 93,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 66.06202,
+   "main": {
+    "n_prs": 170,
+    "n_lost": 43,
+    "lost_pct": 25.29412,
+    "ci95": [
+     18.82353,
+     31.76471
+    ],
+    "retention_pct": 58.14449,
+    "by_k": {
+     "k2": {
+      "n_prs": 170,
+      "pct": 11.53692
+     },
+     "k3": {
+      "n_prs": 132,
+      "pct": 17.72502
+     },
+     "k5": {
+      "n_prs": 96,
+      "pct": 23.65079
+     }
+    },
+    "mean_files": 6.87647,
+    "mean_rosters": 2.05294,
+    "n_prs_with_several_rosters": 96,
+    "lost_pct_with_several_rosters": 44.79167
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 171,
+    "n_lost": 44,
+    "lost_pct": 25.73099,
+    "ci95": [
+     19.29825,
+     32.16374
+    ],
+    "retention_pct": 57.80446,
+    "by_k": {
+     "k2": {
+      "n_prs": 171,
+      "pct": 12.31424
+     },
+     "k3": {
+      "n_prs": 133,
+      "pct": 18.55432
+     },
+     "k5": {
+      "n_prs": 96,
+      "pct": 23.99454
+     }
+    },
+    "mean_files": 6.88304,
+    "mean_rosters": 2.07018,
+    "n_prs_with_several_rosters": 97,
+    "lost_pct_with_several_rosters": 45.36082
+   },
+   "n_unknown_people": 31,
+   "only_owners_github_accepts": {
+    "n_prs": 168,
+    "n_lost": 42,
+    "lost_pct": 25.0,
+    "ci95": [
+     18.45238,
+     31.54762
+    ],
+    "retention_pct": 59.2243,
+    "by_k": {
+     "k2": {
+      "n_prs": 168,
+      "pct": 11.30389
+     },
+     "k3": {
+      "n_prs": 131,
+      "pct": 17.19239
+     },
+     "k5": {
+      "n_prs": 95,
+      "pct": 23.81203
+     }
+    },
+    "mean_files": 6.90476,
+    "mean_rosters": 2.05357,
+    "n_prs_with_several_rosters": 96,
+    "lost_pct_with_several_rosters": 43.75
+   }
+  },
+  {
+   "repo": "google/styleguide",
+   "stars": 39972,
+   "people": 10,
+   "n_rules": 5,
+   "n_rosters_in_file": 5,
+   "n_prs_examined": 270,
+   "files_with_known_people_pct": 9.30233,
+   "main": {
+    "n_prs": 8,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 8,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 4,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 2.625,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 8,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 8,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 4,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 2.625,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "n_unknown_people": 3,
+   "only_owners_github_accepts": {
+    "n_prs": 8,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 8,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 4,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 2.625,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   }
+  },
+  {
+   "repo": "CopilotKit/CopilotKit",
+   "stars": 39385,
+   "people": 5,
+   "n_rules": 8,
+   "n_rosters_in_file": 3,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 92.79801,
+   "main": {
+    "n_prs": 233,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 233,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 195,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 147,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 8.50215,
+    "mean_rosters": 1.07725,
+    "n_prs_with_several_rosters": 18,
+    "lost_pct_with_several_rosters": 0.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 233,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 233,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 195,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 147,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 8.50215,
+    "mean_rosters": 1.07725,
+    "n_prs_with_several_rosters": 18,
+    "lost_pct_with_several_rosters": 0.0
+   },
+   "n_unknown_people": 1,
+   "only_owners_github_accepts": {
+    "n_prs": 233,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 233,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 195,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 147,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 8.50215,
+    "mean_rosters": 1.06438,
+    "n_prs_with_several_rosters": 15,
+    "lost_pct_with_several_rosters": 0.0
+   }
+  },
+  {
+   "repo": "servo/servo",
+   "stars": 39108,
+   "people": 10,
+   "n_rules": 28,
+   "n_rosters_in_file": 11,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 19.82456,
+   "main": {
+    "n_prs": 103,
+    "n_lost": 28,
+    "lost_pct": 27.18447,
+    "ci95": [
+     18.4466,
+     35.92233
+    ],
+    "retention_pct": 72.81553,
+    "by_k": {
+     "k2": {
+      "n_prs": 103,
+      "pct": 16.10074
+     },
+     "k3": {
+      "n_prs": 70,
+      "pct": 26.85495
+     },
+     "k5": {
+      "n_prs": 44,
+      "pct": 26.09361
+     }
+    },
+    "mean_files": 5.09709,
+    "mean_rosters": 1.29126,
+    "n_prs_with_several_rosters": 28,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 103,
+    "n_lost": 28,
+    "lost_pct": 27.18447,
+    "ci95": [
+     18.4466,
+     35.92233
+    ],
+    "retention_pct": 72.81553,
+    "by_k": {
+     "k2": {
+      "n_prs": 103,
+      "pct": 16.10074
+     },
+     "k3": {
+      "n_prs": 70,
+      "pct": 26.85495
+     },
+     "k5": {
+      "n_prs": 44,
+      "pct": 26.09361
+     }
+    },
+    "mean_files": 5.09709,
+    "mean_rosters": 1.29126,
+    "n_prs_with_several_rosters": 28,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 103,
+    "n_lost": 28,
+    "lost_pct": 27.18447,
+    "ci95": [
+     18.4466,
+     35.92233
+    ],
+    "retention_pct": 72.81553,
+    "by_k": {
+     "k2": {
+      "n_prs": 103,
+      "pct": 16.10074
+     },
+     "k3": {
+      "n_prs": 70,
+      "pct": 26.85495
+     },
+     "k5": {
+      "n_prs": 44,
+      "pct": 26.09361
+     }
+    },
+    "mean_files": 5.09709,
+    "mean_rosters": 1.29126,
+    "n_prs_with_several_rosters": 28,
+    "lost_pct_with_several_rosters": 100.0
+   }
+  },
+  {
+   "repo": "langfuse/langfuse",
+   "stars": 38953,
+   "people": 10,
+   "n_rules": 65,
+   "n_rosters_in_file": 8,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 8.94309,
+   "main": {
+    "n_prs": 35,
+    "n_lost": 3,
+    "lost_pct": 8.57143,
+    "ci95": [
+     0.0,
+     17.14286
+    ],
+    "retention_pct": 91.42857,
+    "by_k": {
+     "k2": {
+      "n_prs": 35,
+      "pct": 5.17007
+     },
+     "k3": {
+      "n_prs": 19,
+      "pct": 14.28571
+     },
+     "k5": {
+      "n_prs": 11,
+      "pct": 8.65801
+     }
+    },
+    "mean_files": 4.14286,
+    "mean_rosters": 1.11429,
+    "n_prs_with_several_rosters": 3,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 41,
+    "n_lost": 9,
+    "lost_pct": 21.95122,
+    "ci95": [
+     9.7561,
+     34.14634
+    ],
+    "retention_pct": 78.04878,
+    "by_k": {
+     "k2": {
+      "n_prs": 41,
+      "pct": 19.04762
+     },
+     "k3": {
+      "n_prs": 23,
+      "pct": 29.19255
+     },
+     "k5": {
+      "n_prs": 14,
+      "pct": 28.23129
+     }
+    },
+    "mean_files": 4.46341,
+    "mean_rosters": 1.14634,
+    "n_prs_with_several_rosters": 5,
+    "lost_pct_with_several_rosters": 100.0
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 35,
+    "n_lost": 3,
+    "lost_pct": 8.57143,
+    "ci95": [
+     0.0,
+     17.14286
+    ],
+    "retention_pct": 91.42857,
+    "by_k": {
+     "k2": {
+      "n_prs": 35,
+      "pct": 5.17007
+     },
+     "k3": {
+      "n_prs": 19,
+      "pct": 14.28571
+     },
+     "k5": {
+      "n_prs": 11,
+      "pct": 8.65801
+     }
+    },
+    "mean_files": 4.14286,
+    "mean_rosters": 1.11429,
+    "n_prs_with_several_rosters": 3,
+    "lost_pct_with_several_rosters": 100.0
+   }
+  },
+  {
+   "repo": "blakeblackshear/frigate",
+   "stars": 38852,
+   "people": 6,
+   "n_rules": 7,
+   "n_rosters_in_file": 6,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 1.16279,
+   "main": {
+    "n_prs": 1,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 1,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 1,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 4.0,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 1,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 1,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 1,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 4.0,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "n_unknown_people": 6,
+   "only_owners_github_accepts": {
+    "n_prs": 0
+   }
+  },
+  {
+   "repo": "veggiemonk/awesome-docker",
+   "stars": 37407,
+   "people": 8,
+   "n_rules": 1,
+   "n_rosters_in_file": 1,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 100.0,
+   "main": {
+    "n_prs": 13,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 13,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 7,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 6,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 6.92308,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 13,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 13,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 7,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 6,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 6.92308,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 13,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 13,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 7,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 6,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 6.92308,
+    "mean_rosters": 1.0,
+    "n_prs_with_several_rosters": 0,
+    "lost_pct_with_several_rosters": null
+   }
+  },
+  {
+   "repo": "LAION-AI/Open-Assistant",
+   "stars": 37335,
+   "people": 18,
+   "n_rules": 15,
+   "n_rosters_in_file": 12,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 100.0,
+   "main": {
+    "n_prs": 142,
+    "n_lost": 5,
+    "lost_pct": 3.52113,
+    "ci95": [
+     0.70423,
+     7.04225
+    ],
+    "retention_pct": 93.83803,
+    "by_k": {
+     "k2": {
+      "n_prs": 142,
+      "pct": 0.91549
+     },
+     "k3": {
+      "n_prs": 107,
+      "pct": 2.02536
+     },
+     "k5": {
+      "n_prs": 62,
+      "pct": 5.5
+     }
+    },
+    "mean_files": 5.43662,
+    "mean_rosters": 1.37324,
+    "n_prs_with_several_rosters": 30,
+    "lost_pct_with_several_rosters": 16.66667
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 142,
+    "n_lost": 5,
+    "lost_pct": 3.52113,
+    "ci95": [
+     0.70423,
+     7.04225
+    ],
+    "retention_pct": 93.83803,
+    "by_k": {
+     "k2": {
+      "n_prs": 142,
+      "pct": 0.91549
+     },
+     "k3": {
+      "n_prs": 107,
+      "pct": 2.02536
+     },
+     "k5": {
+      "n_prs": 62,
+      "pct": 5.5
+     }
+    },
+    "mean_files": 5.43662,
+    "mean_rosters": 1.37324,
+    "n_prs_with_several_rosters": 30,
+    "lost_pct_with_several_rosters": 16.66667
+   },
+   "n_unknown_people": 1,
+   "only_owners_github_accepts": {
+    "n_prs": 142,
+    "n_lost": 5,
+    "lost_pct": 3.52113,
+    "ci95": [
+     0.70423,
+     7.04225
+    ],
+    "retention_pct": 93.83803,
+    "by_k": {
+     "k2": {
+      "n_prs": 142,
+      "pct": 0.91549
+     },
+     "k3": {
+      "n_prs": 107,
+      "pct": 2.02536
+     },
+     "k5": {
+      "n_prs": 62,
+      "pct": 5.5
+     }
+    },
+    "mean_files": 5.43662,
+    "mean_rosters": 1.37324,
+    "n_prs_with_several_rosters": 30,
+    "lost_pct_with_several_rosters": 16.66667
+   }
+  },
+  {
+   "repo": "meta/astryx",
+   "stars": 37040,
+   "people": 5,
+   "n_rules": 5,
+   "n_rosters_in_file": 3,
+   "n_prs_examined": 300,
+   "files_with_known_people_pct": 100.0,
+   "main": {
+    "n_prs": 261,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 261,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 243,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 191,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 8.6705,
+    "mean_rosters": 1.08429,
+    "n_prs_with_several_rosters": 22,
+    "lost_pct_with_several_rosters": 0.0
+   },
+   "with_files_only_the_author_reviews": {
+    "n_prs": 261,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 261,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 243,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 191,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 8.6705,
+    "mean_rosters": 1.08429,
+    "n_prs_with_several_rosters": 22,
+    "lost_pct_with_several_rosters": 0.0
+   },
+   "n_unknown_people": 0,
+   "only_owners_github_accepts": {
+    "n_prs": 261,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 261,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 243,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 191,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 8.6705,
+    "mean_rosters": 1.08429,
+    "n_prs_with_several_rosters": 22,
+    "lost_pct_with_several_rosters": 0.0
+   }
+  }
+ ],
+ "experiment_1_repositories": [
+  {
+   "repo": "envoyproxy/envoy",
+   "main": {
+    "n_prs": 79,
+    "n_lost": 8,
+    "lost_pct": 10.12658,
+    "ci95": [
+     3.79747,
+     17.72152
+    ],
+    "retention_pct": 88.08017,
+    "by_k": {
+     "k2": {
+      "n_prs": 79,
+      "pct": 6.39569
+     },
+     "k3": {
+      "n_prs": 58,
+      "pct": 9.94555
+     },
+     "k5": {
+      "n_prs": 43,
+      "pct": 13.37708
+     }
+    },
+    "mean_files": 7.02532,
+    "mean_rosters": 1.51899,
+    "n_prs_with_several_rosters": 24,
+    "lost_pct_with_several_rosters": 33.33333
+   }
+  },
+  {
+   "repo": "vllm-project/vllm",
+   "main": {
+    "n_prs": 103,
+    "n_lost": 50,
+    "lost_pct": 48.54369,
+    "ci95": [
+     38.83495,
+     58.25243
+    ],
+    "retention_pct": 47.57282,
+    "by_k": {
+     "k2": {
+      "n_prs": 103,
+      "pct": 35.67114
+     },
+     "k3": {
+      "n_prs": 65,
+      "pct": 41.41392
+     },
+     "k5": {
+      "n_prs": 31,
+      "pct": 50.42652
+     }
+    },
+    "mean_files": 4.72816,
+    "mean_rosters": 2.19417,
+    "n_prs_with_several_rosters": 68,
+    "lost_pct_with_several_rosters": 73.52941
+   }
+  },
+  {
+   "repo": "apache/airflow",
+   "main": {
+    "n_prs": 74,
+    "n_lost": 6,
+    "lost_pct": 8.10811,
+    "ci95": [
+     2.7027,
+     14.86486
+    ],
+    "retention_pct": 87.82497,
+    "by_k": {
+     "k2": {
+      "n_prs": 74,
+      "pct": 4.02285
+     },
+     "k3": {
+      "n_prs": 50,
+      "pct": 6.2
+     },
+     "k5": {
+      "n_prs": 28,
+      "pct": 11.16497
+     }
+    },
+    "mean_files": 5.25676,
+    "mean_rosters": 1.37838,
+    "n_prs_with_several_rosters": 22,
+    "lost_pct_with_several_rosters": 27.27273
+   }
+  },
+  {
+   "repo": "kubernetes/kubernetes",
+   "main": {
+    "n_prs": 120,
+    "n_lost": 1,
+    "lost_pct": 0.83333,
+    "ci95": [
+     0.0,
+     2.5
+    ],
+    "retention_pct": 84.00241,
+    "by_k": {
+     "k2": {
+      "n_prs": 120,
+      "pct": 0.19841
+     },
+     "k3": {
+      "n_prs": 74,
+      "pct": 0.57915
+     },
+     "k5": {
+      "n_prs": 47,
+      "pct": 1.51976
+     }
+    },
+    "mean_files": 5.88333,
+    "mean_rosters": 2.24167,
+    "n_prs_with_several_rosters": 52,
+    "lost_pct_with_several_rosters": 1.92308
+   }
+  },
+  {
+   "repo": "kubernetes-sigs/cluster-api",
+   "main": {
+    "n_prs": 105,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 105,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 81,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 67,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 6.97143,
+    "mean_rosters": 1.32381,
+    "n_prs_with_several_rosters": 29,
+    "lost_pct_with_several_rosters": 0.0
+   }
+  },
+  {
+   "repo": "knative/serving",
+   "main": {
+    "n_prs": 88,
+    "n_lost": 0,
+    "lost_pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "retention_pct": 100.0,
+    "by_k": {
+     "k2": {
+      "n_prs": 88,
+      "pct": 0.0
+     },
+     "k3": {
+      "n_prs": 44,
+      "pct": 0.0
+     },
+     "k5": {
+      "n_prs": 30,
+      "pct": 0.0
+     }
+    },
+    "mean_files": 5.54545,
+    "mean_rosters": 1.04545,
+    "n_prs_with_several_rosters": 4,
+    "lost_pct_with_several_rosters": 0.0
+   }
+  }
+ ]
+}

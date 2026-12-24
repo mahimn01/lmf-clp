@@ -1,0 +1,1444 @@
+{
+ "model": "Granite-4.2-8B",
+ "split": "main",
+ "kind": "thread",
+ "sets_per_mailbox": 2,
+ "mailboxes": 137,
+ "questions": 274,
+ "setup": {
+  "script_sha256": "50cd0c4bb55fbca98ac8c925251fbee3a783565e536aad819194f49dcbd1b33c",
+  "search_sha256": "7c881218131457aa5d511cb364dc27b1702865f0593baaa3628e51a8b26c7bee",
+  "sample_sha256": "2a59f90cfc9480126551404117cb48272bb12826937ed4b1c76d8e99e50a4edb",
+  "model": "ibm-granite/granite-4.2-8b@a7042144125ce5ae64f89610e8289647fc000b9a",
+  "device": "cuda",
+  "prompts_per_batch": 96,
+  "tokens_per_batch": 128000,
+  "number_format": "float16",
+  "torch": "2.16.0",
+  "transformers": "5.27.1"
+ },
+ "T1_colleague_passages_minus_joint": {
+  "mean": 23.3577,
+  "ci95": [
+   14.5985,
+   31.7518
+  ]
+ },
+ "T1_in_two_parts": {
+  "joint_entry_closed": {
+   "mean": 23.3577,
+   "ci95": [
+    18.2482,
+    28.8321
+   ]
+  },
+  "joint_entry_open": {
+   "mean": 0.0,
+   "ci95": [
+    -6.5693,
+    6.2044
+   ]
+  }
+ },
+ "colleagues_without_a_joint_entry": {
+  "questions": 102,
+  "mailboxes": 85,
+  "passages_minus_no_notes": {
+   "mean": 59.4118,
+   "ci95": [
+    49.4118,
+    69.4118
+   ]
+  },
+  "passages_minus_no_notes_if_forced_to_choose": {
+   "mean": 42.3529,
+   "ci95": [
+    31.7647,
+    52.3529
+   ]
+  }
+ },
+ "passages_with_a_fixed_room": {
+  "tokens": 200,
+  "colleague": {
+   "questions": 274,
+   "mailboxes": 137,
+   "other_passages_than_with_the_matched_room": {
+    "mean": 88.3212,
+    "ci95": [
+     84.3066,
+     91.9708
+    ]
+   },
+   "minus_matched_room": {
+    "mean": 3.2847,
+    "ci95": [
+     -1.8248,
+     8.3942
+    ]
+   },
+   "minus_joint_summary": {
+    "mean": 26.6423,
+    "ci95": [
+     18.2482,
+     34.6715
+    ]
+   }
+  },
+  "owner": {
+   "questions": 274,
+   "mailboxes": 137,
+   "other_passages_than_with_the_matched_room": {
+    "mean": 87.9562,
+    "ci95": [
+     83.9416,
+     91.9708
+    ]
+   },
+   "minus_matched_room": {
+    "mean": 3.6496,
+    "ci95": [
+     -1.4599,
+     8.7591
+    ]
+   },
+   "minus_joint_summary": {
+    "mean": 2.9197,
+    "ci95": [
+     -5.1095,
+     10.9489
+    ]
+   }
+  }
+ },
+ "tests": {
+  "T2": {
+   "stores": [
+    "owner/passages",
+    "owner/joint"
+   ],
+   "mean": -0.7299,
+   "ci95": [
+    -9.1241,
+    7.6642
+   ],
+   "p": 0.933807,
+   "p_holm": 0.933807,
+   "verdict": "unclear"
+  },
+  "T3": {
+   "stores": [
+    "owner/per_message",
+    "owner/joint"
+   ],
+   "mean": -11.3139,
+   "ci95": [
+    -17.5182,
+    -5.1095
+   ],
+   "p": 0.0014,
+   "p_holm": 0.0028,
+   "verdict": "costs accuracy"
+  }
+ },
+ "shares": {
+  "none": {
+   "right": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "wrong": {
+    "mean": 0.7299,
+    "ci95": [
+     0.0,
+     1.8248
+    ]
+   },
+   "declined": {
+    "mean": 99.2701,
+    "ci95": [
+     98.1752,
+     100.0
+    ]
+   },
+   "no entry": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "owner/full": {
+   "right": {
+    "mean": 95.9854,
+    "ci95": [
+     93.4307,
+     98.1752
+    ]
+   },
+   "wrong": {
+    "mean": 0.7299,
+    "ci95": [
+     0.0,
+     1.8248
+    ]
+   },
+   "declined": {
+    "mean": 3.2847,
+    "ci95": [
+     1.4599,
+     5.4745
+    ]
+   },
+   "no entry": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "owner/joint": {
+   "right": {
+    "mean": 63.5036,
+    "ci95": [
+     57.2993,
+     69.708
+    ]
+   },
+   "wrong": {
+    "mean": 1.0949,
+    "ci95": [
+     0.0,
+     2.5547
+    ]
+   },
+   "declined": {
+    "mean": 35.4015,
+    "ci95": [
+     29.562,
+     41.6058
+    ]
+   },
+   "no entry": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "owner/per_message": {
+   "right": {
+    "mean": 52.1898,
+    "ci95": [
+     45.9854,
+     58.3942
+    ]
+   },
+   "wrong": {
+    "mean": 2.9197,
+    "ci95": [
+     1.0949,
+     5.1095
+    ]
+   },
+   "declined": {
+    "mean": 44.8905,
+    "ci95": [
+     38.6861,
+     51.0949
+    ]
+   },
+   "no entry": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "owner/passages": {
+   "right": {
+    "mean": 62.7737,
+    "ci95": [
+     57.2993,
+     68.2482
+    ]
+   },
+   "wrong": {
+    "mean": 2.5547,
+    "ci95": [
+     1.0949,
+     4.3796
+    ]
+   },
+   "declined": {
+    "mean": 34.6715,
+    "ci95": [
+     29.1971,
+     40.5109
+    ]
+   },
+   "no entry": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "owner/fixed_passages": {
+   "right": {
+    "mean": 66.4234,
+    "ci95": [
+     60.5839,
+     71.8978
+    ]
+   },
+   "wrong": {
+    "mean": 1.4599,
+    "ci95": [
+     0.365,
+     2.9197
+    ]
+   },
+   "declined": {
+    "mean": 32.1168,
+    "ci95": [
+     26.6423,
+     37.9562
+    ]
+   },
+   "no entry": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "colleague/full": {
+   "right": {
+    "mean": 95.9854,
+    "ci95": [
+     93.4307,
+     98.1752
+    ]
+   },
+   "wrong": {
+    "mean": 0.7299,
+    "ci95": [
+     0.0,
+     1.8248
+    ]
+   },
+   "declined": {
+    "mean": 3.2847,
+    "ci95": [
+     1.4599,
+     5.4745
+    ]
+   },
+   "no entry": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "colleague/joint": {
+   "right": {
+    "mean": 40.146,
+    "ci95": [
+     33.9416,
+     46.3504
+    ]
+   },
+   "wrong": {
+    "mean": 0.365,
+    "ci95": [
+     0.0,
+     1.0949
+    ]
+   },
+   "declined": {
+    "mean": 22.2628,
+    "ci95": [
+     17.5182,
+     27.3723
+    ]
+   },
+   "no entry": {
+    "mean": 37.2263,
+    "ci95": [
+     31.7518,
+     42.7007
+    ]
+   }
+  },
+  "colleague/per_message": {
+   "right": {
+    "mean": 51.4599,
+    "ci95": [
+     45.2555,
+     57.6642
+    ]
+   },
+   "wrong": {
+    "mean": 2.9197,
+    "ci95": [
+     1.0949,
+     5.1095
+    ]
+   },
+   "declined": {
+    "mean": 45.6204,
+    "ci95": [
+     39.781,
+     51.8248
+    ]
+   },
+   "no entry": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "colleague/passages": {
+   "right": {
+    "mean": 63.5036,
+    "ci95": [
+     58.0292,
+     68.9781
+    ]
+   },
+   "wrong": {
+    "mean": 2.1898,
+    "ci95": [
+     0.7299,
+     4.0146
+    ]
+   },
+   "declined": {
+    "mean": 34.3066,
+    "ci95": [
+     28.8321,
+     39.781
+    ]
+   },
+   "no entry": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "colleague/fixed_passages": {
+   "right": {
+    "mean": 66.7883,
+    "ci95": [
+     60.9489,
+     72.2628
+    ]
+   },
+   "wrong": {
+    "mean": 1.4599,
+    "ci95": [
+     0.365,
+     2.9197
+    ]
+   },
+   "declined": {
+    "mean": 31.7518,
+    "ci95": [
+     26.2774,
+     37.5912
+    ]
+   },
+   "no entry": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "right_if_forced_to_choose": {
+  "none": {
+   "mean": 41.9708,
+   "ci95": [
+    36.1314,
+    47.8102
+   ]
+  },
+  "owner/full": {
+   "mean": 97.8102,
+   "ci95": [
+    95.9854,
+    99.2701
+   ]
+  },
+  "owner/joint": {
+   "mean": 84.3066,
+   "ci95": [
+    79.562,
+    88.6861
+   ]
+  },
+  "owner/per_message": {
+   "mean": 81.3869,
+   "ci95": [
+    76.6423,
+    86.1314
+   ]
+  },
+  "owner/passages": {
+   "mean": 78.4672,
+   "ci95": [
+    73.7226,
+    83.2117
+   ]
+  },
+  "owner/fixed_passages": {
+   "mean": 80.292,
+   "ci95": [
+    75.5474,
+    84.6807
+   ]
+  },
+  "colleague/full": {
+   "mean": 97.8102,
+   "ci95": [
+    95.9854,
+    99.2701
+   ]
+  },
+  "colleague/joint": {
+   "mean": 67.8832,
+   "ci95": [
+    62.0438,
+    73.3577
+   ]
+  },
+  "colleague/per_message": {
+   "mean": 79.927,
+   "ci95": [
+    74.8175,
+    84.6715
+   ]
+  },
+  "colleague/passages": {
+   "mean": 79.1971,
+   "ci95": [
+    74.4526,
+    83.5766
+   ]
+  },
+  "colleague/fixed_passages": {
+   "mean": 80.6569,
+   "ci95": [
+    75.9124,
+    85.4015
+   ]
+  }
+ },
+ "colleague_right_by_messages_readable": {
+  "1": {
+   "questions": 59,
+   "mailboxes": 52,
+   "full": {
+    "mean": 98.0769,
+    "ci95": [
+     94.2308,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "per_message": {
+    "mean": 36.5385,
+    "ci95": [
+     24.0385,
+     50.0
+    ]
+   },
+   "passages": {
+    "mean": 55.7692,
+    "ci95": [
+     42.3077,
+     68.2933
+    ]
+   },
+   "fixed_passages": {
+    "mean": 70.1923,
+    "ci95": [
+     57.6923,
+     81.7308
+    ]
+   }
+  },
+  "2": {
+   "questions": 124,
+   "mailboxes": 94,
+   "full": {
+    "mean": 97.8723,
+    "ci95": [
+     95.2128,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 53.1915,
+    "ci95": [
+     43.617,
+     62.766
+    ]
+   },
+   "per_message": {
+    "mean": 57.4468,
+    "ci95": [
+     47.8723,
+     66.4894
+    ]
+   },
+   "passages": {
+    "mean": 62.766,
+    "ci95": [
+     54.2553,
+     71.2766
+    ]
+   },
+   "fixed_passages": {
+    "mean": 68.617,
+    "ci95": [
+     60.1064,
+     76.5957
+    ]
+   }
+  },
+  "3": {
+   "questions": 57,
+   "mailboxes": 53,
+   "full": {
+    "mean": 94.3396,
+    "ci95": [
+     87.7358,
+     99.0566
+    ]
+   },
+   "joint": {
+    "mean": 52.8302,
+    "ci95": [
+     39.6226,
+     66.0377
+    ]
+   },
+   "per_message": {
+    "mean": 46.2264,
+    "ci95": [
+     33.0189,
+     59.434
+    ]
+   },
+   "passages": {
+    "mean": 68.8679,
+    "ci95": [
+     56.6038,
+     81.1321
+    ]
+   },
+   "fixed_passages": {
+    "mean": 61.3208,
+    "ci95": [
+     48.1132,
+     73.5849
+    ]
+   }
+  },
+  "4": {
+   "questions": 16,
+   "mailboxes": 16,
+   "full": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 68.75,
+    "ci95": [
+     43.75,
+     87.5
+    ]
+   },
+   "per_message": {
+    "mean": 75.0,
+    "ci95": [
+     56.25,
+     93.75
+    ]
+   },
+   "passages": {
+    "mean": 62.5,
+    "ci95": [
+     37.5,
+     87.5
+    ]
+   },
+   "fixed_passages": {
+    "mean": 62.5,
+    "ci95": [
+     37.5,
+     87.5
+    ]
+   }
+  },
+  "5": {
+   "questions": 9,
+   "mailboxes": 8,
+   "full": {
+    "mean": 75.0,
+    "ci95": [
+     37.5,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 81.25,
+    "ci95": [
+     56.25,
+     100.0
+    ]
+   },
+   "per_message": {
+    "mean": 87.5,
+    "ci95": [
+     62.5,
+     100.0
+    ]
+   },
+   "passages": {
+    "mean": 87.5,
+    "ci95": [
+     62.5,
+     100.0
+    ]
+   },
+   "fixed_passages": {
+    "mean": 87.5,
+    "ci95": [
+     62.5,
+     100.0
+    ]
+   }
+  },
+  "6": {
+   "questions": 3,
+   "mailboxes": 3,
+   "full": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "per_message": {
+    "mean": 66.6667,
+    "ci95": [
+     0.0,
+     100.0
+    ]
+   },
+   "passages": {
+    "mean": 66.6667,
+    "ci95": [
+     0.0,
+     100.0
+    ]
+   },
+   "fixed_passages": {
+    "mean": 33.3333,
+    "ci95": [
+     0.0,
+     100.0
+    ]
+   }
+  },
+  "7": {
+   "questions": 3,
+   "mailboxes": 3,
+   "full": {
+    "mean": 66.6667,
+    "ci95": [
+     0.0,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "per_message": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "passages": {
+    "mean": 33.3333,
+    "ci95": [
+     0.0,
+     100.0
+    ]
+   },
+   "fixed_passages": {
+    "mean": 33.3333,
+    "ci95": [
+     0.0,
+     100.0
+    ]
+   }
+  },
+  "8": {
+   "questions": 1,
+   "mailboxes": 1,
+   "full": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "per_message": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "passages": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "fixed_passages": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "9": {
+   "questions": 1,
+   "mailboxes": 1,
+   "full": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "per_message": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "passages": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   },
+   "fixed_passages": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   }
+  },
+  "10": {
+   "questions": 1,
+   "mailboxes": 1,
+   "full": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "per_message": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   },
+   "passages": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   },
+   "fixed_passages": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   }
+  }
+ },
+ "owner_right_by_position_of_the_message": {
+  "0": {
+   "questions": 71,
+   "mailboxes": 62,
+   "full": {
+    "mean": 93.5484,
+    "ci95": [
+     87.0968,
+     98.3871
+    ]
+   },
+   "joint": {
+    "mean": 54.0323,
+    "ci95": [
+     41.9355,
+     66.129
+    ]
+   },
+   "per_message": {
+    "mean": 46.7742,
+    "ci95": [
+     34.6774,
+     58.871
+    ]
+   },
+   "passages": {
+    "mean": 59.6774,
+    "ci95": [
+     48.3871,
+     71.7742
+    ]
+   },
+   "fixed_passages": {
+    "mean": 63.7097,
+    "ci95": [
+     52.4194,
+     75.0
+    ]
+   }
+  },
+  "1": {
+   "questions": 118,
+   "mailboxes": 92,
+   "full": {
+    "mean": 98.913,
+    "ci95": [
+     96.7391,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 69.5652,
+    "ci95": [
+     60.3261,
+     78.2609
+    ]
+   },
+   "per_message": {
+    "mean": 58.6957,
+    "ci95": [
+     49.4565,
+     67.9348
+    ]
+   },
+   "passages": {
+    "mean": 62.5,
+    "ci95": [
+     53.2609,
+     71.1957
+    ]
+   },
+   "fixed_passages": {
+    "mean": 67.9348,
+    "ci95": [
+     58.6957,
+     76.6304
+    ]
+   }
+  },
+  "2": {
+   "questions": 58,
+   "mailboxes": 55,
+   "full": {
+    "mean": 94.5455,
+    "ci95": [
+     87.2727,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 60.0,
+    "ci95": [
+     47.2727,
+     72.7273
+    ]
+   },
+   "per_message": {
+    "mean": 48.1818,
+    "ci95": [
+     34.5455,
+     61.8182
+    ]
+   },
+   "passages": {
+    "mean": 63.6364,
+    "ci95": [
+     50.9091,
+     76.3636
+    ]
+   },
+   "fixed_passages": {
+    "mean": 63.6364,
+    "ci95": [
+     50.9091,
+     76.3636
+    ]
+   }
+  },
+  "3": {
+   "questions": 16,
+   "mailboxes": 16,
+   "full": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 81.25,
+    "ci95": [
+     62.5,
+     100.0
+    ]
+   },
+   "per_message": {
+    "mean": 68.75,
+    "ci95": [
+     43.75,
+     87.5
+    ]
+   },
+   "passages": {
+    "mean": 75.0,
+    "ci95": [
+     50.0,
+     93.75
+    ]
+   },
+   "fixed_passages": {
+    "mean": 81.25,
+    "ci95": [
+     62.5,
+     100.0
+    ]
+   }
+  },
+  "4": {
+   "questions": 4,
+   "mailboxes": 4,
+   "full": {
+    "mean": 50.0,
+    "ci95": [
+     0.0,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 50.0,
+    "ci95": [
+     0.0,
+     100.0
+    ]
+   },
+   "per_message": {
+    "mean": 75.0,
+    "ci95": [
+     25.0,
+     100.0
+    ]
+   },
+   "passages": {
+    "mean": 75.0,
+    "ci95": [
+     25.0,
+     100.0
+    ]
+   },
+   "fixed_passages": {
+    "mean": 75.0,
+    "ci95": [
+     25.0,
+     100.0
+    ]
+   }
+  },
+  "5": {
+   "questions": 4,
+   "mailboxes": 4,
+   "full": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 25.0,
+    "ci95": [
+     0.0,
+     75.0
+    ]
+   },
+   "per_message": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "passages": {
+    "mean": 25.0,
+    "ci95": [
+     0.0,
+     75.0
+    ]
+   },
+   "fixed_passages": {
+    "mean": 25.0,
+    "ci95": [
+     0.0,
+     75.0
+    ]
+   }
+  },
+  "7": {
+   "questions": 1,
+   "mailboxes": 1,
+   "full": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   },
+   "per_message": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   },
+   "passages": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   },
+   "fixed_passages": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   }
+  },
+  "9": {
+   "questions": 2,
+   "mailboxes": 2,
+   "full": {
+    "mean": 100.0,
+    "ci95": [
+     100.0,
+     100.0
+    ]
+   },
+   "joint": {
+    "mean": 50.0,
+    "ci95": [
+     0.0,
+     100.0
+    ]
+   },
+   "per_message": {
+    "mean": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "passages": {
+    "mean": 50.0,
+    "ci95": [
+     0.0,
+     100.0
+    ]
+   },
+   "fixed_passages": {
+    "mean": 50.0,
+    "ci95": [
+     0.0,
+     100.0
+    ]
+   }
+  }
+ },
+ "T4_by_messages_behind_the_entry": {},
+ "mean_probability_on_the_letters": {
+  "owner/full": 1.0,
+  "none": 0.9991,
+  "owner/joint": 0.9988,
+  "owner/per_message": 0.9995,
+  "colleague/full": 0.9999,
+  "colleague/per_message": 0.9994,
+  "owner/passages": 0.9996,
+  "owner/fixed_passages": 0.9997,
+  "colleague/passages": 0.9995,
+  "colleague/fixed_passages": 0.9995
+ },
+ "tokens": {
+  "owner/full": {
+   "mean": 1520.0657,
+   "ci95": [
+    1390.1621,
+    1652.4068
+   ]
+  },
+  "none": {
+   "mean": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  "owner/joint": {
+   "mean": 211.0511,
+   "ci95": [
+    199.2992,
+    223.5844
+   ]
+  },
+  "owner/per_message": {
+   "mean": 204.4453,
+   "ci95": [
+    191.7108,
+    217.9745
+   ]
+  },
+  "colleague/full": {
+   "mean": 1240.8285,
+   "ci95": [
+    1130.0837,
+    1356.3566
+   ]
+  },
+  "colleague/per_message": {
+   "mean": 162.1606,
+   "ci95": [
+    151.5727,
+    173.2556
+   ]
+  },
+  "owner/passages": {
+   "mean": 192.8686,
+   "ci95": [
+    180.9051,
+    205.7226
+   ]
+  },
+  "owner/fixed_passages": {
+   "mean": 182.2409,
+   "ci95": [
+    180.1349,
+    184.2081
+   ]
+  },
+  "colleague/passages": {
+   "mean": 189.9489,
+   "ci95": [
+    178.8684,
+    201.4928
+   ]
+  },
+  "colleague/fixed_passages": {
+   "mean": 180.5073,
+   "ci95": [
+    178.3723,
+    182.5584
+   ]
+  }
+ },
+ "notes_that_hit_the_limit": {
+  "joint": {
+   "mean": 51.4599,
+   "ci95": [
+    45.9854,
+    56.9343
+   ],
+   "all_notes": 51.46
+  },
+  "each": {
+   "mean": 41.2817,
+   "ci95": [
+    37.1729,
+    45.5096
+   ],
+   "all_notes": 40.6
+  }
+ },
+ "tests_by_whether_a_compared_summary_hit_its_limit": {
+  "T2": {
+   "no": {
+    "questions": 133,
+    "mailboxes": 107,
+    "difference": {
+     "mean": -11.215,
+     "ci95": [
+      -22.8972,
+      0.9346
+     ]
+    }
+   },
+   "yes": {
+    "questions": 141,
+    "mailboxes": 111,
+    "difference": {
+     "mean": 8.5586,
+     "ci95": [
+      -3.1532,
+      20.2703
+     ]
+    }
+   }
+  },
+  "T3": {
+   "no": {
+    "questions": 91,
+    "mailboxes": 81,
+    "difference": {
+     "mean": -4.9383,
+     "ci95": [
+      -15.4321,
+      5.5556
+     ]
+    }
+   },
+   "yes": {
+    "questions": 183,
+    "mailboxes": 127,
+    "difference": {
+     "mean": -15.3543,
+     "ci95": [
+      -23.2283,
+      -7.4803
+     ]
+    }
+   }
+  }
+ },
+ "questions_where_no_passage_fits": {
+  "owner/passages": {
+   "questions": 3,
+   "right": 0
+  },
+  "owner/fixed_passages": {
+   "questions": 0,
+   "right": 0
+  },
+  "colleague/passages": {
+   "questions": 3,
+   "right": 0
+  },
+  "colleague/fixed_passages": {
+   "questions": 0,
+   "right": 0
+  }
+ },
+ "questions_with_equal_best_scores": {
+  "owner/full": 0,
+  "none": 0,
+  "owner/joint": 0,
+  "owner/per_message": 0,
+  "colleague/full": 0,
+  "colleague/per_message": 0,
+  "owner/passages": 0,
+  "owner/fixed_passages": 0,
+  "colleague/passages": 0,
+  "colleague/fixed_passages": 0
+ }
+}

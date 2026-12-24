@@ -1,0 +1,1608 @@
+{
+ "max_files": 15,
+ "max_subsets": 300,
+ "bootstrap": {
+  "draws": 10000,
+  "seed": 20261222,
+  "unit": "pull request"
+ },
+ "repositories": {
+  "envoyproxy/envoy": {
+   "all_files": {
+    "n_prs": 116,
+    "author_only": {
+     "pct": 6.03448,
+     "ci95": [
+      1.72414,
+      11.2069
+     ]
+    },
+    "empty": {
+     "pct": 5.17241,
+     "ci95": [
+      1.72414,
+      9.48276
+     ]
+    }
+   },
+   "k2": {
+    "n_prs": 116,
+    "author_only": {
+     "pct": 2.5626,
+     "ci95": [
+      0.64809,
+      5.06242
+     ]
+    },
+    "empty": {
+     "pct": 1.79289,
+     "ci95": [
+      0.37104,
+      3.70591
+     ]
+    }
+   },
+   "k3": {
+    "n_prs": 96,
+    "author_only": {
+     "pct": 4.57537,
+     "ci95": [
+      1.24628,
+      8.60407
+     ]
+    },
+    "empty": {
+     "pct": 3.55231,
+     "ci95": [
+      0.8286,
+      6.98728
+     ]
+    }
+   },
+   "k5": {
+    "n_prs": 72,
+    "author_only": {
+     "pct": 6.36971,
+     "ci95": [
+      1.80093,
+      12.02381
+     ]
+    },
+    "empty": {
+     "pct": 4.98082,
+     "ci95": [
+      1.13492,
+      9.96164
+     ]
+    }
+   },
+   "k10": {
+    "n_prs": 34,
+    "author_only": {
+     "pct": 8.32353,
+     "ci95": [
+      0.0,
+      17.63725
+     ]
+    },
+    "empty": {
+     "pct": 8.32353,
+     "ci95": [
+      0.0,
+      17.63725
+     ]
+    }
+   }
+  },
+  "vllm-project/vllm": {
+   "all_files": {
+    "n_prs": 120,
+    "author_only": {
+     "pct": 45.0,
+     "ci95": [
+      36.66667,
+      54.16667
+     ]
+    },
+    "empty": {
+     "pct": 45.0,
+     "ci95": [
+      36.66667,
+      54.16667
+     ]
+    }
+   },
+   "k2": {
+    "n_prs": 120,
+    "author_only": {
+     "pct": 21.11411,
+     "ci95": [
+      15.67768,
+      27.15112
+     ]
+    },
+    "empty": {
+     "pct": 19.91041,
+     "ci95": [
+      14.68066,
+      25.70773
+     ]
+    }
+   },
+   "k3": {
+    "n_prs": 87,
+    "author_only": {
+     "pct": 32.89669,
+     "ci95": [
+      24.99058,
+      41.08246
+     ]
+    },
+    "empty": {
+     "pct": 31.9142,
+     "ci95": [
+      24.14078,
+      39.8143
+     ]
+    }
+   },
+   "k5": {
+    "n_prs": 49,
+    "author_only": {
+     "pct": 46.78847,
+     "ci95": [
+      35.37004,
+      58.61842
+     ]
+    },
+    "empty": {
+     "pct": 45.88111,
+     "ci95": [
+      34.57681,
+      57.61995
+     ]
+    }
+   },
+   "k10": {
+    "n_prs": 24,
+    "author_only": {
+     "pct": 66.10732,
+     "ci95": [
+      48.14899,
+      83.02813
+     ]
+    },
+    "empty": {
+     "pct": 65.87121,
+     "ci95": [
+      47.95833,
+      82.79167
+     ]
+    }
+   }
+  },
+  "apache/airflow": {
+   "all_files": {
+    "n_prs": 120,
+    "author_only": {
+     "pct": 5.0,
+     "ci95": [
+      1.66667,
+      9.16667
+     ]
+    },
+    "empty": {
+     "pct": 5.0,
+     "ci95": [
+      1.66667,
+      9.16667
+     ]
+    }
+   },
+   "k2": {
+    "n_prs": 120,
+    "author_only": {
+     "pct": 1.30087,
+     "ci95": [
+      0.23016,
+      2.8485
+     ]
+    },
+    "empty": {
+     "pct": 1.30087,
+     "ci95": [
+      0.23016,
+      2.8485
+     ]
+    }
+   },
+   "k3": {
+    "n_prs": 78,
+    "author_only": {
+     "pct": 4.06044,
+     "ci95": [
+      0.94017,
+      8.20574
+     ]
+    },
+    "empty": {
+     "pct": 4.06044,
+     "ci95": [
+      0.94017,
+      8.20574
+     ]
+    }
+   },
+   "k5": {
+    "n_prs": 47,
+    "author_only": {
+     "pct": 7.55319,
+     "ci95": [
+      1.67376,
+      14.97872
+     ]
+    },
+    "empty": {
+     "pct": 7.55319,
+     "ci95": [
+      1.67376,
+      14.97872
+     ]
+    }
+   },
+   "k10": {
+    "n_prs": 20,
+    "author_only": {
+     "pct": 13.63333,
+     "ci95": [
+      0.0,
+      28.4
+     ]
+    },
+    "empty": {
+     "pct": 13.63333,
+     "ci95": [
+      0.0,
+      28.4
+     ]
+    }
+   }
+  },
+  "kubernetes/kubernetes": {
+   "all_files": {
+    "n_prs": 120,
+    "author_only": {
+     "pct": 0.83333,
+     "ci95": [
+      0.0,
+      2.5
+     ]
+    },
+    "empty": {
+     "pct": 0.83333,
+     "ci95": [
+      0.0,
+      2.5
+     ]
+    }
+   },
+   "k2": {
+    "n_prs": 120,
+    "author_only": {
+     "pct": 0.19841,
+     "ci95": [
+      0.0,
+      0.59524
+     ]
+    },
+    "empty": {
+     "pct": 0.19841,
+     "ci95": [
+      0.0,
+      0.59524
+     ]
+    }
+   },
+   "k3": {
+    "n_prs": 74,
+    "author_only": {
+     "pct": 0.57915,
+     "ci95": [
+      0.0,
+      1.73745
+     ]
+    },
+    "empty": {
+     "pct": 0.57915,
+     "ci95": [
+      0.0,
+      1.73745
+     ]
+    }
+   },
+   "k5": {
+    "n_prs": 47,
+    "author_only": {
+     "pct": 1.51976,
+     "ci95": [
+      0.0,
+      4.55927
+     ]
+    },
+    "empty": {
+     "pct": 1.51976,
+     "ci95": [
+      0.0,
+      4.55927
+     ]
+    }
+   },
+   "k10": {
+    "n_prs": 30,
+    "author_only": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "empty": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "kubernetes-sigs/cluster-api": {
+   "all_files": {
+    "n_prs": 120,
+    "author_only": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "empty": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "k2": {
+    "n_prs": 120,
+    "author_only": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "empty": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "k3": {
+    "n_prs": 94,
+    "author_only": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "empty": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "k5": {
+    "n_prs": 76,
+    "author_only": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "empty": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "k10": {
+    "n_prs": 25,
+    "author_only": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "empty": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "knative/serving": {
+   "all_files": {
+    "n_prs": 120,
+    "author_only": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "empty": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "k2": {
+    "n_prs": 120,
+    "author_only": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "empty": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "k3": {
+    "n_prs": 50,
+    "author_only": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "empty": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "k5": {
+    "n_prs": 30,
+    "author_only": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "empty": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "k10": {
+    "n_prs": 19,
+    "author_only": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "empty": {
+     "pct": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    }
+   }
+  }
+ },
+ "rosters_within_pr": {
+  "envoyproxy/envoy": {
+   "n_prs": 116,
+   "mean_files": 7.22414,
+   "mean_distinct_rosters": 1.4569,
+   "same_roster_pct": 62.06897,
+   "n_prs_with_different_rosters": 44,
+   "different_rosters_sharing_a_person_pct": 91.66667
+  },
+  "vllm-project/vllm": {
+   "n_prs": 120,
+   "mean_files": 5.475,
+   "mean_distinct_rosters": 2.49167,
+   "same_roster_pct": 25.0,
+   "n_prs_with_different_rosters": 90,
+   "different_rosters_sharing_a_person_pct": 62.65961
+  },
+  "apache/airflow": {
+   "n_prs": 120,
+   "mean_files": 5.29167,
+   "mean_distinct_rosters": 1.65,
+   "same_roster_pct": 57.5,
+   "n_prs_with_different_rosters": 51,
+   "different_rosters_sharing_a_person_pct": 95.65826
+  },
+  "kubernetes/kubernetes": {
+   "n_prs": 120,
+   "mean_files": 5.88333,
+   "mean_distinct_rosters": 2.24167,
+   "same_roster_pct": 56.66667,
+   "n_prs_with_different_rosters": 52,
+   "different_rosters_sharing_a_person_pct": 99.35897
+  },
+  "kubernetes-sigs/cluster-api": {
+   "n_prs": 120,
+   "mean_files": 6.7,
+   "mean_distinct_rosters": 1.325,
+   "same_roster_pct": 71.66667,
+   "n_prs_with_different_rosters": 34,
+   "different_rosters_sharing_a_person_pct": 100.0
+  },
+  "knative/serving": {
+   "n_prs": 120,
+   "mean_files": 4.68333,
+   "mean_distinct_rosters": 1.03333,
+   "same_roster_pct": 96.66667,
+   "n_prs_with_different_rosters": 4,
+   "different_rosters_sharing_a_person_pct": 100.0
+  }
+ },
+ "sensitivity": {
+  "envoyproxy/envoy": {
+   "files": 838,
+   "files_with_a_rule_pct": 58.47255,
+   "main": {
+    "n_prs": 116,
+    "n_lost": 7,
+    "pct": 6.03448
+   },
+   "files_without_a_rule_restrict_nobody": {
+    "n_prs": 116,
+    "n_lost": 5,
+    "pct": 4.31034
+   },
+   "two_or_more_files_with_a_rule": {
+    "n_prs": 73,
+    "n_lost": 5,
+    "pct": 6.84932
+   },
+   "without_files_only_the_author_reviews": {
+    "n_prs": 116,
+    "n_lost": 6,
+    "pct": 5.17241
+   },
+   "maintainers_read_every_file": {
+    "n_prs": 116,
+    "n_lost": 0,
+    "pct": 0.0
+   },
+   "different_written_rosters": {
+    "n_prs": 18,
+    "n_pairs": 22,
+    "sharing_a_person_mean_over_prs_pct": 79.62963,
+    "sharing_a_person_all_pairs_pct": 77.27273
+   },
+   "unlisted_teams": {
+    "teams": [
+     "@envoyproxy/api-shepherds",
+     "@envoyproxy/docs-shepherds",
+     "@envoyproxy/envoy-openssl-sync"
+    ],
+    "files_left_out": 199,
+    "prs_with_such_a_file": 79,
+    "members_guessed": {
+     "n_prs": 120,
+     "n_lost": 43,
+     "pct": 35.83333
+    },
+    "docs_team_is_every_maintainer": {
+     "n_prs": 120,
+     "n_lost": 15,
+     "pct": 12.5
+    },
+    "docs_team_is_one_guessed_member": {
+     "n_prs": 120,
+     "n_lost": 56,
+     "pct": 46.66667
+    },
+    "all_three_are_every_maintainer": {
+     "n_prs": 120,
+     "n_lost": 8,
+     "pct": 6.66667
+    }
+   }
+  },
+  "vllm-project/vllm": {
+   "files": 657,
+   "files_with_a_rule_pct": 73.66819,
+   "main": {
+    "n_prs": 120,
+    "n_lost": 54,
+    "pct": 45.0
+   },
+   "files_without_a_rule_restrict_nobody": {
+    "n_prs": 120,
+    "n_lost": 53,
+    "pct": 44.16667
+   },
+   "two_or_more_files_with_a_rule": {
+    "n_prs": 103,
+    "n_lost": 53,
+    "pct": 51.45631
+   },
+   "without_files_only_the_author_reviews": {
+    "n_prs": 120,
+    "n_lost": 51,
+    "pct": 42.5
+   },
+   "maintainers_read_every_file": {
+    "n_prs": 120,
+    "n_lost": 0,
+    "pct": 0.0
+   },
+   "different_written_rosters": {
+    "n_prs": 69,
+    "n_pairs": 205,
+    "sharing_a_person_mean_over_prs_pct": 31.55395,
+    "sharing_a_person_all_pairs_pct": 31.21951
+   }
+  },
+  "apache/airflow": {
+   "files": 635,
+   "files_with_a_rule_pct": 80.62992,
+   "main": {
+    "n_prs": 120,
+    "n_lost": 6,
+    "pct": 5.0
+   },
+   "files_without_a_rule_restrict_nobody": {
+    "n_prs": 120,
+    "n_lost": 6,
+    "pct": 5.0
+   },
+   "two_or_more_files_with_a_rule": {
+    "n_prs": 101,
+    "n_lost": 6,
+    "pct": 5.94059
+   },
+   "without_files_only_the_author_reviews": {
+    "n_prs": 120,
+    "n_lost": 6,
+    "pct": 5.0
+   },
+   "maintainers_read_every_file": {
+    "n_prs": 120,
+    "n_lost": 0,
+    "pct": 0.0
+   },
+   "different_written_rosters": {
+    "n_prs": 26,
+    "n_pairs": 66,
+    "sharing_a_person_mean_over_prs_pct": 83.15018,
+    "sharing_a_person_all_pairs_pct": 62.12121
+   }
+  }
+ },
+ "whole_requests": {
+  "envoyproxy/envoy": [
+   {
+    "repo": "envoyproxy/envoy",
+    "kind": "github_codeowners",
+    "head_oid": "2f5dc316b7",
+    "mode": "github_codeowners_native",
+    "is_primary": true,
+    "explicit_rule_file_cov_pct": 52.78,
+    "rmin_retention_weighted_pct": 85.72,
+    "principals": 52,
+    "named_teams": 4,
+    "multi_file_prs": 116,
+    "raw_distinct_files": 835,
+    "evaluated_distinct_files": 520,
+    "total_arity_units": 838,
+    "unique_tuples": 100,
+    "unique_tuple_arity_sum": 689,
+    "mean_k": 7.22,
+    "mean_m_doc": 1.32,
+    "rho_breakeven": 0.245,
+    "median_doc_audience": 4.0,
+    "median_meet_audience": 3.0,
+    "empty_meet_pr_pct": 5.17,
+    "empty_meet_weighted_pct": 6.92,
+    "author_in_meet_pr_pct": 34.48,
+    "reviewer_in_meet_pr_pct": 77.59,
+    "automation_prs": 0,
+    "human_only_prs": 116,
+    "human_only_empty_meet_pr_pct": 5.17,
+    "human_only_mono_narrow_weighted_pct": 61.34,
+    "human_only_rmin_weighted_pct": 85.72,
+    "pr_date_min": "2026-11-23",
+    "pr_date_max": "2026-12-08",
+    "mono_narrow_unweighted_pr_pct": 56.03,
+    "mono_narrow_weighted_pct": 61.34,
+    "cover_narrow_weighted_pct": 76.97,
+    "doc_floor_m1_weighted_pct": 36.4,
+    "lmf_m2_weighted_pct_by_rho": {
+     "0.00": 36.4,
+     "0.10": 38.66,
+     "0.15": 39.65,
+     "0.25": 41.38
+    },
+    "obs1_cover_subset_rate": 1.0,
+    "work_ratio_vs_mono_by_rho": {
+     "0.00": 0.755,
+     "0.10": 0.855,
+     "0.15": 0.905,
+     "0.25": 1.005
+    },
+    "active_actor_doc_pairs": 1549,
+    "full_entitled_doc_pairs": 6029,
+    "work_ratio_vs_active_actors_rho0": 0.336,
+    "cdf_doc_weighted_pct": {
+     "0": 0.0,
+     "1": 2.03,
+     "2": 8.0,
+     "3": 36.4,
+     "4": 52.98,
+     "5": 54.65,
+     "8": 58.47,
+     "10": 58.47,
+     "15": 58.47,
+     "20": 58.47,
+     "30": 100.0
+    },
+    "cdf_mono_weighted_pct": {
+     "0": 6.92,
+     "1": 17.42,
+     "2": 22.55,
+     "3": 61.34,
+     "4": 74.7,
+     "5": 76.25,
+     "8": 76.97,
+     "10": 76.97,
+     "15": 76.97,
+     "20": 76.97,
+     "30": 100.0
+    },
+    "cdf_cover_weighted_pct": {
+     "0": 76.97,
+     "1": 76.97,
+     "2": 76.97,
+     "3": 76.97,
+     "4": 76.97,
+     "5": 76.97,
+     "8": 76.97,
+     "10": 76.97,
+     "15": 76.97,
+     "20": 76.97,
+     "30": 100.0
+    }
+   },
+   {
+    "repo": "envoyproxy/envoy",
+    "kind": "github_codeowners",
+    "head_oid": "2f5dc316b7",
+    "mode": "github_codeowners_pattern_union",
+    "is_primary": false,
+    "explicit_rule_file_cov_pct": 52.78,
+    "rmin_retention_weighted_pct": 85.45,
+    "principals": 52,
+    "named_teams": 4,
+    "multi_file_prs": 116,
+    "raw_distinct_files": 835,
+    "evaluated_distinct_files": 520,
+    "total_arity_units": 838,
+    "unique_tuples": 100,
+    "unique_tuple_arity_sum": 689,
+    "mean_k": 7.22,
+    "mean_m_doc": 1.32,
+    "rho_breakeven": 0.245,
+    "median_doc_audience": 4.0,
+    "median_meet_audience": 3.0,
+    "empty_meet_pr_pct": 5.17,
+    "empty_meet_weighted_pct": 6.92,
+    "author_in_meet_pr_pct": 34.48,
+    "reviewer_in_meet_pr_pct": 77.59,
+    "automation_prs": 0,
+    "human_only_prs": 116,
+    "human_only_empty_meet_pr_pct": 5.17,
+    "human_only_mono_narrow_weighted_pct": 60.26,
+    "human_only_rmin_weighted_pct": 85.45,
+    "pr_date_min": "2026-11-23",
+    "pr_date_max": "2026-12-08",
+    "mono_narrow_unweighted_pr_pct": 55.17,
+    "mono_narrow_weighted_pct": 60.26,
+    "cover_narrow_weighted_pct": 76.97,
+    "doc_floor_m1_weighted_pct": 35.2,
+    "lmf_m2_weighted_pct_by_rho": {
+     "0.00": 35.2,
+     "0.10": 37.48,
+     "0.15": 38.47,
+     "0.25": 40.21
+    },
+    "obs1_cover_subset_rate": 1.0,
+    "work_ratio_vs_mono_by_rho": {
+     "0.00": 0.755,
+     "0.10": 0.855,
+     "0.15": 0.905,
+     "0.25": 1.005
+    },
+    "active_actor_doc_pairs": 1549,
+    "full_entitled_doc_pairs": 6054,
+    "work_ratio_vs_active_actors_rho0": 0.336,
+    "cdf_doc_weighted_pct": {
+     "0": 0.0,
+     "1": 2.03,
+     "2": 8.0,
+     "3": 35.2,
+     "4": 51.79,
+     "5": 54.06,
+     "8": 58.47,
+     "10": 58.47,
+     "15": 58.47,
+     "20": 58.47,
+     "30": 100.0
+    },
+    "cdf_mono_weighted_pct": {
+     "0": 6.92,
+     "1": 17.42,
+     "2": 22.55,
+     "3": 60.26,
+     "4": 74.7,
+     "5": 76.25,
+     "8": 76.97,
+     "10": 76.97,
+     "15": 76.97,
+     "20": 76.97,
+     "30": 100.0
+    },
+    "cdf_cover_weighted_pct": {
+     "0": 76.97,
+     "1": 76.97,
+     "2": 76.97,
+     "3": 76.97,
+     "4": 76.97,
+     "5": 76.97,
+     "8": 76.97,
+     "10": 76.97,
+     "15": 76.97,
+     "20": 76.97,
+     "30": 100.0
+    }
+   },
+   {
+    "repo": "envoyproxy/envoy",
+    "kind": "github_codeowners",
+    "head_oid": "2f5dc316b7",
+    "mode": "github_codeowners_root_inherited",
+    "is_primary": false,
+    "explicit_rule_file_cov_pct": 52.78,
+    "rmin_retention_weighted_pct": 100.0,
+    "principals": 52,
+    "named_teams": 4,
+    "multi_file_prs": 116,
+    "raw_distinct_files": 835,
+    "evaluated_distinct_files": 520,
+    "total_arity_units": 838,
+    "unique_tuples": 100,
+    "unique_tuple_arity_sum": 689,
+    "mean_k": 7.22,
+    "mean_m_doc": 1.32,
+    "rho_breakeven": 0.245,
+    "median_doc_audience": 21.0,
+    "median_meet_audience": 21.0,
+    "empty_meet_pr_pct": 0.0,
+    "empty_meet_weighted_pct": 0.0,
+    "author_in_meet_pr_pct": 51.72,
+    "reviewer_in_meet_pr_pct": 100.0,
+    "automation_prs": 0,
+    "human_only_prs": 116,
+    "human_only_empty_meet_pr_pct": 0.0,
+    "human_only_mono_narrow_weighted_pct": 0.0,
+    "human_only_rmin_weighted_pct": 100.0,
+    "pr_date_min": "2026-11-23",
+    "pr_date_max": "2026-12-08",
+    "mono_narrow_unweighted_pr_pct": 0.0,
+    "mono_narrow_weighted_pct": 0.0,
+    "cover_narrow_weighted_pct": 0.0,
+    "doc_floor_m1_weighted_pct": 0.0,
+    "lmf_m2_weighted_pct_by_rho": {
+     "0.00": 0.0,
+     "0.10": 0.0,
+     "0.15": 0.0,
+     "0.25": 0.0
+    },
+    "obs1_cover_subset_rate": 1.0,
+    "work_ratio_vs_mono_by_rho": {
+     "0.00": 0.755,
+     "0.10": 0.855,
+     "0.15": 0.905,
+     "0.25": 1.005
+    },
+    "active_actor_doc_pairs": 1549,
+    "full_entitled_doc_pairs": 11123,
+    "work_ratio_vs_active_actors_rho0": 0.336,
+    "cdf_doc_weighted_pct": {
+     "0": 0.0,
+     "1": 0.0,
+     "2": 0.0,
+     "3": 0.0,
+     "4": 0.0,
+     "5": 0.0,
+     "8": 0.0,
+     "10": 0.0,
+     "15": 0.0,
+     "20": 0.0,
+     "30": 100.0
+    },
+    "cdf_mono_weighted_pct": {
+     "0": 0.0,
+     "1": 0.0,
+     "2": 0.0,
+     "3": 0.0,
+     "4": 0.0,
+     "5": 0.0,
+     "8": 0.0,
+     "10": 0.0,
+     "15": 0.0,
+     "20": 0.0,
+     "30": 100.0
+    },
+    "cdf_cover_weighted_pct": {
+     "0": 0.0,
+     "1": 0.0,
+     "2": 0.0,
+     "3": 0.0,
+     "4": 0.0,
+     "5": 0.0,
+     "8": 0.0,
+     "10": 0.0,
+     "15": 0.0,
+     "20": 0.0,
+     "30": 100.0
+    }
+   }
+  ],
+  "vllm-project/vllm": [
+   {
+    "repo": "vllm-project/vllm",
+    "kind": "github_codeowners",
+    "head_oid": "0b7e4fefc4",
+    "mode": "github_codeowners_native",
+    "is_primary": true,
+    "explicit_rule_file_cov_pct": 72.57,
+    "rmin_retention_weighted_pct": 41.02,
+    "principals": 88,
+    "named_teams": 1,
+    "multi_file_prs": 120,
+    "raw_distinct_files": 638,
+    "evaluated_distinct_files": 534,
+    "total_arity_units": 657,
+    "unique_tuples": 119,
+    "unique_tuple_arity_sum": 655,
+    "mean_k": 5.47,
+    "mean_m_doc": 1.23,
+    "rho_breakeven": 0.185,
+    "median_doc_audience": 3.0,
+    "median_meet_audience": 0.0,
+    "empty_meet_pr_pct": 45.0,
+    "empty_meet_weighted_pct": 55.4,
+    "author_in_meet_pr_pct": 5.0,
+    "reviewer_in_meet_pr_pct": 35.0,
+    "automation_prs": 0,
+    "human_only_prs": 120,
+    "human_only_empty_meet_pr_pct": 45.0,
+    "human_only_mono_narrow_weighted_pct": 91.63,
+    "human_only_rmin_weighted_pct": 41.02,
+    "pr_date_min": "2026-12-07",
+    "pr_date_max": "2026-12-08",
+    "mono_narrow_unweighted_pr_pct": 85.0,
+    "mono_narrow_weighted_pct": 91.63,
+    "cover_narrow_weighted_pct": 97.87,
+    "doc_floor_m1_weighted_pct": 53.42,
+    "lmf_m2_weighted_pct_by_rho": {
+     "0.00": 53.42,
+     "0.10": 56.9,
+     "0.15": 58.41,
+     "0.25": 61.07
+    },
+    "obs1_cover_subset_rate": 1.0,
+    "work_ratio_vs_mono_by_rho": {
+     "0.00": 0.815,
+     "0.10": 0.915,
+     "0.15": 0.965,
+     "0.25": 1.065
+    },
+    "active_actor_doc_pairs": 2172,
+    "full_entitled_doc_pairs": 14146,
+    "work_ratio_vs_active_actors_rho0": 0.246,
+    "cdf_doc_weighted_pct": {
+     "0": 0.0,
+     "1": 12.48,
+     "2": 43.53,
+     "3": 53.42,
+     "4": 60.88,
+     "5": 63.62,
+     "8": 73.36,
+     "10": 73.67,
+     "15": 73.67,
+     "20": 73.67,
+     "30": 73.67
+    },
+    "cdf_mono_weighted_pct": {
+     "0": 55.4,
+     "1": 66.67,
+     "2": 86.15,
+     "3": 91.63,
+     "4": 94.82,
+     "5": 95.13,
+     "8": 97.87,
+     "10": 97.87,
+     "15": 97.87,
+     "20": 97.87,
+     "30": 97.87
+    },
+    "cdf_cover_weighted_pct": {
+     "0": 97.87,
+     "1": 97.87,
+     "2": 97.87,
+     "3": 97.87,
+     "4": 97.87,
+     "5": 97.87,
+     "8": 97.87,
+     "10": 97.87,
+     "15": 97.87,
+     "20": 97.87,
+     "30": 97.87
+    }
+   },
+   {
+    "repo": "vllm-project/vllm",
+    "kind": "github_codeowners",
+    "head_oid": "0b7e4fefc4",
+    "mode": "github_codeowners_pattern_union",
+    "is_primary": false,
+    "explicit_rule_file_cov_pct": 72.73,
+    "rmin_retention_weighted_pct": 46.26,
+    "principals": 88,
+    "named_teams": 1,
+    "multi_file_prs": 120,
+    "raw_distinct_files": 638,
+    "evaluated_distinct_files": 534,
+    "total_arity_units": 657,
+    "unique_tuples": 119,
+    "unique_tuple_arity_sum": 655,
+    "mean_k": 5.47,
+    "mean_m_doc": 1.23,
+    "rho_breakeven": 0.185,
+    "median_doc_audience": 4.0,
+    "median_meet_audience": 1.0,
+    "empty_meet_pr_pct": 39.17,
+    "empty_meet_weighted_pct": 47.18,
+    "author_in_meet_pr_pct": 5.0,
+    "reviewer_in_meet_pr_pct": 35.0,
+    "automation_prs": 0,
+    "human_only_prs": 120,
+    "human_only_empty_meet_pr_pct": 39.17,
+    "human_only_mono_narrow_weighted_pct": 87.67,
+    "human_only_rmin_weighted_pct": 46.26,
+    "pr_date_min": "2026-12-07",
+    "pr_date_max": "2026-12-08",
+    "mono_narrow_unweighted_pr_pct": 80.0,
+    "mono_narrow_weighted_pct": 87.67,
+    "cover_narrow_weighted_pct": 97.87,
+    "doc_floor_m1_weighted_pct": 47.34,
+    "lmf_m2_weighted_pct_by_rho": {
+     "0.00": 47.34,
+     "0.10": 51.0,
+     "0.15": 52.6,
+     "0.25": 55.4
+    },
+    "obs1_cover_subset_rate": 1.0,
+    "work_ratio_vs_mono_by_rho": {
+     "0.00": 0.815,
+     "0.10": 0.915,
+     "0.15": 0.965,
+     "0.25": 1.065
+    },
+    "active_actor_doc_pairs": 2172,
+    "full_entitled_doc_pairs": 14234,
+    "work_ratio_vs_active_actors_rho0": 0.246,
+    "cdf_doc_weighted_pct": {
+     "0": 0.0,
+     "1": 7.61,
+     "2": 37.44,
+     "3": 47.34,
+     "4": 56.32,
+     "5": 60.12,
+     "8": 73.36,
+     "10": 73.82,
+     "15": 73.82,
+     "20": 73.82,
+     "30": 73.82
+    },
+    "cdf_mono_weighted_pct": {
+     "0": 47.18,
+     "1": 59.67,
+     "2": 84.32,
+     "3": 87.67,
+     "4": 93.91,
+     "5": 94.67,
+     "8": 97.87,
+     "10": 97.87,
+     "15": 97.87,
+     "20": 97.87,
+     "30": 97.87
+    },
+    "cdf_cover_weighted_pct": {
+     "0": 97.87,
+     "1": 97.87,
+     "2": 97.87,
+     "3": 97.87,
+     "4": 97.87,
+     "5": 97.87,
+     "8": 97.87,
+     "10": 97.87,
+     "15": 97.87,
+     "20": 97.87,
+     "30": 97.87
+    }
+   },
+   {
+    "repo": "vllm-project/vllm",
+    "kind": "github_codeowners",
+    "head_oid": "0b7e4fefc4",
+    "mode": "github_codeowners_root_inherited",
+    "is_primary": false,
+    "explicit_rule_file_cov_pct": 72.73,
+    "rmin_retention_weighted_pct": 100.0,
+    "principals": 88,
+    "named_teams": 1,
+    "multi_file_prs": 120,
+    "raw_distinct_files": 638,
+    "evaluated_distinct_files": 534,
+    "total_arity_units": 657,
+    "unique_tuples": 119,
+    "unique_tuple_arity_sum": 655,
+    "mean_k": 5.47,
+    "mean_m_doc": 1.23,
+    "rho_breakeven": 0.185,
+    "median_doc_audience": 84.0,
+    "median_meet_audience": 84.0,
+    "empty_meet_pr_pct": 0.0,
+    "empty_meet_weighted_pct": 0.0,
+    "author_in_meet_pr_pct": 23.33,
+    "reviewer_in_meet_pr_pct": 90.0,
+    "automation_prs": 0,
+    "human_only_prs": 120,
+    "human_only_empty_meet_pr_pct": 0.0,
+    "human_only_mono_narrow_weighted_pct": 0.0,
+    "human_only_rmin_weighted_pct": 100.0,
+    "pr_date_min": "2026-12-07",
+    "pr_date_max": "2026-12-08",
+    "mono_narrow_unweighted_pr_pct": 0.0,
+    "mono_narrow_weighted_pct": 0.0,
+    "cover_narrow_weighted_pct": 0.0,
+    "doc_floor_m1_weighted_pct": 0.0,
+    "lmf_m2_weighted_pct_by_rho": {
+     "0.00": 0.0,
+     "0.10": 0.0,
+     "0.15": 0.0,
+     "0.25": 0.0
+    },
+    "obs1_cover_subset_rate": 1.0,
+    "work_ratio_vs_mono_by_rho": {
+     "0.00": 0.815,
+     "0.10": 0.915,
+     "0.15": 0.965,
+     "0.25": 1.065
+    },
+    "active_actor_doc_pairs": 2172,
+    "full_entitled_doc_pairs": 44889,
+    "work_ratio_vs_active_actors_rho0": 0.246,
+    "cdf_doc_weighted_pct": {
+     "0": 0.0,
+     "1": 0.0,
+     "2": 0.0,
+     "3": 0.0,
+     "4": 0.0,
+     "5": 0.0,
+     "8": 0.0,
+     "10": 0.0,
+     "15": 0.0,
+     "20": 0.0,
+     "30": 0.0
+    },
+    "cdf_mono_weighted_pct": {
+     "0": 0.0,
+     "1": 0.0,
+     "2": 0.0,
+     "3": 0.0,
+     "4": 0.0,
+     "5": 0.0,
+     "8": 0.0,
+     "10": 0.0,
+     "15": 0.0,
+     "20": 0.0,
+     "30": 0.0
+    },
+    "cdf_cover_weighted_pct": {
+     "0": 0.0,
+     "1": 0.0,
+     "2": 0.0,
+     "3": 0.0,
+     "4": 0.0,
+     "5": 0.0,
+     "8": 0.0,
+     "10": 0.0,
+     "15": 0.0,
+     "20": 0.0,
+     "30": 0.0
+    }
+   }
+  ],
+  "apache/airflow": [
+   {
+    "repo": "apache/airflow",
+    "kind": "github_codeowners",
+    "head_oid": "9238dd667b",
+    "mode": "github_codeowners_native",
+    "is_primary": true,
+    "explicit_rule_file_cov_pct": 76.06,
+    "rmin_retention_weighted_pct": 81.82,
+    "principals": 77,
+    "named_teams": 1,
+    "multi_file_prs": 120,
+    "raw_distinct_files": 493,
+    "evaluated_distinct_files": 435,
+    "total_arity_units": 635,
+    "unique_tuples": 95,
+    "unique_tuple_arity_sum": 521,
+    "mean_k": 5.29,
+    "mean_m_doc": 1.2,
+    "rho_breakeven": 0.165,
+    "median_doc_audience": 7.0,
+    "median_meet_audience": 5.0,
+    "empty_meet_pr_pct": 5.0,
+    "empty_meet_weighted_pct": 8.98,
+    "author_in_meet_pr_pct": 16.67,
+    "reviewer_in_meet_pr_pct": 56.67,
+    "automation_prs": 29,
+    "human_only_prs": 91,
+    "human_only_empty_meet_pr_pct": 5.49,
+    "human_only_mono_narrow_weighted_pct": 44.11,
+    "human_only_rmin_weighted_pct": 83.88,
+    "pr_date_min": "2026-11-14",
+    "pr_date_max": "2026-12-08",
+    "mono_narrow_unweighted_pr_pct": 39.17,
+    "mono_narrow_weighted_pct": 44.88,
+    "cover_narrow_weighted_pct": 94.65,
+    "doc_floor_m1_weighted_pct": 20.94,
+    "lmf_m2_weighted_pct_by_rho": {
+     "0.00": 20.94,
+     "0.10": 23.12,
+     "0.15": 24.07,
+     "0.25": 25.73
+    },
+    "obs1_cover_subset_rate": 1.0,
+    "work_ratio_vs_mono_by_rho": {
+     "0.00": 0.835,
+     "0.10": 0.935,
+     "0.15": 0.985,
+     "0.25": 1.085
+    },
+    "active_actor_doc_pairs": 1330,
+    "full_entitled_doc_pairs": 8826,
+    "work_ratio_vs_active_actors_rho0": 0.327,
+    "cdf_doc_weighted_pct": {
+     "0": 0.0,
+     "1": 10.08,
+     "2": 17.95,
+     "3": 20.94,
+     "4": 23.46,
+     "5": 27.56,
+     "8": 61.57,
+     "10": 61.57,
+     "15": 80.63,
+     "20": 80.63,
+     "30": 80.63
+    },
+    "cdf_mono_weighted_pct": {
+     "0": 8.98,
+     "1": 20.79,
+     "2": 31.65,
+     "3": 44.88,
+     "4": 48.35,
+     "5": 50.71,
+     "8": 80.63,
+     "10": 80.63,
+     "15": 94.65,
+     "20": 94.65,
+     "30": 94.65
+    },
+    "cdf_cover_weighted_pct": {
+     "0": 94.65,
+     "1": 94.65,
+     "2": 94.65,
+     "3": 94.65,
+     "4": 94.65,
+     "5": 94.65,
+     "8": 94.65,
+     "10": 94.65,
+     "15": 94.65,
+     "20": 94.65,
+     "30": 94.65
+    }
+   },
+   {
+    "repo": "apache/airflow",
+    "kind": "github_codeowners",
+    "head_oid": "9238dd667b",
+    "mode": "github_codeowners_pattern_union",
+    "is_primary": false,
+    "explicit_rule_file_cov_pct": 76.06,
+    "rmin_retention_weighted_pct": 83.86,
+    "principals": 77,
+    "named_teams": 1,
+    "multi_file_prs": 120,
+    "raw_distinct_files": 493,
+    "evaluated_distinct_files": 435,
+    "total_arity_units": 635,
+    "unique_tuples": 95,
+    "unique_tuple_arity_sum": 521,
+    "mean_k": 5.29,
+    "mean_m_doc": 1.2,
+    "rho_breakeven": 0.165,
+    "median_doc_audience": 7.0,
+    "median_meet_audience": 7.0,
+    "empty_meet_pr_pct": 4.17,
+    "empty_meet_weighted_pct": 8.19,
+    "author_in_meet_pr_pct": 16.67,
+    "reviewer_in_meet_pr_pct": 57.5,
+    "automation_prs": 29,
+    "human_only_prs": 91,
+    "human_only_empty_meet_pr_pct": 4.4,
+    "human_only_mono_narrow_weighted_pct": 39.12,
+    "human_only_rmin_weighted_pct": 86.47,
+    "pr_date_min": "2026-11-14",
+    "pr_date_max": "2026-12-08",
+    "mono_narrow_unweighted_pr_pct": 32.5,
+    "mono_narrow_weighted_pct": 40.0,
+    "cover_narrow_weighted_pct": 94.65,
+    "doc_floor_m1_weighted_pct": 19.37,
+    "lmf_m2_weighted_pct_by_rho": {
+     "0.00": 19.37,
+     "0.10": 21.25,
+     "0.15": 22.06,
+     "0.25": 23.5
+    },
+    "obs1_cover_subset_rate": 1.0,
+    "work_ratio_vs_mono_by_rho": {
+     "0.00": 0.835,
+     "0.10": 0.935,
+     "0.15": 0.985,
+     "0.25": 1.085
+    },
+    "active_actor_doc_pairs": 1330,
+    "full_entitled_doc_pairs": 8890,
+    "work_ratio_vs_active_actors_rho0": 0.327,
+    "cdf_doc_weighted_pct": {
+     "0": 0.0,
+     "1": 9.13,
+     "2": 16.38,
+     "3": 19.37,
+     "4": 22.2,
+     "5": 26.3,
+     "8": 60.47,
+     "10": 60.47,
+     "15": 80.63,
+     "20": 80.63,
+     "30": 80.63
+    },
+    "cdf_mono_weighted_pct": {
+     "0": 8.19,
+     "1": 19.84,
+     "2": 30.08,
+     "3": 40.0,
+     "4": 43.78,
+     "5": 46.14,
+     "8": 79.69,
+     "10": 79.69,
+     "15": 94.65,
+     "20": 94.65,
+     "30": 94.65
+    },
+    "cdf_cover_weighted_pct": {
+     "0": 94.65,
+     "1": 94.65,
+     "2": 94.65,
+     "3": 94.65,
+     "4": 94.65,
+     "5": 94.65,
+     "8": 94.65,
+     "10": 94.65,
+     "15": 94.65,
+     "20": 94.65,
+     "30": 94.65
+    }
+   },
+   {
+    "repo": "apache/airflow",
+    "kind": "github_codeowners",
+    "head_oid": "9238dd667b",
+    "mode": "github_codeowners_root_inherited",
+    "is_primary": false,
+    "explicit_rule_file_cov_pct": 76.06,
+    "rmin_retention_weighted_pct": 100.0,
+    "principals": 77,
+    "named_teams": 1,
+    "multi_file_prs": 120,
+    "raw_distinct_files": 493,
+    "evaluated_distinct_files": 435,
+    "total_arity_units": 635,
+    "unique_tuples": 95,
+    "unique_tuple_arity_sum": 521,
+    "mean_k": 5.29,
+    "mean_m_doc": 1.2,
+    "rho_breakeven": 0.165,
+    "median_doc_audience": 74.0,
+    "median_meet_audience": 74.0,
+    "empty_meet_pr_pct": 0.0,
+    "empty_meet_weighted_pct": 0.0,
+    "author_in_meet_pr_pct": 25.83,
+    "reviewer_in_meet_pr_pct": 84.17,
+    "automation_prs": 29,
+    "human_only_prs": 91,
+    "human_only_empty_meet_pr_pct": 0.0,
+    "human_only_mono_narrow_weighted_pct": 0.0,
+    "human_only_rmin_weighted_pct": 100.0,
+    "pr_date_min": "2026-11-14",
+    "pr_date_max": "2026-12-08",
+    "mono_narrow_unweighted_pr_pct": 0.0,
+    "mono_narrow_weighted_pct": 0.0,
+    "cover_narrow_weighted_pct": 0.0,
+    "doc_floor_m1_weighted_pct": 0.0,
+    "lmf_m2_weighted_pct_by_rho": {
+     "0.00": 0.0,
+     "0.10": 0.0,
+     "0.15": 0.0,
+     "0.25": 0.0
+    },
+    "obs1_cover_subset_rate": 1.0,
+    "work_ratio_vs_mono_by_rho": {
+     "0.00": 0.835,
+     "0.10": 0.935,
+     "0.15": 0.985,
+     "0.25": 1.085
+    },
+    "active_actor_doc_pairs": 1330,
+    "full_entitled_doc_pairs": 32246,
+    "work_ratio_vs_active_actors_rho0": 0.327,
+    "cdf_doc_weighted_pct": {
+     "0": 0.0,
+     "1": 0.0,
+     "2": 0.0,
+     "3": 0.0,
+     "4": 0.0,
+     "5": 0.0,
+     "8": 0.0,
+     "10": 0.0,
+     "15": 0.0,
+     "20": 0.0,
+     "30": 0.0
+    },
+    "cdf_mono_weighted_pct": {
+     "0": 0.0,
+     "1": 0.0,
+     "2": 0.0,
+     "3": 0.0,
+     "4": 0.0,
+     "5": 0.0,
+     "8": 0.0,
+     "10": 0.0,
+     "15": 0.0,
+     "20": 0.0,
+     "30": 0.0
+    },
+    "cdf_cover_weighted_pct": {
+     "0": 0.0,
+     "1": 0.0,
+     "2": 0.0,
+     "3": 0.0,
+     "4": 0.0,
+     "5": 0.0,
+     "8": 0.0,
+     "10": 0.0,
+     "15": 0.0,
+     "20": 0.0,
+     "30": 0.0
+    }
+   }
+  ]
+ },
+ "only_the_nearest_roster": {
+  "kubernetes/kubernetes": {
+   "n_prs": 120,
+   "author_only": {
+    "pct": 24.16667,
+    "ci95": [
+     16.66667,
+     31.66667
+    ]
+   },
+   "empty": {
+    "pct": 23.33333,
+    "ci95": [
+     15.83333,
+     30.83333
+    ]
+   }
+  },
+  "kubernetes-sigs/cluster-api": {
+   "n_prs": 120,
+   "author_only": {
+    "pct": 5.83333,
+    "ci95": [
+     1.66667,
+     10.0
+    ]
+   },
+   "empty": {
+    "pct": 5.83333,
+    "ci95": [
+     1.66667,
+     10.0
+    ]
+   }
+  },
+  "knative/serving": {
+   "n_prs": 120,
+   "author_only": {
+    "pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "empty": {
+    "pct": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,60 @@
+{
+ "model": "Granite-4.2-8B",
+ "split": "main",
+ "sets_per_mailbox": 8,
+ "mailboxes": 137,
+ "questions": 1096,
+ "shares": {
+  "none": {
+   "right": {
+    "mean": 0.0912,
+    "ci95": [
+     0.0,
+     0.2737
+    ]
+   },
+   "wrong": {
+    "mean": 0.2737,
+    "ci95": [
+     0.0,
+     0.6387
+    ]
+   },
+   "declined": {
+    "mean": 99.635,
+    "ci95": [
+     99.2701,
+     99.9088
+    ]
+   }
+  },
+  "owner/full": {
+   "right": {
+    "mean": 93.0657,
+    "ci95": [
+     91.6058,
+     94.5255
+    ]
+   },
+   "wrong": {
+    "mean": 0.7299,
+    "ci95": [
+     0.2737,
+     1.2774
+    ]
+   },
+   "declined": {
+    "mean": 6.2044,
+    "ci95": [
+     4.8358,
+     7.6642
+    ]
+   }
+  }
+ },
+ "mean_probability_on_the_letters": {
+  "none": 0.9992,
+  "owner/full": 1.0
+ },
+ "usable_as_evidence": true
+}
