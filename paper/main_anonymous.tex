@@ -1,2 +1,4 @@
 \def\BuildAnonymous{1}
+% pdfLaTeX would otherwise write the build time and its time zone into the PDF
+\ifdefined\pdfinfoomitdate\pdfinfoomitdate=1\fi
 \input{main.tex}

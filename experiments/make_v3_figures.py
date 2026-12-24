@@ -92,13 +92,12 @@ def make_roster_fig(root: Path, out_pdf: Path) -> None:
     for key, label, col, ls in curves:
         ax.step(range(31), cdfs[key], where="post", label=label, color=col, linestyle=ls, linewidth=1.6)
     _quiet_axes(ax, "y")
-    ax.set_xlabel("People on every roster, at most", color=INK, fontsize=8)
-    ax.set_ylabel("File slots (%)", color=INK, fontsize=8)
+    ax.set_xlabel("People on every roster, at most", color=INK)
+    ax.set_ylabel("File slots (%)", color=INK)
     ax.set_xlim(0, 30)
     ax.set_ylim(0, 102)
     ax.set_yticks([0, 25, 50, 75, 100])
-    ax.tick_params(labelsize=7.4)
-    ax.legend(loc="lower right", fontsize=7, frameon=True, framealpha=0.92, edgecolor="none", handlelength=1.8, labelspacing=0.28, borderaxespad=0.2)
+    ax.legend(loc="lower right", fontsize=8, frameon=True, framealpha=0.92, edgecolor="none", handlelength=1.8, labelspacing=0.28, borderaxespad=0.2)
     fig.tight_layout(pad=0.3)
     fig.savefig(out_pdf, bbox_inches="tight", metadata={"Creator": "", "Producer": "", "CreationDate": None})
     plt.close(fig)
@@ -112,17 +111,17 @@ def make_token_fig(root: Path, out_pdf: Path) -> None:
     # result name: family color, marker, label, then where the label goes (x, y, alignment) for 4B and for 9B
     arms = {
         "No-Context": (GRAY, "o", "closed-book,\nmust answer", (0.0, 78.5, "left"), (0.0, 85.5, "left")),
-        "No-Context-AllowAbstain": (GRAY, "o", "closed-book,\nmay abstain", (0.08, 38, "left"), (0.08, 35.5, "left")),
+        "No-Context-AllowAbstain": (GRAY, "o", "closed-book,\nmay abstain", (0.08, 38, "left"), (0.0, 30, "left")),
         "Isolated-Full": (INK, "s", "full text", (1.06, 80, "left"), (1.06, 78.5, "left")),
-        "Isolated-Full+Gate": (INK, "s", "full text + verifier", (1.72, 22.5, "right"), (1.43, 24.5, "left")),
-        "Mono-Lattice": (ORANGE, "^", "joint, initial", (1.39, 57, "left"), (1.41, 36.5, "left")),
-        "LMF-Summary": (ORANGE, "v", "per file, initial", (0.64, 53, "left"), (0.62, 49.5, "left")),
+        "Isolated-Full+Gate": (INK, "s", "full text + verifier", (1.72, 22.5, "right"), (1.9, 16, "right")),
+        "Mono-Lattice": (ORANGE, "^", "joint, initial", (1.39, 57, "left"), (1.28, 31, "right")),
+        "LMF-Summary": (ORANGE, "v", "per file,\ninitial, long", (0.63, 56, "left"), (0.62, 52.5, "left")),
         "LMF-BM25-NoOverlap": (BLUE, "D", "chunks, spans", (0.4, 70.5, "left"), (0.4, 69.5, "left")),
         "LMF-CLP-NoSup": (BLUE, "o", "", (0, 0, "left"), (0, 0, "left")),
-        "LMF-CLP": (BLUE, "o", "spans + filter + verifier", (0.75, 15, "left"), (0.55, 23.5, "center")),
-        "LMF-Summary-Untrunc": (ORANGE, "v", "per file, long", (0.64, 59, "left"), (0.62, 55.5, "left")),
-        "Mono-Lattice-Untrunc": (ORANGE, "^", "joint, long", (1.22, 66.5, "right"), (1.17, 49.5, "left")),
-        "Mono-Lattice-Short": (ORANGE, "^", "joint, compact", (1.08, 39.5, "left"), (1.04, 41, "right")),
+        "LMF-CLP": (BLUE, "o", "spans + filter + verifier", (0.6, 26, "center"), (0.55, 17, "center")),
+        "LMF-Summary-Untrunc": (ORANGE, "v", "", (0, 0, "left"), (0, 0, "left")),
+        "Mono-Lattice-Untrunc": (ORANGE, "^", "joint, long", (1.37, 66.5, "left"), (1.17, 49.5, "left")),
+        "Mono-Lattice-Short": (ORANGE, "^", "joint, compact", (1.08, 39.5, "left"), (1.15, 40.5, "left")),
     }
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.75), dpi=300, sharey=True)
     for ax, model, title, spot in ((axes[0], "Qwen/Qwen3.5-4B", "(a) 4B", 3), (axes[1], "Qwen/Qwen3.5-9B", "(b) 9B", 4)):
@@ -137,7 +136,7 @@ def make_token_fig(root: Path, out_pdf: Path) -> None:
             ax.plot([x], [y], marker=mk, markersize=6, color=col, linestyle="None", zorder=4, markerfacecolor="white" if hollow else col,
                     markeredgecolor=col if hollow else "white", markeredgewidth=1.3 if hollow else 0.8)
             tx, ty, ha = spec[spot]
-            ax.text(tx, ty, label, fontsize=6.7, color=INK, ha=ha, va="center", linespacing=1.05, zorder=5)
+            ax.text(tx, ty, label, fontsize=7.6, color=INK, ha=ha, va="center", linespacing=1.05, zorder=5)
         _quiet_axes(ax, "both")
         ax.set_title(title, loc="left", color=INK)
         ax.set_xlim(-0.05, 1.98)
@@ -156,7 +155,7 @@ def make_audience_fig(root: Path, out_pdf: Path) -> None:
     email = json.loads((res / "exp3_email_audience.json").read_text(encoding="utf-8"))
     sample = json.loads((res / "exp1c_repository_sample.json").read_text(encoding="utf-8"))
     ks = [2, 3, 5, 10]
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.0, 2.6), dpi=300, sharey=True, gridspec_kw={"width_ratios": [1.0, 1.42]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.0, 2.6), dpi=300, sharey=True, gridspec_kw={"width_ratios": [1.0, 1.62]})
     ring = {"markeredgecolor": "white", "markeredgewidth": 0.9}
 
     # Panel (a): windows of k messages; the two thread points sit at the mean thread length
@@ -165,8 +164,8 @@ def make_audience_fig(root: Path, out_pdf: Path) -> None:
     for units, stem, label, col, mk, dash in (
         (en, "recent", "Enron, consecutive", BLUE, "o", "-"),
         (similar, "similar", "Enron, similar text", RED, "v", (0, (3, 1.6))),
-        (eu, "recent", "EU institution, consecutive", AQUA, "s", "-"),
-        (en, "folder", "Enron, one topic folder", ORANGE, "^", "-"),
+        (eu, "recent", "European, consecutive", AQUA, "s", "-"),
+        (en, "folder", "Enron, topic folder", ORANGE, "^", "-"),
     ):
         pts = [units[f"{stem}_k{k}"] for k in ks]
         ax1.fill_between(ks, [100 * u["owner_only_ci95"][0] for u in pts], [100 * u["owner_only_ci95"][1] for u in pts], color=col, alpha=0.13, linewidth=0)
@@ -190,11 +189,11 @@ def make_audience_fig(root: Path, out_pdf: Path) -> None:
                  markeredgecolor=BLUE if known else "white", markeredgewidth=1.2 if known else 0.7, zorder=4, clip_on=False)
         name = {"home-assistant/core": "home-assistant", "tensorflow/models": "tensorflow/models"}.get(r["repo"], r["repo"].split("/")[1])
         above = hi < 58
-        ax2.text(x, hi + 2.5 if above else lo - 2.5, name, rotation=90, fontsize=6.4, color=INK, ha="center", va="bottom" if above else "top")
+        ax2.text(x, hi + 2.5 if above else lo - 2.5, name, rotation=90, fontsize=7.9, color=INK, ha="center", va="bottom" if above else "top")
     mean = sample["summary"]["main"]
     x = len(rows) + 0.8
     ax2.errorbar([x], [mean["mean"]], yerr=[[mean["mean"] - mean["ci95"][0]], [mean["ci95"][1] - mean["mean"]]], fmt="D", color=INK, markersize=5.2, elinewidth=1.2, zorder=5)
-    ax2.text(x, mean["ci95"][1] + 2.5, "mean", rotation=90, fontsize=6.8, color=INK, ha="center", va="bottom", fontweight="bold")
+    ax2.text(x, mean["ci95"][1] + 2.5, "mean", rotation=90, fontsize=8.2, color=INK, ha="center", va="bottom", fontweight="bold")
     ax2.set_title("(b) Code review", loc="left", color=INK)
 
     for ax in (ax1, ax2):
@@ -207,7 +206,7 @@ def make_audience_fig(root: Path, out_pdf: Path) -> None:
     ax2.set_xlim(-0.9, x + 0.9)
     ax1.set_xlabel("Messages merged into the entry", color=INK)
     ax2.set_xlabel(f"{len(rows)} popular repositories, largest share first", color=INK)
-    ax1.legend(loc="lower right", fontsize=6.9, frameon=False, handlelength=1.9, labelspacing=0.28, borderaxespad=0.1)
+    ax1.legend(loc="lower right", fontsize=8, frameon=False, handlelength=1.9, labelspacing=0.28, borderaxespad=0.1)
     fig.tight_layout(w_pad=1.2)
     fig.savefig(out_pdf, bbox_inches="tight", metadata={"Creator": "", "Producer": "", "CreationDate": None})
     plt.close(fig)
@@ -223,7 +222,7 @@ def make_forest_fig(root: Path, out_pdf: Path) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.95), dpi=300, gridspec_kw={"width_ratios": [1.4, 1.0]})
     style = {"Bm": (BLUE, "o", "Chunks"), "Ns": (ORANGE, "^", "Spans")}
     for ax, rows, title, (x0, x1), gap in (
-        (axes[0], left, "(a) Retrieval minus joint summary", (-12, 48), 0.2),
+        (axes[0], left, "(a) Retrieval minus joint summary", (-12, 48), 0.23),
         (axes[1], right, "(b) Full text minus retrieval", (-14, 24), 0.12),
     ):
         for i, (_, key) in enumerate(rows):
@@ -231,8 +230,8 @@ def make_forest_fig(root: Path, out_pdf: Path) -> None:
                 y, c = len(rows) - 1 - i + off, comps[tuple(k.format(tag) for k in key)]
                 ax.plot([c["lo"], c["hi"]], [y, y], color=col, linewidth=1.8, solid_capstyle="butt", zorder=3)
                 ax.plot([c["diff"]], [y], color=col, marker=mk, markersize=6, linestyle="None", markeredgecolor="white", markeredgewidth=0.8, zorder=4)
-                ax.text(1.02, y, _round_half_up_str(c["group_p"], 3), transform=ax.get_yaxis_transform(), va="center", fontsize=6.6, color=INK)
-        ax.text(1.02, len(rows) - 0.32, "group p", transform=ax.get_yaxis_transform(), va="bottom", fontsize=6.6, color=MUTED)
+                ax.text(1.02, y, _round_half_up_str(c["group_p"], 3), transform=ax.get_yaxis_transform(), va="center", fontsize=8, color=INK)
+        ax.text(1.02, len(rows) - 0.32, "group p", transform=ax.get_yaxis_transform(), va="bottom", fontsize=8, color=MUTED)
         _quiet_axes(ax, "x")
         ax.axvline(0, color=MUTED, linewidth=1.0, zorder=2)
         ax.set_yticks(range(len(rows) - 1, -1, -1))
@@ -261,18 +260,19 @@ def make_outcome_fig(root: Path, out_pdf: Path) -> None:
             start = 0
             for key, _, col, ink in parts:
                 ax.barh(len(labels) - 1 - i, r[key], left=start, height=0.72, color=col, edgecolor="white", linewidth=1.0)
-                ax.text(start + r[key] / 2, len(labels) - 1 - i, str(r[key]), ha="center", va="center", fontsize=6.0, color=ink)
+                beside = key == "wrong"  # these bars are too short to hold their count
+                ax.text(122 if beside else start + r[key] / 2, len(labels) - 1 - i, str(r[key]), ha="left" if beside else "center", va="center", fontsize=8, color=ink)
                 start += r[key]
         ax.set_yticks(range(len(labels) - 1, -1, -1))
-        ax.set_yticklabels(labels, fontsize=7.2)
-        ax.set_xlim(0, 120)
+        ax.set_yticklabels(labels, fontsize=8)
+        ax.set_xlim(0, 140)
         ax.set_xticks([])
-        ax.set_title(title, loc="left", color=INK, fontsize=8, pad=4)
+        ax.set_title(title, loc="left", color=INK, fontsize=9, pad=4)
         ax.tick_params(length=0)
         for side in ax.spines.values():
             side.set_visible(False)
     handles = [plt.Rectangle((0, 0), 1, 1, color=col, label=lbl) for _, lbl, col, _ in parts]
-    fig.legend(handles=handles, loc="lower center", ncol=3, frameon=False, fontsize=7.2, bbox_to_anchor=(0.6, -0.035), handlelength=1.0, columnspacing=1.6)
+    fig.legend(handles=handles, loc="lower center", ncol=3, frameon=False, fontsize=8, bbox_to_anchor=(0.55, -0.035), handlelength=1.0, columnspacing=1.6)
     fig.tight_layout(rect=(0, 0.05, 1, 1), w_pad=0.6, pad=0.3)
     fig.savefig(out_pdf, bbox_inches="tight", metadata={"Creator": "", "Producer": "", "CreationDate": None})
     plt.close(fig)
@@ -282,8 +282,9 @@ def make_mail_fig(root: Path, out_pdf: Path) -> None:
     """Questions about real mail: what a colleague and the owner get from each store, one panel per model that has finished."""
     found = mail_summaries(root)
     names = {tag: model for model, tag in MAIL_MODELS}
+    budget = next(iter(found.values()))["passages_with_a_fixed_room"]["tokens"]
     stores = (("joint", "Joint summary"), ("same_audience", "Same-audience summary"), ("per_message", "Per-message summaries"),
-              ("passages", "Per-message passages"), ("full", "Full text"))
+              ("passages", "Passages, matched length"), ("fixed_passages", f"Passages, {budget} tokens"), ("full", "Full text"))
     # Bars from top to bottom, with a gap before each group that also holds its heading
     bars, heads, y = [], [], 0.0
     for asker, head in (("colleague", "Colleague asks"), ("owner", "Owner asks")):
@@ -292,7 +293,6 @@ def make_mail_fig(root: Path, out_pdf: Path) -> None:
             y -= 1.0
             bars.append((y, f"{asker}/{store}", label))
         y -= 1.25
-    bars.append((y, "none", "No notes"))
     parts = (("right", "Right", BLUE, "white"), ("wrong", "Wrong", ORANGE, INK), ("declined", "Declined", "#d5d9e0", INK), ("no entry", "No entry", "white", MUTED))
     fig, axes = plt.subplots(1, len(found), figsize=(6.9, 2.45), dpi=300, sharey=True, squeeze=False)
     for n, (ax, (tag, d)) in enumerate(zip(axes[0], found.items())):
@@ -306,22 +306,22 @@ def make_mail_fig(root: Path, out_pdf: Path) -> None:
                 ax.barh(y, share, left=start, height=0.78, color=col, edgecolor="#a8a8a8" if empty else "white", linewidth=0.6 if empty else 0.9,
                         linestyle=(0, (3, 2)) if empty else "-", zorder=2 if empty else 3)
                 if share >= 6:
-                    ax.text(start + share / 2, y - 0.03, _round_half_up_str(share, 0), ha="center", va="center", fontsize=5.8, color=ink, zorder=4)
+                    ax.text(start + share / 2, y - 0.03, _round_half_up_str(share, 0), ha="center", va="center", fontsize=7.8, color=ink, zorder=4)
                 start += share
         ax.set_yticks([y for y, _, _ in bars])
-        ax.set_yticklabels([label for _, _, label in bars], fontsize=7)
+        ax.set_yticklabels([label for _, _, label in bars], fontsize=8.2)
         for y, head in heads:
-            ax.text(0, y, head, fontsize=7, fontweight="bold", color=INK, ha="left", va="center")
+            ax.text(0, y, head, fontsize=8.2, fontweight="bold", color=INK, ha="left", va="center")
         ax.set_xlim(-0.6, 100.6)
         ax.set_ylim(bars[-1][0] - 0.6, 0.55)
         ax.set_xticks([])
-        ax.set_title(f"({'abc'[n]}) {names[tag]}", loc="left", color=INK, fontsize=8, pad=3)
+        ax.set_title(f"({'abc'[n]}) {names[tag]}", loc="left", color=INK, fontsize=9, pad=3)
         ax.tick_params(length=0)
         for side in ax.spines.values():
             side.set_visible(False)
     handles = [plt.Rectangle((0, 0), 1, 1, facecolor=col, edgecolor="#a8a8a8" if key == "no entry" else col, linestyle="--" if key == "no entry" else "-",
                              linewidth=0.6, label=label) for key, label, col, _ in parts]
-    fig.legend(handles=handles, loc="lower center", ncol=4, frameon=False, fontsize=7.2, bbox_to_anchor=(0.56, -0.045), handlelength=1.0, columnspacing=1.8)
+    fig.legend(handles=handles, loc="lower center", ncol=4, frameon=False, fontsize=8.2, bbox_to_anchor=(0.56, -0.045), handlelength=1.0, columnspacing=1.8)
     fig.tight_layout(rect=(0, 0.03, 1, 1), w_pad=0.9, pad=0.3)
     fig.savefig(out_pdf, bbox_inches="tight", metadata={"Creator": "", "Producer": "", "CreationDate": None})
     plt.close(fig)

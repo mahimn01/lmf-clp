@@ -27,11 +27,11 @@ We asked 1,096 questions about sets of five Enron messages. Each was asked twice
 | Passages stored per message, at most as long as the joint summary | 75.5 to 88.4% |
 | Passages stored per message, fixed budget of 200 tokens | 64.7 to 72.0% |
 
-The ranges cover Qwen3.5-4B, Granite-4.2-8B and Qwen3.5-9B. The joint summary scores near zero because only 1.6% of the colleagues may read it. The owner gains too: passages of at most the summary's length score 37.7 to 43.3 points higher than the summary. In email threads, though, one of the three models does clearly worse with passages.
+The ranges cover Qwen3.5-4B, Granite-4.2-8B and Qwen3.5-9B. The joint summary scores near zero because only 1.6% of the colleagues may read it. On these sets, the owner gains too: passages of at most the summary's length score 37.7 to 43.3 points higher than the summary. Short summaries stored per message do not help the owner: they score 9.7 to 12.5 points below the joint summary. In email threads, one of the three models does clearly worse with passages, and the tests of the other two are inconclusive.
 
 ### Specifications and news
 
-The evidence here is thinner. Retrieval from single files scores above a joint summary in all 16 comparisons as graded, and in 14 under a more lenient grading. Of the 16 gains, 9 are significant question by question, but only 1 once related questions are grouped. On news, retrieval also tends to give more wrong answers.
+The evidence here is thinner. Retrieval from single files scores above a joint summary in all 16 comparisons as graded, and in 14 under a more lenient grading. Of the 16 gains, 9 are significant question by question, but none once related questions are grouped and the 16 tests are corrected for. On news, retrieval also tends to give more wrong answers.
 
 ## What the numbers leave open
 

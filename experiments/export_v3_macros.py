@@ -268,6 +268,9 @@ def _comparison_macros(comps: list[dict[str, Any]]) -> list[str]:
     }
     lines += [f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in counts.items()]
     lines.append(f"\\newcommand{{\\frWorstLo}}{{{min(c['lo'] for c in main16):+.1f}}}")
+    # The smallest p that the group test can give on news, after Holm's correction multiplies it by the number of comparisons
+    news_groups = next(c["groups"] for c in main16 if c["suite"] == "Mh")
+    lines.append(f"\\newcommand{{\\frNewsMinHolmP}}{{{len(main16) * 2 / 2 ** news_groups:.2f}}}")
     # Smallest and largest retrieval gain, and how far full text leads spans in the settings where it leads
     full_lead = [c["diff"] for c in comps if (c["left"], c["right"]) == ("Full", "Ns") and c["diff"] > 0]
     for name, value in (
@@ -312,17 +315,23 @@ def _both_gradings_macros(root: Path) -> list[str]:
             if c["left"] in RETRIEVAL_ARMS and c["right"] in ("Init", "Long", "Short") and suite in (None, c["suite"])
         ]
         gains, errors = joint(right), joint(wrong, "Mh")
+        key = lambda c: c["model"] + c["suite"] + c["left"] + c["right"]
+        by_question, by_group = (_holm({key(c): c[p] for c in gains}) for p in ("p", "group_p"))  # corrected for all 16
         full = [c for c in right if (c["left"], c["right"]) == ("Full", "Ns")]
         net = [r["diff"] - w["diff"] for r, w in zip(joint(right, "Mh"), errors)]
         assert [(c["model"], c["left"], c["right"]) for c in joint(right, "Mh")] == [(c["model"], c["left"], c["right"]) for c in errors]
         for name, value in (
             ("Ahead", sum(c["diff"] > 0 for c in gains)), ("ItemSig", sum(c["p"] < 0.05 and c["diff"] > 0 for c in gains)),
             ("GroupSig", sum(c["group_p"] < 0.05 and c["diff"] > 0 for c in gains)),
+            ("ItemHolm", sum(by_question[key(c)] < 0.05 and c["diff"] > 0 for c in gains)),
+            ("GroupHolm", sum(by_group[key(c)] < 0.05 and c["diff"] > 0 for c in gains)),
+            ("GroupHolmP", f"{min(by_group.values()):.3f}"),
             ("Stay", sum(c["without_one"] > 0 for c in gains)),
             ("Min", f"{min(c['diff'] for c in gains):+.1f}"), ("Max", f"{max(c['diff'] for c in gains):+.1f}"),
             ("NewsAhead", sum(c["diff"] > 0 for c in joint(right, "Mh"))),
             ("NewsItemSig", sum(c["p"] < 0.05 and c["diff"] > 0 for c in joint(right, "Mh"))),
             ("WrongMore", sum(c["diff"] > 0 for c in errors)), ("WrongItemSig", sum(c["p"] < 0.05 for c in errors)),
+            ("WrongGroupSig", sum(c["group_p"] < 0.05 for c in errors)), ("WrongGroupMinP", f"{min(c['group_p'] for c in errors):.3f}"),
             ("WrongMin", f"{min(c['diff'] for c in errors):+.1f}"), ("WrongMax", f"{max(c['diff'] for c in errors):+.1f}"),
             ("NetAhead", sum(d > 1e-9 for d in net)),
             ("FullLead", sum(c["diff"] > 0 for c in full)), ("FullGroupSig", sum(c["group_p"] < 0.05 for c in full)),
@@ -335,6 +344,10 @@ def _both_gradings_macros(root: Path) -> list[str]:
             for arm, atag in (("Isolated-Full", "Full"), ("Mono-Lattice", "Init"), ("LMF-BM25-NoOverlap", "Bm"), ("LMF-CLP-NoSup", "Ns")):
                 n = sum(grade(r) == "right" for r in m["suite_a_rows"] if r["arm"] == arm and r["answerable"])
                 lines.append(f"\\newcommand{{\\g{tag}Sa{mtag}{atag}}}{{{n}}}")
+            # News: right answers of 120 without any article, and with the two retrieval methods
+            for arm, atag in (("No-Context", "NoCtx"), ("LMF-BM25-NoOverlap", "Bm"), ("LMF-CLP-NoSup", "Ns")):
+                n = sum(grade(r) == "right" for r in m["multihop_rag_rows"] if r["arm"] == arm and r["answerable"])
+                lines.append(f"\\newcommand{{\\g{tag}Mh{mtag}{atag}}}{{{n}}}")
 
     # Which marks the lenient grading changes, over all replies to answerable questions by methods that see documents
     rows4 = json.loads((root / "experiments/results/exp2_v4_controls_rows.json").read_text(encoding="utf-8"))
@@ -473,6 +486,12 @@ def _email_macros(root: Path) -> list[str]:
     main, hid = en["units"]["main"], en["units"]["with_hidden_and_lists"]
     shift = {u: abs(main[u]["owner_only"] - hid[u]["owner_only"]) for u in hid if u in main}
     add("emEnHidShift", _pct(max(shift[u] for u in ("thread", "folder_k5", "recent_k5"))))
+    # Topic folders against consecutive mail in the same mailboxes: the consecutive share, and folder minus consecutive in points
+    for k, word in NUM_WORD.items():
+        same = en["consecutive_in_folder_mailboxes"][f"k{k}"]
+        for key, mtag in (("owner_only", "OO"), ("owner_only_difference", "Diff")):
+            for end, value in zip(("", "Lo", "Hi"), (same[key], *same[f"{key}_ci95"])):
+                add(f"emEnFolRec{word}{mtag}{end}", _pct(value))
     add("emEnHidShiftAny", _pct(max(shift.values())))
     return lines
 
@@ -572,8 +591,9 @@ def _repository_sample_macros(root: Path) -> list[str]:
             f"\\texttt{{{r['repo']}}} & {_grouped(r['people'])} & {one(r['files_with_known_people_pct'])} & {r['main']['n_prs']} & {one(r['main']['mean_rosters'])} & "
             f"{one(r['main']['lost_pct'])} [{one(share_interval(r['main'])[0])}, {one(share_interval(r['main'])[1])}] \\\\" for r in kept)),
     ]
-    row = {r["repo"]: r["main"] for r in kept}["vllm-project/vllm"]
-    lines += [define("Vllm", one(row["lost_pct"])), define("VllmLo", one(row["ci95"][0])), define("VllmHi", one(row["ci95"][1]))]
+    share = {r["repo"]: r["main"] for r in kept}
+    for repo, tag in (("vllm-project/vllm", "Vllm"), ("apache/airflow", "Air")):  # the two that are also among the six repositories
+        lines += [define(tag, one(share[repo]["lost_pct"])), define(tag + "Lo", one(share[repo]["ci95"][0])), define(tag + "Hi", one(share[repo]["ci95"][1]))]
     old = {"vllm-project/vllm": "Vllm", "envoyproxy/envoy": "Env", "apache/airflow": "Air", "kubernetes/kubernetes": "Kube",
            "kubernetes-sigs/cluster-api": "Capi", "knative/serving": "Knat"}
     for r in d["experiment_1_repositories"]:
@@ -709,18 +729,23 @@ def _mail_question_macros(root: Path) -> list[str]:
                     spread(f"{p}Hit{MAIL_TESTS[test]}", hit["difference"], signed)
         # Smallest and largest share over the models, for sentences about all of them
         if found:
+            def extremes(name: str, values: list[float]) -> None:
+                add(f"{ktag}Min{name}", one(min(values)))
+                add(f"{ktag}Max{name}", one(max(values)))
+
             add(ktag + "Models", len(found))
             add(ktag + "FixedRoom", next(iter(found.values()))["passages_with_a_fixed_room"]["tokens"])
             for test, tag in MAIL_TESTS.items():  # smallest and largest difference, without the sign, if all models moved the same way
                 means = [d["tests"][test]["mean"] for d in found.values() if test in d["tests"]]
                 if means and (min(means) > 0 or max(means) < 0):
-                    add(f"{ktag}Min{tag}Abs", one(min(map(abs, means))))
-                    add(f"{ktag}Max{tag}Abs", one(max(map(abs, means))))
+                    extremes(tag + "Abs", [abs(m) for m in means])
             for arm in next(iter(found.values()))["shares"]:
                 for outcome, tag in (("right", "Right"), ("wrong", "Wrong"), ("declined", "Decl")):
-                    values = [d["shares"][arm][outcome]["mean"] for d in found.values()]
-                    add(f"{ktag}Min{name_of(arm)}{tag}", one(min(values)))
-                    add(f"{ktag}Max{name_of(arm)}{tag}", one(max(values)))
+                    extremes(name_of(arm) + tag, [d["shares"][arm][outcome]["mean"] for d in found.values()])
+            for arm in next(iter(found.values()))["right_if_forced_to_choose"]:
+                extremes(name_of(arm) + "Forced", [d["right_if_forced_to_choose"][arm]["mean"] for d in found.values()])
+            add(ktag + "MaxOwnWrongN", max(round(d["shares"][f"owner/{store}"]["wrong"]["mean"] * d["questions"] / 100)
+                                           for d in found.values() for store in ("passages", "joint")))
     return lines
 
 
@@ -1389,6 +1414,7 @@ def main() -> None:
                 cid += 1
             lines.append(f"\\newcommand{{\\mhNumTuplesAns}}{{{len(set(q_docs.values()))}}}")
             lines.append(f"\\newcommand{{\\mhNumComponents}}{{{cid}}}")
+            lines.append(f"\\newcommand{{\\mhGroupMinP}}{{{2 / 2 ** cid:.3f}}}")
             ns9 = {r["qid"]: int(r["correct_allowed"]) for r in v3_mh_by_m["Qwen/Qwen3.5-9B"] if r["arm"] == "LMF-CLP-NoSup" and r["answerable"]}
             bm9 = {r["qid"]: int(r["correct_allowed"]) for r in v3_mh_by_m["Qwen/Qwen3.5-9B"] if r["arm"] == "LMF-BM25-NoOverlap" and r["answerable"]}
             u9 = {r["qid"]: int(r["correct_allowed"]) for r in u9_rows}

@@ -146,6 +146,9 @@ def test_enron_pipeline_applies_every_cleaning_rule(tmp_path: Path, monkeypatch:
     assert main["recent_k2"]["n_sets"] == 2
     # One random set per thread, of the same size.
     assert main["thread_random"]["n_sets"] == main["thread"]["n_sets"]
+    # In the same mailbox, one of two consecutive pairs loses every reader, against the one folder pair.
+    same = out["consecutive_in_folder_mailboxes"]["k2"]
+    assert (same["n_mailboxes"], same["owner_only"], same["owner_only_difference"]) == (1, 0.5, 0.5)
     # Only one kept message has two other readers, so group mail alone forms no set at all.
     assert out["units"]["group_mail"]["recent_k2"]["n_sets"] == 0
     assert out["other_readers_per_message"] == {"mean": 1.25, "median": 1.0, "share_equal_to_one": 0.75}
@@ -166,6 +169,19 @@ def test_group_mail_keeps_only_messages_with_two_other_readers(tmp_path: Path, m
     unit = e3.run_enron(path)["units"]["group_mail"]["recent_k2"]
     # The two group messages are now neighbours and share Ann.
     assert (unit["n_sets"], unit["owner_only"], unit["retention"]) == (1, 0.0, 0.5)
+
+
+def test_folder_mailboxes_are_compared_with_their_own_consecutive_mail(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(e3, "MIN_SETS_PER_MAILBOX", 2)
+    lost, kept = (True, 0.0, 0, 4), (False, 1.0, 4, 4)
+    empty = {f"{unit}_k{k}": {} for unit in ("folder", "recent") for k in e3.WINDOW_SIZES}
+    scored = empty | {
+        "folder_k5": {"files a lot": [lost, kept], "one folder set": [kept], "no folders": []},
+        "recent_k5": {"files a lot": [lost, lost, lost, kept], "one folder set": [kept, kept], "no folders": [kept, kept]},
+    }
+    out = e3.consecutive_in_folder_mailboxes(scored)["k5"]
+    # Only the first mailbox has enough folder sets: 3 of 4 consecutive sets against 1 of 2 folder sets.
+    assert (out["n_mailboxes"], out["owner_only"], out["owner_only_difference"]) == (1, 0.75, -0.25)
 
 
 def test_eu_edges_with_one_sender_and_second_are_one_message(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

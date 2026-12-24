@@ -195,6 +195,112 @@
     "closest_quarter": 0.5226
    }
   },
+  "consecutive_in_folder_mailboxes": {
+   "k2": {
+    "n_mailboxes": 79,
+    "n_sets": 74022,
+    "median_mailbox_owner_only": 0.740883,
+    "set_weighted_owner_only": 0.749777,
+    "owner_only": 0.734967,
+    "owner_only_ci95": [
+     0.714709,
+     0.753884
+    ],
+    "retention": 0.231455,
+    "retention_ci95": [
+     0.213159,
+     0.251531
+    ],
+    "access_kept": 0.19108,
+    "access_kept_ci95": [
+     0.170471,
+     0.21549
+    ],
+    "owner_only_difference": -0.234932,
+    "owner_only_difference_ci95": [
+     -0.277522,
+     -0.192609
+    ]
+   },
+   "k3": {
+    "n_mailboxes": 74,
+    "n_sets": 47715,
+    "median_mailbox_owner_only": 0.905628,
+    "set_weighted_owner_only": 0.903992,
+    "owner_only": 0.888964,
+    "owner_only_ci95": [
+     0.867439,
+     0.906685
+    ],
+    "retention": 0.094634,
+    "retention_ci95": [
+     0.077476,
+     0.116146
+    ],
+    "access_kept": 0.075727,
+    "access_kept_ci95": [
+     0.055451,
+     0.103108
+    ],
+    "owner_only_difference": -0.22647,
+    "owner_only_difference_ci95": [
+     -0.270321,
+     -0.183922
+    ]
+   },
+   "k5": {
+    "n_mailboxes": 65,
+    "n_sets": 26887,
+    "median_mailbox_owner_only": 0.978159,
+    "set_weighted_owner_only": 0.968498,
+    "owner_only": 0.957983,
+    "owner_only_ci95": [
+     0.935919,
+     0.974428
+    ],
+    "retention": 0.037356,
+    "retention_ci95": [
+     0.021069,
+     0.059249
+    ],
+    "access_kept": 0.033074,
+    "access_kept_ci95": [
+     0.012652,
+     0.06145
+    ],
+    "owner_only_difference": -0.18059,
+    "owner_only_difference_ci95": [
+     -0.220101,
+     -0.142554
+    ]
+   },
+   "k10": {
+    "n_mailboxes": 50,
+    "n_sets": 11892,
+    "median_mailbox_owner_only": 1.0,
+    "set_weighted_owner_only": 0.985284,
+    "owner_only": 0.978869,
+    "owner_only_ci95": [
+     0.954015,
+     0.996663
+    ],
+    "retention": 0.020489,
+    "retention_ci95": [
+     0.002747,
+     0.045099
+    ],
+    "access_kept": 0.021925,
+    "access_kept_ci95": [
+     0.001069,
+     0.052427
+    ],
+    "owner_only_difference": -0.121591,
+    "owner_only_difference_ci95": [
+     -0.168536,
+     -0.079423
+    ]
+   }
+  },
   "shared_mail_error": {
    "thread": {
     "mailboxes_independent": 0.8936,

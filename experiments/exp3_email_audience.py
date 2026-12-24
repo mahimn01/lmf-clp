@@ -15,8 +15,8 @@ WHAT IT CHANGES
     experiments/results/exp3_email_audience.json. No address, name, subject or text is saved.
 
 The rules were fixed in PREREG_EMAIL_AUDIENCE.md before any message was parsed. The "group_mail" variant, the
-"thread_random" unit, "merge_by_audience", "shared_mail_error" and "similar_text" were added later (Sections 8 and 10
-to 12 of the plan) and are exploratory.
+"thread_random" unit, "merge_by_audience", "shared_mail_error", "similar_text" and "consecutive_in_folder_mailboxes" were
+added later (Sections 8 and 10 to 13 of the plan) and are exploratory.
 """
 
 from __future__ import annotations
@@ -152,6 +152,26 @@ def summarize(per_mailbox: dict[str, list[tuple[bool, float, int, int]]]) -> dic
         # Six decimals here, so percentages are rounded only once, when the paper prints them
         out[name] = round(float(table[:, i].mean()), 6)
         out[f"{name}_ci95"] = [round(float(low[i]), 6), round(float(high[i]), 6)]
+    return out
+
+
+def consecutive_in_folder_mailboxes(scored: dict[str, dict[str, list[tuple[bool, float, int, int]]]]) -> dict[str, dict[str, object]]:
+    """Consecutive mail in only those mailboxes that the folder row of the same size covers.
+
+    owner_only_difference is folder minus consecutive, averaged over these mailboxes.
+    """
+    out: dict[str, dict[str, object]] = {}
+    for k in WINDOW_SIZES:
+        folder = {box: rows for box, rows in scored[f"folder_k{k}"].items() if len(rows) >= MIN_SETS_PER_MAILBOX}
+        consecutive = {box: scored[f"recent_k{k}"][box] for box in folder}
+        out[f"k{k}"] = row = summarize(consecutive)
+        # The comparison is only like for like if no mailbox drops out on either side
+        assert row["n_mailboxes"] == len(folder), (k, row["n_mailboxes"], len(folder))
+        if folder:
+            gap = np.array([np.mean([r[0] for r in folder[box]]) - np.mean([r[0] for r in consecutive[box]]) for box in folder])
+            draws = gap[np.random.default_rng(BOOT_SEED).integers(0, len(gap), size=(BOOT_DRAWS, len(gap)))].mean(axis=1)
+            row["owner_only_difference"] = round(float(gap.mean()), 6)
+            row["owner_only_difference_ci95"] = [round(float(v), 6) for v in np.percentile(draws, [2.5, 97.5])]
     return out
 
 
@@ -464,6 +484,7 @@ def run_enron(path: Path) -> dict[str, object]:
         results[variant] = {unit: summarize(rows) for unit, rows in scored.items()}
         if variant == "main":
             errors = {u: shared_mail_error(scored[u], holders.values()) for u in ("thread", f"recent_k{HEADLINE_K}")}
+            like_for_like = consecutive_in_folder_mailboxes(scored)
 
     copies = [len(boxes_) for boxes_ in holders.values()]
     return {
@@ -482,6 +503,7 @@ def run_enron(path: Path) -> dict[str, object]:
         "messages_per_thread": describe(lengths) if lengths else None,
         "merge_by_audience": merge_by_audience(timed),
         "similar_text": merge_by_text(cleaned, words),
+        "consecutive_in_folder_mailboxes": like_for_like,
         "shared_mail_error": errors,
         "units": results,
     }

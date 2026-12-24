@@ -55,13 +55,13 @@
 \maketitle
 
 \begin{abstract}
-Assistants serving several people may merge sources into one memory entry. Under strict access control, only people cleared for every source may read it, so merging can leave only the owner. We measure how often, taking recorded senders and recipients as readers. In the average Enron mailbox, $\emEnRecFiveOO\%$ of entries merging five consecutive messages lose everyone except the owner ($\emEuRecFiveOO\%$ in a European research institution, $\emEnThrOO\%$ for Enron threads). On average over \rsMainN{} popular GitHub repositories, $\rsMainMean\%$ of pull requests touching several files with assigned reviewers have no common reviewer besides the author. Storing evidence per source and checking access at question time avoids this. On \mqSets{} model-written questions about single Enron messages, a simulated sender or recipient gets $\mqMinColJointRight$ to $\mqMaxColJointRight\%$ right from a joint summary, $\mqMinColPassRight$ to $\mqMaxColPassRight\%$ from per-message passages of at most that length, and $\mqMinColFixRight$ to $\mqMaxColFixRight\%$ with a fixed \mqFixedRoom{}-token budget. At the matched length, owners gain $\mqMinTTwoAbs$ to $\mqMaxTTwoAbs$ points, but clearly lose in threads with one of three models. On specifications and news, per-file retrieval scores above joint summaries in all \frTotal{} comparisons as graded, but only one gain survives grouping related questions, and on news it tends to err more.
+Assistants serving several people may merge mail, code or documents into one memory entry. Under strict access control, only people cleared for every source may read it, so merging can leave only the assistant's owner. Known measurements use synthetic permissions. We use recorded senders, recipients and reviewers. In the average Enron mailbox, $\emEnRecFiveOO\%$ of entries merging five consecutive messages leave only the owner ($\emEuRecFiveOO\%$ in a European institution), while most threads keep another reader. Averaged over \rsMainN{} popular GitHub repositories, $\rsMainMean\%$ of pull requests touching several files with assigned reviewers have no common reviewer besides the author. Storing original text per source and checking access at question time avoids this. On \mqSets{} model-written questions about single Enron messages, a simulated sender or recipient gets about 1\% right from a joint summary and $\mqMinColFixRight$ to $\mqMaxColFixRight\%$ from per-message passages with a fixed budget. With passages no longer than the summary, owners gain $\mqMinTTwoAbs$ to $\mqMaxTTwoAbs$ points, but in threads one model clearly loses and two are inconclusive. On specifications and news, per-file retrieval outscores joint summaries in all \frTotal{} comparisons as graded, but no gain survives grouping related questions and multiple-test correction, and on news it tends to err more.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-\textbf{A memory entry built from several sources can have fewer readers than any one of them.} An engineer asks a team assistant whether a limit in a Python file agrees with a policy in a YAML file. The assistant reads both files and saves a note. Later, a colleague who can read the code but not the policy asks a related question. What may the assistant reuse?
+\textbf{A memory entry built from several sources can have fewer readers than any one of them.} An engineer asks a team assistant whether a limit in a Python file agrees with a policy in a YAML file. It reads both and saves a note. Later, a colleague who can read the code but not the policy asks a related question. What may the assistant reuse?
 
 \begin{figure}[t]
   \centering
@@ -96,19 +96,19 @@ Assistants serving several people may merge sources into one memory entry. Under
 
 Under \emph{strict intersection}, it may reuse nothing that depends on both files, because only a person cleared for every source may read a result derived from them \citep{denning1976lattice}. If that leaves nobody but the assistant's owner, we say that the entry has \emph{collapsed}. Recent memory systems start from strict intersection and differ in what they do when readers run out. MAP-Graph falls back to the agent that wrote the entry \citep{wang2026mapgraph}. AkasicMEM intersects the restrictions of every ancestor and lifts them only through sanctioned declassification \citep{akasicmem2026}. Collaborative Memory checks current permissions on the agents and resources behind each fragment \citep{rezazadeh2025collabmem}. Audience-bound memory writes one summary per audience, or labels a combined one with the readers its sources share \citep{liu2026audience}.
 
-These papers propose mechanisms, and the measurements of lost readers that we know of use synthetic data. In one simulator, checking every sensitive source column lowers the share of requests served from memory from 95.8\% to 81.5--82.6\% \citep{sangaraju2026lineage}. In another, cached answers built from four sources with independent access lists serve only 0.2--0.5\% of the requests they match when few source records are missing \citep{kher2026answercache}. In a fictional clinic with permissions per type of information, no role may receive 67 of 105 documents in full \citep{thornton2026overdelivers}. We measure the loss on audiences recorded in practice. We then test whether the obvious alternative, storing evidence per file, makes answers worse.
+These papers propose mechanisms, and the measurements of lost readers that we know of use synthetic permissions. In one simulator, checking every sensitive source column lowers the share of requests served from memory from 95.8\% to 81.5--82.6\% \citep{sangaraju2026lineage}. In another, cached answers built from four sources with independent access lists serve only 0.2--0.5\% of the requests they match when almost every source is recorded \citep{kher2026answercache}. In a fictional clinic with permissions per type of information, 67 of 105 documents cannot be shown in full to any role \citep{thornton2026overdelivers}. We measure the loss on audiences recorded in practice. It matters wherever assistants read private mail, code or documents, because an entry that only its owner may read saves nobody else any work. We then test whether the obvious alternative, per-file storage, makes answers worse.
 
 \begin{itemize}[leftmargin=1.1em,itemsep=0.25em,topsep=0.25em]
-  \item \textbf{Email.} In the average Enron mailbox, $\emEnRecFiveOO\%$ of the entries that merge five consecutive messages have no reader but the owner, and $\emEuRecFiveOO\%$ in a European research institution. Enron threads do better, at $\emEnThrOO\%$. Merging only messages with identical audiences loses no reader but covers less mail (Sections~\ref{sec:email} and~\ref{sec:why}).
+  \item \textbf{Email.} In the average Enron mailbox, $\emEnRecFiveOO\%$ of the entries that merge five consecutive messages have no reader but the owner, and $\emEuRecFiveOO\%$ in a European institution. Merging by topic or similar text helps, yet most entries still collapse. Enron threads do better, at $\emEnThrOO\%$. Merging only messages with identical audiences loses no reader but covers less mail (Sections~\ref{sec:email} and~\ref{sec:why}).
 
-  \item \textbf{Code review.} We look up who is assigned to review each file in \rsMainN{} popular GitHub repositories. On average, $\rsMainMean\%$ of the pull requests that touch several such files have no common reviewer besides the author. The share is zero in \rsMainZero{} repositories and above 25\% in \rsMainTwentyFive{} (Section~\ref{sec:exp1}).
+  \item \textbf{Code review.} As a stand-in for access lists, we look up who is assigned to review each file in \rsMainN{} popular GitHub repositories. On average, $\rsMainMean\%$ of the pull requests that touch several such files have no common reviewer besides the author. The share is zero in \rsMainZero{} repositories and above 25\% in \rsMainTwentyFive{} (Section~\ref{sec:exp1}).
 
-  \item \textbf{Questions about real mail.} We ask \mqSets{} questions about sets of five Enron messages. A language model wrote them, each about a single message. From a joint summary, a colleague who sent or received that message gets $\mqMinColJointRight$ to $\mqMaxColJointRight\%$ right, because only $\mqColReadsJoint\%$ of the colleagues may read it. From passages stored per message, it is $\mqMinColPassRight$ to $\mqMaxColPassRight\%$ if they may be as long as the joint summary, and $\mqMinColFixRight$ to $\mqMaxColFixRight\%$ with a fixed budget of \mqFixedRoom{} tokens. For the owner, passages as long as the joint summary score $\mqMinTTwoAbs$ to $\mqMaxTTwoAbs$ points higher. In threads, one of three models shows a clear loss (Section~\ref{sec:mail}).
+  \item \textbf{Questions about real mail.} We ask \mqSets{} questions about sets of five Enron messages. A language model wrote them, each about a single message. From a joint summary, a colleague who sent or received that message gets about 1\% right, because only $\mqColReadsJoint\%$ of colleagues may read it. From passages stored per message, with a fixed budget of \mqFixedRoom{} tokens, it is $\mqMinColFixRight$ to $\mqMaxColFixRight\%$. Against the joint summary, the owner gains $\mqMinTTwoAbs$ to $\mqMaxTTwoAbs$ points with passages no longer than it but loses $\mqMinTThreeAbs$ to $\mqMaxTThreeAbs$ with per-message summaries. In threads, passages show a clear loss with one of three models, and the other two tests are inconclusive (Section~\ref{sec:mail}).
 
-  \item \textbf{Specifications and news.} Retrieval from individual files scores higher than a joint summary in all \frTotal{} comparisons as graded, and in \gLAhead{} under a more lenient grading. Of the \frTotal{} gains, \frItemSig{} are significant question by question and \frGroupSig{} when related questions are grouped. On news, retrieval declines fewer questions and tends to get more of them wrong (Section~\ref{sec:exp2}).
+  \item \textbf{Specifications and news.} Retrieval from individual files scores higher than a joint summary in all \frTotal{} comparisons as graded, and in \gLAhead{} under a lenient grading. Question by question, \frItemSig{} of the \frTotal{} gains are significant, but none is once we group related questions and correct for the \frTotal{} tests. On news, retrieval declines fewer questions and tends to get more wrong (Section~\ref{sec:exp2}).
 \end{itemize}
 
-We fixed the rules of the email study, the repository sample and the mail questions in written plans before computing their results. The other analyses are exploratory unless we say otherwise.
+We fixed the rules of the email study, the repository sample and the mail questions in written plans before computing their results. Only the last of these plans has a public time stamp. The other analyses are exploratory unless we say otherwise.
 
 \section{Strict Sharing and Per-File Storage}
 \label{sec:model}
@@ -126,14 +126,14 @@ We apply the rule to every derived artifact, such as summaries, embeddings and c
 One entry, such as a summary, covers all of $T$. Only $\mathrm{Aud}(T)$ can reuse it, and every new set of sources needs a new entry.
 
 \paragraph{Per-file storage.}
-Each source gets its own entry with its own audience. When a question arrives, the assistant checks that the asker may read every source it needs, and only then combines their entries. Suppose one engineer can read files $d_1$ and $d_2$, and another can read $d_1$ and $d_3$. Both can reuse the entry for $d_1$, although nobody may read all three. We call this \emph{Lazy-Meet Factoring} (LMF), since it puts off the intersection, or lattice meet, until the last moment.
+Each source gets its own entry with its own audience. When a question arrives, the assistant checks which sources the asker may read and combines only their entries. Two people who share one source can both reuse its entry, even if their other sources differ.
 
-Others do the same: SSC caches passages with their access lists and checks access and version before reuse \citep{verma2026ssc}. Our prototype stores passages by document version and, like authorization-first retrieval \citep{namboothiri2026authorization}, checks access to all requested files before it looks anything up. Appendices~\ref{app:cost} and~\ref{app:store} cover saved work, revocation and timing.
+Safe and Sufficient Caching works this way: it keeps passages with their access lists and checks access and version before reuse \citep{verma2026ssc}. Our prototype stores passages by document version. Like authorization-first retrieval \citep{namboothiri2026authorization}, it checks access before it looks anything up, and it refuses the whole request if the asker may not read one of the files. Appendices~\ref{app:cost} and~\ref{app:store} cover saved work, revocation and timing.
 
 \paragraph{Measures.}
 The \emph{owner} is the person the assistant works for: the mailbox holder, or the author of a pull request. We assume that owners can read all their own sources, and we leave them out of the count, because including them would hide the loss. The \emph{owner-only share} is the fraction of source sets whose joint audience $\mathrm{Aud}(T)$ contains nobody else, so it says how often a joint entry collapses. \emph{Retention} is the number of other readers in $\mathrm{Aud}(T)$ divided by the number of other readers of the source that has the fewest.
 
-\section{How Often Does a Joint Entry Lose Its Readers?}
+\section{How Often Do Joint Entries Collapse?}
 \label{sec:eval}
 
 \textbf{Often, unless the sources went to the same people to begin with.} Figure~\ref{fig:owneronly} shows the owner-only share for email and code.
@@ -141,7 +141,7 @@ The \emph{owner} is the person the assistant works for: the mailbox holder, or t
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.96\textwidth]{figures/fig_owner_only.pdf}
-  \caption{\textbf{How often a joint entry has no reader but its owner.} Panel~a merges several messages into one entry and averages over mailboxes. The diamonds sit at the mean thread length of $\emEnThrMean$ messages. Panel~b merges the files of one pull request, whose author counts as the owner, and shows \rsMainN{} popular repositories. Hollow circles mark the two that we had studied before. Bands and lines are 95\% intervals over mailboxes, pull requests or, for the mean, repositories. The random sets and similar text (dashed) are exploratory. Tables~\ref{tab:email} and~\ref{tab:sample} give the numbers.}
+  \caption{\textbf{How often a joint entry has no reader but its owner.} Panel~a merges several messages into one entry, from Enron or a European research institution, and averages over mailboxes. The diamonds sit at the mean thread length of $\emEnThrMean$ messages. Panel~b merges the files of one pull request, whose author counts as the owner, and shows \rsMainN{} popular repositories. Hollow circles mark the two that we had studied before. Bands and lines are 95\% intervals over mailboxes, pull requests or, for the mean, repositories. The random sets and similar text (dashed) are exploratory. Tables~\ref{tab:email} and~\ref{tab:sample} give the numbers.}
   \label{fig:owneronly}
 \end{figure*}
 
@@ -149,21 +149,21 @@ The \emph{owner} is the person the assistant works for: the mailbox holder, or t
 \label{sec:email}
 
 \paragraph{Data.}
-Public records of who can read a document are rare. Email is an exception: every message records its sender and its recipients, and we take these people as its readers. The 2015 release of the Enron corpus \citep{klimt2004enron} holds the mail of \emEnBoxes{} employees, and for \emEnOwners{} of them we can tell which addresses the mailbox owner writes from. After we drop duplicates, messages without recipients and messages whose audience is unknown, \emEnKept{} remain. A second archive covers \emEuMail{} internal messages among \emEuBoxes{} members of a European research institution \citep{paranjape2017motifs}. It lists senders, recipients and times but no text, so rows with the same sender and second count as one.
+Public records of who can read a document are rare. Email is an exception: every message records its sender and recipients, and we take these people as its readers. The 2015 release of the Enron corpus \citep{klimt2004enron} holds the mail of \emEnBoxes{} employees, and for \emEnOwners{} of them we can tell which addresses the mailbox owner writes from. After we drop duplicates, mail with no reader but the owner and mail whose audience is unknown, such as list mail, \emEnKept{} messages remain. A second archive covers \emEuMail{} internal messages among \emEuBoxes{} members of a European research institution \citep{paranjape2017motifs}. It lists senders, recipients and times but no text, so rows with the same sender and second count as one.
 
 \paragraph{Building entries.}
-We model an assistant that merges several messages from one mailbox, and we choose the messages in three ways. A \emph{thread} has 2 to 15 messages with the same subject, ignoring prefixes such as ``Re:'', and no gap over 30 days. A \emph{topic folder} entry takes $k$ consecutive messages from a folder the owner created. A \emph{recent mail} entry takes $k$ consecutive messages from the whole mailbox.
+We model an assistant that merges several messages from one mailbox, chosen in three ways. A \emph{thread} has 2 to 15 messages with the same subject, ignoring prefixes such as ``Re:'', and no gap over 30 days. A \emph{topic folder} entry takes $k$ consecutive messages from a folder the owner created, and a \emph{recent mail} entry takes $k$ consecutive messages of the whole mailbox, its latest at some point. The European archive allows only the last.
 
-We fixed the rules, the measures and the main size, $k=5$, in a written plan before parsing any message. Shares are averaged within each mailbox and then across mailboxes, and brackets give 95\% bootstrap intervals over mailboxes. These intervals are too narrow for the European archive, where every message lies in two or more mailboxes. Allowing for that widens its interval at $k=5$ to about $\pm6$ points (Appendix~\ref{app:email}).
+We fixed the rules, the measures and the main size, $k=5$, in a written plan before parsing any message. Shares are averaged within each mailbox and then across mailboxes, and brackets give 95\% bootstrap intervals over mailboxes. These intervals are too narrow, since mailboxes share messages. In the European archive, allowing for that widens the interval at $k=5$ to about $\pm6$ points (Appendix~\ref{app:email}).
 
 \paragraph{Consecutive messages rarely share a reader.}
-Merging five of them leaves only the owner in $\emEnRecFiveOO\%$ [$\emEnRecFiveOOLo$, $\emEnRecFiveOOHi$] of cases in Enron and $\emEuRecFiveOO\%$ [$\emEuRecFiveOOLo$, $\emEuRecFiveOOHi$] in the European institution. Merging just two already does so in $\emEnRecTwoOO\%$ and $\emEuRecTwoOO\%$. Choosing by topic or content helps, but not much. Five messages from one Enron folder leave only the owner in $\emEnFolFiveOO\%$ [$\emEnFolFiveOOLo$, $\emEnFolFiveOOHi$] of cases. Systems such as RAPTOR summarize passages with similar text together \citep{sarthi2024raptor}. The five messages with the most similar text leave only the owner in $\emEnSimFiveOO\%$ [$\emEnSimFiveOOLo$, $\emEnSimFiveOOHi$].
+Merging five of them leaves only the owner in $\emEnRecFiveOO\%$ [$\emEnRecFiveOOLo$, $\emEnRecFiveOOHi$] of cases in Enron and $\emEuRecFiveOO\%$ [$\emEuRecFiveOOLo$, $\emEuRecFiveOOHi$] in the European institution. Merging just two already does so in $\emEnRecTwoOO\%$ and $\emEuRecTwoOO\%$. Choosing by topic or content helps, yet most entries still collapse. Five messages from one Enron folder leave only the owner in $\emEnFolFiveOO\%$ [$\emEnFolFiveOOLo$, $\emEnFolFiveOOHi$], against $\emEnFolRecFiveOO\%$ for consecutive messages in the same \emEnFolFiveN{} mailboxes. Systems such as RAPTOR summarize similar passages together \citep{sarthi2024raptor}. The five messages with the most similar text leave only the owner in $\emEnSimFiveOO\%$ [$\emEnSimFiveOOLo$, $\emEnSimFiveOOHi$].
 
 \paragraph{Threads keep their readers more often.}
 Enron threads lose every other reader in $\emEnThrOO\%$ [$\emEnThrOOLo$, $\emEnThrOOHi$] of cases, and they retain $\emEnThrRet\%$ of the smallest audience on average. Threads are short, but that does not explain the gap: random sets of the same sizes from the same mailboxes lose every other reader in $\emEnRndOO\%$ [$\emEnRndOOLo$, $\emEnRndOOHi$] of cases and retain $\emEnRndRet\%$. The messages of a thread go to much the same people, which is partly built in, since people reply to mail they received.
 
 \paragraph{One-to-one mail explains part of the loss.}
-In Enron, $\emEnOneReader\%$ of messages have a single reader besides the owner. If we keep only messages with at least two, the five-message share falls to $\emEnGrpRecFiveOO\%$ in Enron and $\emEuGrpRecFiveOO\%$ in the European institution, and the thread share falls to $\emEnGrpThrOO\%$. We added this check, the random sets and the merging of similar text after seeing the planned results.
+In Enron, $\emEnOneReader\%$ of messages have a single reader besides the owner. If we keep only messages with at least two, the five-message share falls to $\emEnGrpRecFiveOO\%$ in Enron and $\emEuGrpRecFiveOO\%$ in the European institution, and the thread share to $\emEnGrpThrOO\%$. Here, shares and retention for threads, folders and recent mail were planned. We added the rest after seeing them.
 
 \subsection{Code Review}
 \label{sec:exp1}
@@ -171,39 +171,37 @@ In Enron, $\emEnOneReader\%$ of messages have a single reader besides the owner.
 \paragraph{Data.}
 Many projects list who must approve changes to which files. The people assigned to a file form its \emph{review roster}. A roster does not limit who can read these public files. We use the roster as a stand-in for access lists that a company might draw along the same boundaries.
 
-GitHub reads rosters from a file named \texttt{CODEOWNERS}. Among its \rsFrame{} most-starred repositories, we keep those whose rosters mostly name people, because the members of a team are not public. We take up to 300 of the latest merged pull requests of each and count those that a person wrote and that touch at least two files with a known reviewer besides the author. In \rsMainN{} repositories, at least 30 pull requests qualify. We fixed these rules before fetching any of them, though we knew the results of an earlier sample for \texttt{vllm} and \texttt{airflow}.
+GitHub reads rosters from a file named \texttt{CODEOWNERS}. Among GitHub's \rsFrame{} most-starred repositories, we keep those whose rosters mostly name people, because the members of a team are not public. Of each, we take up to 300 merged pull requests, newest first, and count those that a person wrote and that touch at least two files with a known reviewer besides the author. In \rsMainN{} repositories, at least 30 pull requests qualify. We fixed these rules before fetching any, though we knew the results of an earlier sample for \texttt{vllm} and \texttt{airflow}.
 
 \paragraph{About one pull request in five has no common reviewer.}
 In the average repository, $\rsMainMean\%$ [$\rsMainLo$, $\rsMainHi$] of these pull requests have no common reviewer besides the author (Figure~\ref{fig:owneronly}b). Repositories differ widely: the share is zero in \rsMainZero{} of them, above 10\% in \rsMainTen{} and above 25\% in \rsMainTwentyFive{}. Without \texttt{vllm} and \texttt{airflow}, the mean is $\rsNewMean\%$ [$\rsNewLo$, $\rsNewHi$].
 
-Many pull requests stay within one roster, so merging their files cannot lose a reader. Among those whose files have at least two different rosters, $\rsMixedMean\%$ [$\rsMixedLo$, $\rsMixedHi$] lose everyone but the author.
+Many pull requests stay within one roster, so merging cannot lose a reader. Among those with at least two different rosters, $\rsMixedMean\%$ [$\rsMixedLo$, $\rsMixedHi$] lose everyone but the author (\rsMixedN{} repositories).
 
 \paragraph{Six repositories in detail.}
-To see what drives the share, we look more closely at \prsPerRepo{} pull requests from each of six repositories that we chose by hand. The share is $\cfVllmAllAO\%$ [$\cfVllmAllAOLo$, $\cfVllmAllAOHi$] in \texttt{vllm}, $\cfEnvAllAO\%$ in \texttt{envoy}, $\cfAirAllAO\%$ in \texttt{airflow}, $\cfKubeAllAO\%$ in \texttt{kubernetes} and zero in \texttt{cluster-api} and \texttt{knative/serving}.
+To see what drives the share, we study up to \prsPerRepo{} pull requests from each of six repositories chosen by hand. The share is $\cfVllmAllAO\%$ [$\cfVllmAllAOLo$, $\cfVllmAllAOHi$] in \texttt{vllm}, $\cfEnvAllAO\%$ in \texttt{envoy}, $\cfAirAllAO\%$ in \texttt{airflow}, $\cfKubeAllAO\%$ in \texttt{kubernetes} and zero in \texttt{cluster-api} and \texttt{knative/serving}.
 
-Files without a rule get the repository's list of maintainers, and in \texttt{envoy} we leave out the files of three teams whose members it does not list (Appendix~\ref{app:code}). The result depends on who we assume can read what. If the maintainers could read every file, no pull request in \texttt{vllm}, \texttt{envoy} or \texttt{airflow} would lose its reviewers.
+The counting differs from Figure~\ref{fig:owneronly}b (Appendix~\ref{app:code}). Files without a rule get the list of maintainers, and in \texttt{envoy} we leave out the files of three teams whose members it does not list. The result depends on who we assume can read what. If the maintainers could read every file, no pull request in \texttt{vllm}, \texttt{envoy} or \texttt{airflow} would lose its reviewers.
 
 \subsection{What Keeps an Entry Shareable?}
 \label{sec:why}
 
 \paragraph{Inherited rosters.}
-A directory normally adds its own reviewers to those of its parent in \texttt{kubernetes}, \texttt{cluster-api} and \texttt{knative/serving}. If we keep only the most specific roster, the share of \texttt{kubernetes} pull requests with no common reviewer besides the author rises from $\cfKubeAllAO\%$ to $\cfKubeNearAO\%$.
+A directory normally adds its own reviewers to those of its parent in \texttt{kubernetes}, \texttt{cluster-api} and \texttt{knative/serving}. If we keep only the most specific roster, the share for \texttt{kubernetes} rises from $\cfKubeAllAO\%$ to $\cfKubeNearAO\%$.
 
 \paragraph{The same people on many rosters.}
-The other three repositories use GitHub's \texttt{CODEOWNERS}, where the last matching rule replaces all earlier ones. That rule alone does not settle the outcome, because \texttt{airflow} uses it too. When the rules give two files of one \texttt{airflow} pull request different rosters, the two rosters share a person in $\csAirWrittenShare\%$ of pairs, averaged over pull requests, compared with $\csVllmWrittenShare\%$ in \texttt{vllm}. We made this comparison after seeing the results.
+The other three use GitHub's \texttt{CODEOWNERS}, where the last matching rule replaces all earlier ones. That rule alone does not settle the outcome, because \texttt{airflow} uses it too. When the rules give two files of one \texttt{airflow} pull request different rosters, the two rosters share a person in $\csAirWrittenShare\%$ of pairs, averaged over \csAirWrittenN{} pull requests, against $\csVllmWrittenShare\%$ over \csVllmWrittenN{} in \texttt{vllm}. We compared them after seeing the results.
 
 \paragraph{The common pattern.}
-In both studies, a joint entry stays shareable when its sources already have an audience in common. An assistant that merges by recency, topic or content, without looking at audiences, will often write entries that only one person can use.
+In both studies, a joint entry stays shareable when its sources share an audience. An assistant that ignores audiences will often write entries that only one person can use.
 
 \paragraph{Grouping by audience first.}
-An assistant could instead merge only messages that went to exactly the same people, so that no entry loses a reader. In groups of five, this rule covers on average $\emEnAudFiveCov\%$ [$\emEnAudFiveCovLo$, $\emEnAudFiveCovHi$] of the messages in an Enron mailbox and $\emEuAudFiveCov\%$ [$\emEuAudFiveCovLo$, $\emEuAudFiveCovHi$] in a European one. It also reaches further back in time (Table~\ref{tab:byaudience}).
-
-We planned this analysis after seeing the results above (Table~\ref{tab:rosters} has the numbers for code). Section~\ref{sec:mail} tests such entries on questions.
+An assistant could instead merge only messages that went to exactly the same people, so that no entry loses a reader. In groups of five, this covers on average $\emEnAudFiveCov\%$ [$\emEnAudFiveCovLo$, $\emEnAudFiveCovHi$] of the messages in an Enron mailbox and $\emEuAudFiveCov\%$ [$\emEuAudFiveCovLo$, $\emEuAudFiveCovHi$] in a European one. It also reaches further back (Table~\ref{tab:byaudience}; Table~\ref{tab:rosters} covers code). We added this after seeing the results. Section~\ref{sec:mail} tests groups of up to five on questions.
 
 \section{Questions about Real Mail}
 \label{sec:mail}
 
-{\boldmath\textbf{Passages stored per message let a colleague answer questions that a joint summary keeps closed. On sets of five messages they also score higher for the owner, while in threads one of three models shows a clear loss.}}
+{\boldmath\textbf{Passages stored per message let a colleague answer questions that a joint summary keeps closed. On sets of five, they also score higher for the owner, while in threads one model shows a clear loss and two tests are inconclusive.}}
 
 \subsection{Setup}
 \label{sec:mailsetup}
@@ -212,13 +210,16 @@ We planned this analysis after seeing the results above (Table~\ref{tab:rosters}
 The email study has recorded participants but asks nothing. EnronQA \citep{ryan2025enronqa} fills that gap with questions that a language model wrote about single Enron messages, each with one right and two wrong answers. We ask its test questions about the sets of five consecutive messages from Section~\ref{sec:email}. Of the \mqEligible{} mailboxes with at least eight usable sets, five served for development, and the other \mqBoxes{} give eight sets each, with one question per set and \mqSets{} in all. Every question is asked twice: by the mailbox owner, and by a colleague drawn at random from the other people on the message. The colleague has therefore sent or received the message that holds the answer.
 
 \paragraph{Stored notes.}
-Here each message is one source. The model that answers also writes the notes, before it sees the question, with at most 30 words per message requested and 80 tokens allowed. A \emph{joint summary} covers the five messages, and only people on all five may use it. \emph{Per-message summaries} cover one message each. \emph{Per-message passages} keep the original text: when a question arrives, we cut the messages that the asker may read into passages of at most 60 words, rank them with BM25 and pack them up to the length of the joint summary. This store is larger, but at this \emph{matched length} the model sees no more text from it than the joint summary holds. That makes the stores comparable, but the length depends on messages the colleague may not read, so it only suits research. We therefore also test a budget that a real system could use, a fixed \mqFixedRoom{} tokens. A \emph{same-audience summary} covers up to five messages with exactly the same other readers, consecutive among the mail of that audience (Section~\ref{sec:why}). Two controls show the full text of every message the asker may read, or no notes at all. We hand over the entry that covers the message, and a question about a single message can favor storage per message.
+Each message is one source. The model that answers also writes the notes, before it sees the question, with 30 words requested and 80 tokens allowed per message. A \emph{joint summary} covers the five messages, and only people on all five may use it. \emph{Per-message summaries} cover one message each. A \emph{same-audience summary} covers up to five messages with exactly the same other readers, consecutive among the mail of that audience (Section~\ref{sec:why}). Two controls show the full text of every message the asker may read, or no notes. The mailbox is not searched: the asker gets the joint or same-audience summary that covers the message, or all per-message summaries they may read. Questions about one message favor per-message storage.
+
+\paragraph{Passages and their budget.}
+\emph{Per-message passages} keep the original text: when a question arrives, we cut the messages that the asker may read into passages of at most 60 words, rank them with BM25 \citep{robertson2009bm25} and pack them up to the length of the joint summary. This store is larger, but at this \emph{matched length} the model sees no more text from it than the joint summary holds. That makes the stores comparable, but the length depends on messages the colleague may not read, so it only suits research. Before the main run, we therefore added a budget that a real system could use: a fixed \mqFixedRoom{} tokens.
 
 \paragraph{Answers.}
-The prompt holds the notes, the question, the three answers in random order and a fourth option, ``The notes do not say''. We take the option that the model scores highest. Someone who may not read the entry gets no answer, which we count as not right. We run Qwen3.5-4B, Granite-4.2-8B \citep{granite2026} from a second family, and Qwen3.5-9B, and give results in this order.
+The prompt holds the notes, the question, three answers in random order and a fourth option, ``The notes do not say''. We take the option that the model scores highest. Someone who may not read the entry gets no answer, which counts as not right. We run, in this order, Qwen3.5-4B \citep{qwen35team2026}, Granite-4.2-8B \citep{granite2026} from a second family, and Qwen3.5-9B.
 
 \paragraph{Plan and tests.}
-We fixed the sample, the models and the tests in a written plan before any of these models had seen a question. Results are averaged within each mailbox first, and $p$-values come from flipping the signs of whole mailboxes. For the owner, Holm's correction covers three comparisons per model on recent mail and two on threads. Where a comparison shows neither a loss nor a gain, we check whether its 95\% interval excludes a loss of five points, or one question in twenty. Appendix~\ref{app:mail} has the prompts, all planned tests and further results.
+We fixed the sample, the models and the tests in a written plan before any of these models had seen a question. Results are averaged within each mailbox first, and $p$-values come from flipping the signs of whole mailboxes. For the owner, Holm's correction \citep{holm1979simple} covers three comparisons per model on recent mail and two on threads. Where a comparison shows neither a loss nor a gain, we check whether its 95\% interval excludes a loss of five points. Appendix~\ref{app:mail} has the prompts, all planned tests and further results.
 
 \begin{figure*}[t]
   \centering
@@ -231,13 +232,13 @@ We fixed the sample, the models and the tests in a written plan before any of th
 \label{sec:mailresults}
 
 \paragraph{Passages let a colleague use the memory.}
-From passages at the matched length, the colleague gets $\mqMinColPassRight$ to $\mqMaxColPassRight\%$ of the questions right, and from the joint summary $\mqMinColJointRight$ to $\mqMaxColJointRight\%$ (Figure~\ref{fig:mail}). The joint summary cannot score above the $\mqColReadsJoint\%$ of colleagues who may read it. With the fixed budget of \mqFixedRoom{} tokens, which does not depend on messages hidden from the colleague, passages give $\mqMinColFixRight$ to $\mqMaxColFixRight\%$. Without notes, the models get $\mqMinNoneRight$ to $\mqMaxNoneRight\%$ right, and with the full text of every message the asker may read, at least $\mqMinOwnFullRight\%$.
+From passages at the matched length, the colleague gets $\mqMinColPassRight$ to $\mqMaxColPassRight\%$ of the questions right, and from the joint summary $\mqMinColJointRight$ to $\mqMaxColJointRight\%$ (Figure~\ref{fig:mail}). The joint summary cannot score above the $\mqColReadsJoint\%$ of colleagues who may read it. With the fixed budget, passages give $\mqMinColFixRight$ to $\mqMaxColFixRight\%$. Without notes, the models get $\mqMinNoneRight$ to $\mqMaxNoneRight\%$ right, and with the full text of every message the asker may read, at least $\mqMinOwnFullRight\%$. If we ignore the option to decline, the colleague gets $\mqMinColJointForced$ to $\mqMaxColJointForced\%$ right with the joint summary, $\mqMinNoneForced$ to $\mqMaxNoneForced\%$ without notes and $\mqMinColFixForced$ to $\mqMaxColFixForced\%$ with the fixed budget.
 
 \paragraph{For the owner, passages score above the joint summary.}
-With passages no longer than the joint summary, the owner scores $\mqFourBTTwoAbs$, $\mqGranTTwoAbs$ and $\mqNineBTTwoAbs$ points higher (Table~\ref{tab:mailtests}). Summarizing each message separately did worse than the joint summary, by $\mqFourBTThreeAbs$, $\mqGranTThreeAbs$ and $\mqNineBTThreeAbs$ points. Passages keep the original words and are picked once the question is known, and we did not test these two differences separately. The joint summary reached its length limit in $\mqFourBCutJoint$, $\mqGranCutJoint$ and $\mqNineBCutJoint\%$ of the sets. Among the other sets, passages differ from it by $\mqFourBFreeTTwo$, $\mqGranFreeTTwo$ and $\mqNineBFreeTTwo$ points (Table~\ref{tab:mailcap}). In this sample, the owner gets \mqFourBOwnPassWrongN{}, \mqGranOwnPassWrongN{} and \mqNineBOwnPassWrongN{} wrong answers from passages and \mqFourBOwnJointWrongN{}, \mqGranOwnJointWrongN{} and \mqNineBOwnJointWrongN{} from the joint summary, out of \mqSets{} each.
+With passages no longer than the joint summary, the owner scores $\mqMinTTwoAbs$ to $\mqMaxTTwoAbs$ points higher on all three models (Table~\ref{tab:mailtests}). Per-message summaries score below the joint summary on all three, by $\mqMinTThreeAbs$ to $\mqMaxTThreeAbs$ points. Passages keep the original words and are picked once the question is known, two differences that we did not test separately. Granite's joint summary reached its length limit in $\mqGranCutJoint\%$ of the sets, the other two in $\mqFourBCutJoint$ and $\mqNineBCutJoint\%$. Without those sets, passages differ from the joint summary by $\mqFourBFreeTTwo$, $\mqGranFreeTTwo$ and $\mqNineBFreeTTwo$ points (Table~\ref{tab:mailcap}). Wrong answers are rare: at most \mqMaxOwnWrongN{} of \mqSets{} from passages or the joint summary.
 
 \paragraph{Merging only mail with the same readers.}
-Both askers may read a same-audience summary, and they get $\mqMinOwnSameRight$ to $\mqMaxOwnSameRight\%$ right from it. For the owner, same-audience summaries score $\mqFourBTFourAbs$ and $\mqNineBTFourAbs$ points below the joint summary with Qwen 4B and Qwen 9B. The 95\% interval of Granite 8B excludes a loss of five points or more ($\mqGranTFour$ points). This entry often holds messages from outside the five, even later ones, so the test compares two ways to store a finished archive (Appendix~\ref{app:mail}).
+Both askers may read a same-audience summary, and they get $\mqMinOwnSameRight$ to $\mqMaxOwnSameRight\%$ right from it. For the owner, same-audience summaries score $\mqFourBTFourAbs$ and $\mqNineBTFourAbs$ points below the joint summary with Qwen 4B and Qwen 9B. The 95\% interval of Granite 8B excludes a loss of five points or more ($\mqGranTFour$ points). Both losses are largest in the \mqSameAlone{} sets where the entry holds only the message in question (Table~\ref{tab:mailsize}). The entry often holds messages from outside the five, even later ones, so the test compares two ways to store a finished archive (Appendix~\ref{app:mail}).
 
 \begin{table}[t]
   \centering
@@ -265,36 +266,36 @@ Both askers may read a same-audience summary, and they get $\mqMinOwnSameRight$ 
 \end{table}
 
 \paragraph{Threads.}
-In threads, $\mqThrColReadsJoint\%$ of the colleagues may read the joint entry. Compared with the joint summary, passages change the colleague's share of right answers by $\mqFourBThrTOne$ [$\mqFourBThrTOneLo$, $\mqFourBThrTOneHi$], $\mqGranThrTOne$ [$\mqGranThrTOneLo$, $\mqGranThrTOneHi$] and $\mqNineBThrTOne$ [$\mqNineBThrTOneLo$, $\mqNineBThrTOneHi$] points. For the owner, they score $\mqNineBThrTTwoAbs$ points lower with Qwen 9B (adjusted $p\mqNineBThrTTwoPHolm$). The tests stay open with Qwen 4B, $\mqFourBThrTTwo$ [$\mqFourBThrTTwoLo$, $\mqFourBThrTTwoHi$] points (adjusted $p\mqFourBThrTTwoPHolm$), and with Granite 8B, $\mqGranThrTTwo$ [$\mqGranThrTTwoLo$, $\mqGranThrTTwoHi$] points (adjusted $p\mqGranThrTTwoPHolm$).
+In threads, $\mqThrColReadsJoint\%$ of the colleagues may read the joint entry. Compared with the joint summary, passages change the colleague's share of right answers by $\mqFourBThrTOne$ [$\mqFourBThrTOneLo$, $\mqFourBThrTOneHi$], $\mqGranThrTOne$ [$\mqGranThrTOneLo$, $\mqGranThrTOneHi$] and $\mqNineBThrTOne$ [$\mqNineBThrTOneLo$, $\mqNineBThrTOneHi$] points. For the owner, they score $\mqNineBThrTTwoAbs$ points lower with Qwen 9B (adjusted $p\mqNineBThrTTwoPHolm$). The tests are inconclusive with Qwen 4B, $\mqFourBThrTTwo$ [$\mqFourBThrTTwoLo$, $\mqFourBThrTTwoHi$] points (adjusted $p\mqFourBThrTTwoPHolm$), and with Granite 8B, $\mqGranThrTTwo$ [$\mqGranThrTTwoLo$, $\mqGranThrTTwoHi$] points (adjusted $p\mqGranThrTTwoPHolm$).
 
-Both Qwen results depended strongly on the passage budget. Their joint summary of a thread has $\mqFourBThrOwnJointTok$ and $\mqNineBThrOwnJointTok$ tokens on average, and in $\mqFourBThrOwnNoFit$ and $\mqNineBThrOwnNoFit$ of the \mqThrSets{} threads no passage fits into that length. With \mqFixedRoom{} tokens, passages differ from the joint summary by $\mqFourBThrOwnFixJoint$ [$\mqFourBThrOwnFixJointLo$, $\mqFourBThrOwnFixJointHi$] and $\mqNineBThrOwnFixJoint$ [$\mqNineBThrOwnFixJointLo$, $\mqNineBThrOwnFixJointHi$] points (Granite 8B: $\mqGranThrOwnFixJoint$ [$\mqGranThrOwnFixJointLo$, $\mqGranThrOwnFixJointHi$]). Granite's joint summary reached its limit in $\mqGranThrCutJoint\%$ of the threads.
+Both Qwen results depend strongly on the passage budget: in $\mqFourBThrOwnNoFit$ and $\mqNineBThrOwnNoFit$ of the \mqThrSets{} threads, no passage fits the length of the joint summary. With \mqFixedRoom{} tokens, passages differ from the joint summary by $\mqFourBThrOwnFixJoint$ [$\mqFourBThrOwnFixJointLo$, $\mqFourBThrOwnFixJointHi$] and $\mqNineBThrOwnFixJoint$ [$\mqNineBThrOwnFixJointLo$, $\mqNineBThrOwnFixJointHi$] points (Granite 8B: $\mqGranThrOwnFixJoint$ [$\mqGranThrOwnFixJointLo$, $\mqGranThrOwnFixJointHi$]). Granite's joint summary reached its limit in $\mqGranThrCutJoint\%$ of the threads. In the others, passages differ from it by $\mqGranThrFreeTTwo$ [$\mqGranThrFreeTTwoLo$, $\mqGranThrFreeTTwoHi$] points. Per-message summaries lose with Granite 8B and Qwen 9B, and the test of Qwen 4B is inconclusive (Table~\ref{tab:mailthreads}).
 
 \section{Specifications and News}
 \label{sec:exp2}
 
-\textbf{Retrieval from individual files was at least as accurate as the joint summaries we tested in most comparisons, but on news it tended to give more wrong answers.} Each mail question needs a single message. Here a question can need two or three files, so with per-file storage the model must combine the evidence itself.
+\textbf{Retrieval from individual files was at least as accurate as the joint summaries we tested in most comparisons, but on news it tended to give more wrong answers.} Each mail question needs a single message. Here a question can need up to four files, so with per-file storage the model must combine the evidence itself.
 
 \subsection{Setup}
 \label{sec:arch}
 
 \paragraph{Specifications.}
-We generate Python files, YAML policies and postmortems, and we ask 120 answerable and 30 unanswerable questions about revisions, arithmetic, comparisons and edits. Each question comes with two or three files. Part of this set is easy: 11 of its 24 answerable templates need only one file, and on 80 questions both files fit the retrieval budget.
+We generate Python files, YAML policies and postmortems, and we ask 120 answerable and 30 unanswerable questions about revisions, arithmetic, comparisons and edits. Each question comes with two or three files. Part of this set is easy: 11 of its 24 answerable templates need only one file, and on 80 of the 150 questions the files are shorter than the retrieval budget.
 
 \paragraph{News.}
-From MultiHop-RAG \citep{tang2024multihoprag}, we take 40 questions each on inference, comparison and time, plus 40 unanswerable ones. We hand over the relevant articles, or three distractors when there is no answer. The test therefore covers compressing and selecting passages, but no search in a corpus.
+From MultiHop-RAG \citep{tang2024multihoprag}, we take 40 questions each on inference, comparison and time, plus 40 unanswerable ones. We hand over the relevant articles, or three distractors when there is no answer. The test therefore covers compression and selection, not search.
 
 \paragraph{Methods.}
-\emph{Full text} gives the reader every document. A \emph{joint summary} covers all documents of a question. We test our initial version on both sets and, on news, a long and a compact version with aligned instructions. \emph{Per-file summaries} are written one document at a time and concatenated when a question arrives.
+\emph{Full text} shows every document. A \emph{joint summary} covers all documents of a question. We test our initial version on both sets and, on news, a long and a compact version with revised instructions. \emph{Per-file summaries} are written one document at a time and joined at question time.
 
-Two retrieval methods keep the original wording and use no language model for indexing. \emph{Chunks} group three neighboring segments, where a segment is a line or, in long lines, a few sentences. \emph{Spans} follow Python syntax, YAML keys and prose paragraphs. Both rank passages with BM25 \citep{robertson2009bm25} and pack about 1,400 characters for specifications or 4,800 for news. A \emph{closed-book} model gets no sources. Appendix~\ref{sec:nohelp} covers two additions that did not help.
+Two retrieval methods keep the original wording and use no language model to index it. \emph{Chunks} group three adjacent segments, each a line or, in long lines, a few sentences. \emph{Spans} follow Python syntax, YAML keys and prose paragraphs. Both rank passages with BM25 and pack about 1,400 characters on specifications or 4,800 on news. A \emph{closed-book} model gets no sources. Appendix~\ref{sec:nohelp} covers two additions that did not help.
 
 \paragraph{Models and tests.}
-We run Qwen3.5-4B and 9B \citep{qwen35team2026} in \texttt{bfloat16} with greedy decoding. We compare methods on the same questions with exact McNemar tests \citep{mcnemar1947note}. Those tests treat questions as independent, yet each template yields five similar questions and many news questions share articles. We therefore repeat each comparison with an exact sign-flip test on groups: 24 templates, or \mhNumComponents{} sets of news questions linked by shared articles.
+We run Qwen3.5-4B and 9B in \texttt{bfloat16} with greedy decoding. We compare methods on the same questions with exact McNemar tests \citep{mcnemar1947note}. Those tests treat questions as independent, yet each template yields five similar questions and many news questions share articles. We therefore repeat each comparison with an exact sign-flip test on groups: 24 templates, or \mhNumComponents{} sets of news questions linked by shared articles.
 
-The group test is strict, because two of the news groups hold \frNewsTopTwo{} of the 120 questions. We designed these runs after four earlier rounds and a pilot, so all of Section~\ref{sec:exp2} is exploratory. Unless noted, its $p$-values are not adjusted for multiple tests.
+On news, the group test has little power: two of its \mhNumComponents{} groups hold \frNewsTopTwo{} of the 120 questions, and its smallest possible $p$, $\mhGroupMinP$, becomes $\frNewsMinHolmP$ after correction for \frTotal{} comparisons. We designed these runs after four earlier rounds and a pilot, so all of Section~\ref{sec:exp2} is exploratory. Unless noted, its $p$-values are not adjusted for multiple tests.
 
 \paragraph{Grading.}
-We grade answers by rule. An audit of the grades found two causes of unfair marks. Two specification templates mix seconds with minutes or hours, and their expected answers ignore the units. The news grader also rejects ``Alameda'' for ``Alameda Research'' and ``True'' for ``Yes''. We therefore report results \emph{as graded} and with a \emph{lenient} grading that accepts converted units and these two aliases (Appendix~\ref{app:lenient}).
+We grade answers by rule. An LLM agent that audited the grades found two causes of unfair marks: two specification templates mix seconds with minutes or hours, and the news grader rejects ``Alameda'' for ``Alameda Research'' and ``Yes'' for ``True''. We therefore report results \emph{as graded} and with a \emph{lenient} grading that accepts converted units and these two aliases (Appendix~\ref{app:lenient}).
 
 \begin{table}[t]
   \centering
@@ -320,7 +321,7 @@ We grade answers by rule. An audit of the grades found two causes of unfair mark
     Spans & $\SaFourBClpNsAcc$ & $\SaNineBClpNsAcc$ & $\MhFourBClpNsAcc$ & $\MhNineBClpNsAcc$ & $\MhNineBClpNsTokR$ \\
     \bottomrule
   \end{tabular}
-  \caption{\textbf{Accuracy (\%) on answerable questions, as graded.} Each cell covers 120 questions, and the reader may decline unless the row says otherwise. The last column gives the total tokens of 9B on all 160 news questions, including any summary writing, as a multiple of full text. Tables~\ref{tab:suitea_full}, \ref{tab:multihop_full} and~\ref{tab:v4_controls} add intervals, abstention and token counts.}
+  \caption{\textbf{Accuracy (\%) on answerable questions, as graded.} Each cell covers 120 questions, and the model may decline unless the row says otherwise. The last column gives the total tokens of 9B on all 160 news questions, including any summary writing, as a multiple of full text. Tables~\ref{tab:suitea_full}, \ref{tab:multihop_full} and~\ref{tab:v4_controls} add intervals, abstention and token counts.}
   \label{tab:acc}
 \end{table}
 
@@ -330,40 +331,38 @@ We grade answers by rule. An audit of the grades found two causes of unfair mark
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.96\textwidth]{figures/fig_accuracy_differences.pdf}
-  \caption{\textbf{Retrieval is ahead of a joint summary in every comparison as graded, but only one gain holds up once related questions are grouped.} Points are differences in accuracy on the same 120 questions, with paired 95\% bootstrap intervals over questions. The numbers beside each row are exact $p$-values from the group test, chunks above spans, without adjustment for the \frTotal{} comparisons.}
+  \caption{\textbf{Retrieval is ahead of a joint summary in every comparison as graded, but no gain is significant once we group related questions and correct for the \frTotal{} tests.} Points are differences in accuracy on the same 120 questions, with paired 95\% bootstrap intervals over questions. The numbers beside each row are exact $p$-values from the group test, chunks above spans, without adjustment for the \frTotal{} comparisons.}
   \label{fig:forest}
 \end{figure*}
 
 \paragraph{Retrieval usually scores higher than joint summaries, though the evidence is thin.}
-Figure~\ref{fig:forest}a shows all \frTotal{} differences between a retrieval method and a joint summary. As graded, they range from $\frMinD$ to $\frMaxD$ points, and \frItemSig{} are significant question by question. The lenient grading puts retrieval ahead in \gLAhead{} of \frTotal{}: on 9B specifications, the joint summary then leads by $1.7$ points. After grouping, only spans against the initial 9B news summary stay below 0.05, with $p\frNineBMhNsInitGP$ before any adjustment for \frTotal{} comparisons. In \gAStay{} of the \frTotal{}, retrieval stays ahead whichever group we leave out. The lowest interval reaches down to $\frWorstLo$ points, so a loss of accuracy remains possible.
+Table~\ref{tab:acc} lists the accuracies, and Figure~\ref{fig:forest}a shows all \frTotal{} differences between a retrieval method and a joint summary. As graded, they range from $\frMinD$ to $\frMaxD$ points, and \frItemSig{} are significant question by question (\gAItemHolm{} after Holm's correction). The lenient grading puts retrieval ahead in \gLAhead{} of \frTotal{}: on 9B specifications, the joint summary then leads by $1.7$ points. After grouping, only spans against the initial 9B news summary stay below 0.05 ($p\frNineBMhNsInitGP$), and nothing does after Holm's correction for the \frTotal{} comparisons (smallest adjusted $p=\gAGroupHolmP$). In \gAStay{} of the \frTotal{}, retrieval stays ahead whichever group we leave out. The lowest interval over questions reaches $\frWorstLo$ points, so a loss remains possible.
 
 \paragraph{Retrieval declines less and tends to err more.}
-On news, most of the gain comes from questions that the joint summaries decline (Figure~\ref{fig:outcomes}). With long joint summaries, 9B declines \ocNineBLongD{} of 120 questions and gets \ocNineBLongW{} wrong. With spans, it declines \ocNineBNsD{} and gets \ocNineBNsW{} wrong. As graded, retrieval gives more wrong answers in all \wrTotal{} news comparisons, by $\wrMinD$ to $\wrMaxD$ points, and \wrItemSig{} of these differences are significant question by question. Under the lenient grading it gives more in \gLWrongMore{} of \wrTotal{}, never significantly.
-
-Whether retrieval is better therefore depends on what an error costs. If a wrong answer costs as much as a right one earns, retrieval still leads in \gANetAhead{} of the \wrTotal{} comparisons (Appendix~\ref{app:lenient}).
+On news, most of the gain comes from questions that the joint summaries decline (Figure~\ref{fig:outcomes}). With long joint summaries, 9B declines \ocNineBLongD{} of 120 questions and gets \ocNineBLongW{} wrong. With spans, it declines \ocNineBNsD{} and gets \ocNineBNsW{} wrong. As graded, retrieval gives more wrong answers in all \wrTotal{} news comparisons, by $\wrMinD$ to $\wrMaxD$ points, and \wrItemSig{} differences are significant question by question, none by group. Under the lenient grading it gives more in \gLWrongMore{} of \wrTotal{}, never significantly. If a wrong answer costs as much as a right one earns, retrieval still leads in \gANetAhead{} of the \wrTotal{} comparisons (Appendix~\ref{app:lenient}).
 
 \paragraph{The summary version matters.}
 The initial joint summaries of news used at least 99\% of their token allowance on both models, so many were probably cut short. With a higher limit and revised instructions, the 9B joint summary rises from $\MhNineBMonoAcc\%$ to $\vFourNineBMonoUAcc\%$, and its gap to retrieval roughly halves.
 
 \paragraph{Summaries can be stored per file too.}
-Long per-file summaries score $\vFourFourBSumUAcc\%$ on 4B and $\vFourNineBSumUAcc\%$ on 9B, against $\vFourFourBMonoUAcc\%$ and $\vFourNineBMonoUAcc\%$ for long joint summaries. Neither difference is significant: $\frFourBMhSumLongD$ [$\frFourBMhSumLongLo$, $\frFourBMhSumLongHi$] and $\frNineBMhSumLongD$ [$\frNineBMhSumLongLo$, $\frNineBMhSumLongHi$] points. Retrieval leads the long joint summary by more (Figure~\ref{fig:forest}a), but it also keeps the original wording and leaves out passages, and we did not test these separately.
+Long per-file summaries differ from long joint ones by $\frFourBMhSumLongD$ [$\frFourBMhSumLongLo$, $\frFourBMhSumLongHi$] points on 4B and $\frNineBMhSumLongD$ [$\frNineBMhSumLongLo$, $\frNineBMhSumLongHi$] on 9B, neither significantly. Retrieval leads by more (Figure~\ref{fig:forest}a), but it also keeps the original wording and leaves out passages.
 
 \paragraph{Full text remains the strongest baseline.}
-It scores higher than spans in \fullTextLead{} settings, by $\frFullLeadMin$ to $\frFullLeadMax$ points (Figure~\ref{fig:forest}b), although only one of these leads survives grouping. The exception is 4B on specifications.
+It scores higher than spans in \fullTextLead{} settings, by $\frFullLeadMin$ to $\frFullLeadMax$ points (Figure~\ref{fig:forest}b), although after grouping only one of these leads keeps an unadjusted $p$ below 0.05. The exception is 4B on specifications.
 
 \paragraph{Many news questions can be answered without the articles.}
-When 9B must answer without any article, it scores $\MhNineBNoCtxAcc\%$, above both retrieval methods, though neither lead is significant. Allowed to abstain, it drops to $\MhNineBNoCtxAbAcc\%$. A right answer on news is therefore no proof that the model used the articles.
+When 9B must answer without any article, it scores $\MhNineBNoCtxAcc\%$, above both retrieval methods as graded, though neither lead is significant. Allowed to abstain, it drops to $\MhNineBNoCtxAbAcc\%$.
 
 \section{Related Work}
 \label{sec:related}
 
 \paragraph{Memory shared by several users.}
-Strict intersection is an old rule. Denning defined it for security classes \citep{denning1976lattice}. The decentralized label model defines it for sets of readers and lets the owner of a source add readers \citep{myers1997decentralized}. FIDES brings such rules to single agent sessions \citep{costa2025fides}, and the systems in Section~\ref{sec:intro} bring them to memory that outlives a session. SAFE-Mem labels claims with their authority and scope, so that untrusted text cannot act as a permission \citep{li2026safemem}. In a Mem0 pool that several users share without user IDs, the model that merges a new message with stored memories can reveal another user's value, even if users read only their own \citep{wang2026writepath}.
+Strict intersection is an old rule. Denning defined it for security classes \citep{denning1976lattice}. The decentralized label model defines it for sets of readers and lets the owner of a source add readers \citep{myers1997decentralized}. FIDES brings such rules to single agent sessions \citep{costa2025fides}, and the systems in Section~\ref{sec:intro} bring them to memory that outlives a session. SAFE-Mem labels claims with their authority and scope, so that untrusted text cannot act as a permission \citep{li2026safemem}. In a Mem0 pool \citep{chhikara2025mem0} shared without user IDs, the model that merges a new message with stored memories can reveal another user's value, even if users read only their own \citep{wang2026writepath}.
 
-Three benchmarks test how well agents keep to such rules. No method tested in GateMem is strong in utility, access control and forgetting at once \citep{ren2026gatemem}. In EAL-Bench, models that update memory step by step create false authority for up to 45.4\% of unauthorized requests \citep{cerruti2026eal}. In COLLABMEM, retrieval from one store shared by all roles gives away protected facts on 61.0\% of the access questions \citep{wu2026collabmem}. We ask how many readers the rules leave.
+Benchmarks test how well agents keep to such rules \citep{ren2026gatemem,cerruti2026eal}. In COLLABMEM, retrieval from one store shared by all roles gives away protected facts on 61.0\% of the access questions \citep{wu2026collabmem}. We ask how many readers the rules leave.
 
 \paragraph{Code ownership.}
-\citet{lulla2025codeowners} study \texttt{CODEOWNERS} across 844,000 pull requests and find that named owners take part in a moderate share of the changes to their files. We ask how often several files share an owner.
+\citet{lulla2025codeowners} study \texttt{CODEOWNERS} in 844,000 pull requests and find that reviewers take part in a moderate share of changes to their files. We ask how often files share one.
 
 \paragraph{Compression, retrieval and abstention.}
 Earlier work handles long inputs with layered memory, summary trees, trained caches or recursive calls \citep{packer2023memgpt,sarthi2024raptor,eyuboglu2025cartridges,zhang2025rlm} and lets models judge what they retrieve \citep{asai2024selfrag,yan2024crag}. Others study when a model should decline to answer \citep{geifman2017selective,kamath2020selective,kadavath2022know}.
@@ -371,9 +370,11 @@ Earlier work handles long inputs with layered memory, summary trees, trained cac
 \section{Conclusion}
 \label{sec:conclusion}
 
-\textbf{Merging sources often produces a memory entry that only its owner can read.} In both email archives, five consecutive messages lose every other reader in most cases. On model-written questions about single Enron messages, a colleague gets $\mqMinColJointRight$ to $\mqMaxColJointRight\%$ right from a joint summary, $\mqMinColPassRight$ to $\mqMaxColPassRight\%$ from passages of at most the same length, and $\mqMinColFixRight$ to $\mqMaxColFixRight\%$ with a fixed budget of \mqFixedRoom{} tokens. For the owner, passages of at most the summary's length score $\mqMinTTwoAbs$ to $\mqMaxTTwoAbs$ points higher on sets of five messages. In threads, only Qwen 9B shows a clear loss, and the tests of the other two models stay open. In code review, about one in five of the pull requests that touch several files has no common reviewer besides its author. If colleagues are likely to need the same sources again, an assistant can store evidence per source and check access when a question arrives, or merge only sources that have the same audience. The owner-only share needs nothing but access lists and candidate source sets, so a team can compute it on its own data first.
+\textbf{Merging sources often produces a memory entry that only its owner can read.} In both email archives, five consecutive messages lose every other reader in most cases, and in code review about one in five pull requests that touch several files with assigned reviewers has no common reviewer besides its author. On model-written questions about single Enron messages, a colleague who sent or received the message gets about 1\% right from a joint summary and $\mqMinColFixRight$ to $\mqMaxColFixRight\%$ from per-message passages with a fixed budget. For the owner, on sets of five, passages no longer than the summary also score higher than it, and per-message summaries lower. In threads, passages clearly lose with Qwen 9B, and the other two tests are inconclusive.
 
-On specifications and news, retrieval from per-file storage usually scored higher than joint summaries. That evidence is thin once related questions are grouped, and on news retrieval tended to give more wrong answers. Full text is still the baseline to beat when the asker may read every source.
+If colleagues may need the same sources again, two designs keep them as readers: store the original text per source and check access when a question arrives, or merge only sources that have the same audience. The second covers less: groups of five take in only $\emEnAudFiveCov\%$ of an Enron mailbox, and groups of up to five cost the owner $\mqFourBTFourAbs$ and $\mqNineBTFourAbs$ points on two of three models. The owner-only share needs only access lists and candidate source sets, so a team can compute it on its own data first.
+
+On specifications and news, per-file retrieval usually outscored joint summaries, but the evidence is thin once related questions are grouped, and on news it tended to err more. Full text stays the baseline to beat if the asker may read every source.
 
 \section*{Limitations}
 \label{sec:limitations}
@@ -384,16 +385,19 @@ Recorded senders and recipients stand in for the readers of a message, and a rea
 Review rosters are not read permissions. We apply the rosters of December 2026 to older pull requests and use at most 15 files from each. The \rsMainN{} repositories are popular open-source projects that name people, so projects that assign files to teams are missing. We picked the six repositories studied in detail by hand and recorded no reason for the choice. A company that gives all staff the same access would see little of this loss until a restricted file is involved.
 
 \paragraph{Questions about real mail.}
-Each question concerns one message, which favors storage per message, and a language model wrote it from that message alone. We hand over the entry that covers the message, so errors of a search over a whole mailbox are left out. The colleague who asks is simulated. The matched length of the passages depends on messages the colleague may not read, so a real system needs a budget like our fixed one.
+Each question concerns one message, which favors storage per message, and a language model wrote it from that message alone. Nothing searches the whole mailbox: the asker gets notes on a set that holds the message, so search errors are left out. The colleague who asks is simulated. The matched length of the passages depends on messages the colleague may not read, so a real system needs a budget like our fixed one.
+
+\paragraph{Privacy.}
+Real people wrote the mail in both archives, which are public. We publish only counts and averages from it, never message text, names or addresses (Appendices~\ref{app:email} and~\ref{app:mail}).
 
 \paragraph{Specifications and news.}
-We tested two open-weight models from one family and did not repeat the runs. Earlier rounds, some of which favored joint summaries, shaped these runs (Appendix~\ref{app:history}). Many synthetic questions need only one file, and two templates mix units. The news sample reuses articles and supplies the relevant ones, which leaves out search errors. A few of its reference answers are doubtful: two nearly identical questions expect opposite answers. The grader can reject aliases and miss negations. Our joint summaries stand in for joint storage, and we did not run the memory systems we cite.
+We tested two open-weight models from one family and did not repeat the runs. Earlier rounds shaped these runs, and some of their comparisons favored joint summaries. In the last of these rounds, on 60 news questions with 4-bit models, the joint summary of 9B got $\erFourMhNineBJoint\%$ right, against $\erFourMhNineBNg\%$ for spans with a filter for outdated claims and $\erFourMhNineBBm\%$ for overlapping chunks, and neither lead was significant (Appendix~\ref{app:history}). Many synthetic questions need only one file, and two templates mix units. The news sample reuses articles and supplies the relevant ones, which leaves out search errors. A few of its reference answers are doubtful: two nearly identical questions expect opposite answers. The grader can reject aliases and miss negations. Our joint summaries stand in for joint storage, and we did not run the memory systems we cite.
 
 \paragraph{Cost.}
-Token ratios depend on summary lengths and on how many questions reuse each entry. Sharing across users saves work only when preparation is costly and an authorized colleague comes back to the same file.
+Token ratios depend on summary lengths and on how many questions reuse each entry. Sharing across users saves work only when preparation is costly and an authorized colleague comes back to the same file. Passages need hardly any preparation, so what they share is the text itself, not the work of summarizing it.
 
 \paragraph{Verification and security.}
-The verifier checks words and arithmetic. It cannot tell whether a quote answers the question. The prototype refused all 60 unauthorized requests we tried, which says little about other systems. An authorized user can still observe timing.
+Our answer verifier (Appendix~\ref{app:gate}) checks quotes and arithmetic. It cannot tell whether a quote answers the question. The prototype refused all 60 unauthorized requests we tried, which says little about other systems. An authorized user can still observe timing. We did not test what a joint entry keeps after one of its sources is withdrawn. In a study of three open-source memory systems, one kept claims from a withdrawn source in shared summaries, and another lost claims that other sources still state \citep{otsuka2026losing}.
 
 \ifdefined\BuildAnonymous
 \paragraph{Reproducibility.} The supplementary archive contains anonymized code, tests, ownership snapshots, analysis plans, scripts for the public email archives and the primary result files.
@@ -410,7 +414,7 @@ The verifier checks words and arithmetic. It cannot tell whether a quote answers
 \label{app:email}
 
 \textbf{A written plan fixed the data, cleaning rules, units and measures before we parsed any message.}
-The plan, \nolinkurl{experiments/PREREG_EMAIL_AUDIENCE.md}, is a local file stamped two minutes before our first saved results. We neither deposited nor committed it at the time, so we cannot prove the order. We wrote it after downloading the archives, and we set the list of system folders after listing folder names. Its Sections~8 to~12 record what we added once results were known. These exploratory additions are the group-mail check, the random sets, the shares by number of files, the roster overlap, the grouping by audience in Section~\ref{sec:why}, the uncertainty from shared mail and the merging by similar text.
+The plan, \nolinkurl{experiments/PREREG_EMAIL_AUDIENCE.md}, is a local file stamped two minutes before our first saved results. We neither deposited nor committed it at the time, so we cannot prove the order. We wrote it after downloading the archives, and we set the list of system folders after listing folder names. Its Sections~8 to~13 record what we added once results were known. These exploratory additions are the group-mail check, the random sets, the shares by number of files, the roster overlap, the grouping by audience in Section~\ref{sec:why}, the uncertainty from shared mail, the merging by similar text and the comparison of topic folders with consecutive mail in the same mailboxes.
 
 \paragraph{Privacy.}
 The script reads the archives without unpacking them, replaces addresses with integers and writes only aggregates. It saves no address, name, subject or message text.
@@ -430,16 +434,19 @@ Rows with the same sender and the same second form one message. A mailbox holds 
 \paragraph{Units.}
 A folder counts as created by the owner unless its top-level name is used by at least 30 of the 150 mailboxes, as \texttt{inbox} is, or is \texttt{outbox} or \texttt{drafts}. Subfolders of such system folders do count, and a message filed in several folders counts in each. Threads ignore case and reply prefixes and skip subjects of fewer than five characters. Groups of $k$ messages do not overlap. A mailbox enters a row only if it yields at least 10 sets. For each thread, we draw one random set of the same size.
 
+\paragraph{Topic folders and consecutive mail.}
+Fewer mailboxes yield topic folders than recent mail (Table~\ref{tab:email}). In exactly the mailboxes of the folder rows, consecutive messages leave only the owner in $\emEnFolRecTwoOO$, $\emEnFolRecThreeOO$, $\emEnFolRecFiveOO$ and $\emEnFolRecTenOO\%$ of cases for $k=2$, 3, 5 and 10. The share for folders differs from it by $\emEnFolRecTwoDiff$ [$\emEnFolRecTwoDiffLo$, $\emEnFolRecTwoDiffHi$], $\emEnFolRecThreeDiff$ [$\emEnFolRecThreeDiffLo$, $\emEnFolRecThreeDiffHi$], $\emEnFolRecFiveDiff$ [$\emEnFolRecFiveDiffLo$, $\emEnFolRecFiveDiffHi$] and $\emEnFolRecTenDiff$ [$\emEnFolRecTenDiffLo$, $\emEnFolRecTenDiffHi$] points. We wrote down this comparison, and what we would say for each outcome, after seeing all other email results and before computing it.
+
 \paragraph{Merging similar text.}
 We go through an Enron mailbox in time order. Each message that is still free opens an entry and takes the $k-1$ free messages whose text is most similar, wherever they are in time. Similarity is the cosine of TF-IDF vectors over the subject line and the body. Words that occur in only one message of the mailbox, or in more than half of them, do not count, and ties go to the earlier message. This stands for an assistant that reorganizes a finished archive, and TF-IDF stands in for the learned embeddings that some systems use. Replies keep the text they quote, including any address lines in it, which favors merging mail among the same people. The European archive has no text.
 
 A system might merge only when the match is close. If we keep only the quarter of each mailbox's five-message entries with the closest match, the mean similarity rises from $\emEnSimLikeAll$ to $\emEnSimLikeClose$, and $\emEnSimCloseOO\%$ [$\emEnSimCloseOOLo$, $\emEnSimCloseOOHi$] of the entries have no reader but the owner.
 
 \paragraph{Robustness.}
-The plan set two conditions for a result to stay in the main text. At least 50 mailboxes had to remain, and restoring the first two kinds of dropped mail could move a main share by at most 15 points. Every result meets both. The largest move is $\emEnHidShift$ points for threads and sets of five, and $\emEnHidShiftAny$ in any row of Table~\ref{tab:email}.
+The plan set two conditions for a result to stay in the main text. At least 50 mailboxes had to remain, and restoring the first two kinds of dropped mail could move a main share by at most 15 points. Every row of Table~\ref{tab:email} keeps at least 50 mailboxes in the main analysis. The largest move is $\emEnHidShift$ points for threads and sets of five, and $\emEnHidShiftAny$ in any row. We did not restore mail for the merging of similar text, and in the European archive we had dropped none.
 
 \paragraph{Mail that mailboxes share.}
-The bootstrap treats mailboxes as independent, yet two of them can hold the same message. We therefore also computed a standard error that lets any two mailboxes with a common message move together. For five recent messages it rises from $\emEuRecFiveSe$ to $\emEuRecFiveSeTied$ points in the European archive, which widens the 95\% interval to [$\emEuRecFiveTiedLo$, $\emEuRecFiveTiedHi$], and from $\emEnRecFiveSe$ to $\emEnRecFiveSeTied$ in Enron. For Enron threads it hardly changes ($\emEnThrSe$ and $\emEnThrSeTied$).
+The bootstrap treats mailboxes as independent, yet two of them can hold the same message, and in the European archive every message lies in at least two. We therefore also computed a standard error that lets any two mailboxes with a common message move together. For five recent messages it rises from $\emEuRecFiveSe$ to $\emEuRecFiveSeTied$ points in the European archive, which widens the 95\% interval to [$\emEuRecFiveTiedLo$, $\emEuRecFiveTiedHi$], and from $\emEnRecFiveSe$ to $\emEnRecFiveSeTied$ in Enron. For Enron threads it hardly changes ($\emEnThrSe$ and $\emEnThrSeTied$).
 
 \begin{table*}[t]
   \centering
@@ -476,7 +483,7 @@ The bootstrap treats mailboxes as independent, yet two of them can hold the same
     & 10 & \emEuRecTenN & \emEuRecTenSets & $\emEuRecTenOO$ [$\emEuRecTenOOLo$, $\emEuRecTenOOHi$] & $\emEuRecTenRet$ & $\emEuRecTenKept$ & $\emEuGrpRecTenOO$ & --- \\
     \bottomrule
   \end{tabular}
-  \caption{\textbf{Every email result, in percent.} Values are means over mailboxes, with 95\% bootstrap intervals over mailboxes in brackets. Retention compares the joint audience with the smallest single audience. Access kept is the share of reader and message pairs, owners aside, that the joint entry still serves; storing each message separately keeps all of them by construction. Group mail keeps only messages with at least two readers besides the owner. Mail restored puts back messages that do not list the owner or that carry a list-like address. Random sets have the same sizes as the threads. The random sets, the group-mail column and the rows on similar text were added after the planned results were known.}
+  \caption{\textbf{Every email result, in percent.} Values are means over mailboxes, with 95\% bootstrap intervals over mailboxes in brackets. Retention compares the joint audience with the smallest single audience. Access kept is the share of reader and message pairs, owners aside, that the joint entry still serves; storing each message separately keeps all of them by construction. Group mail keeps only messages with at least two readers besides the owner. Mail restored puts back messages that do not list the owner or that carry a list-like address. Random sets have the same sizes as the threads. The random sets, the group-mail column and the rows on similar text were added after the planned results were known. The intervals for Europe are too narrow, because its mailboxes share their messages (see \emph{Mail that mailboxes share}).}
   \label{tab:email}
 \end{table*}
 
@@ -504,7 +511,7 @@ Table~\ref{tab:byaudience} gives every group size. We split each mailbox into st
      & 10 & \emEuAudTenN & $\emEuAudTenCov$ [$\emEuAudTenCovLo$, $\emEuAudTenCovHi$] & \emEuAudTenDays & \emEuAudTenDaysRec \\
     \bottomrule
   \end{tabular}
-  \caption{\textbf{Merging only messages with the same readers.} Coverage is in percent of a mailbox, with 95\% bootstrap intervals over mailboxes. Same refers to groups with one audience, and Recent to $k$ consecutive messages of any audience in the same mailboxes. Exploratory.}
+  \caption{\textbf{Merging only messages with the same readers.} Coverage is in percent of a mailbox, with 95\% bootstrap intervals over mailboxes. Same refers to groups with one audience, and Recent to $k$ consecutive messages of any audience in the same mailboxes. The intervals for Europe are too narrow, as in Table~\ref{tab:email}. Exploratory.}
   \label{tab:byaudience}
 \end{table}
 
@@ -518,9 +525,9 @@ The plan is \nolinkurl{experiments/PREREG_EMAIL_QA.md}, a local file like the ot
 
 When we wrote the plan, we had seen counts, seven example questions and one test of the code with a smaller model (Qwen3.5-0.8B) on development mailboxes, whose output we deleted. We had masked the names in the examples, but some first names were left. The same model later went through every stage on ten development questions, as a rehearsal. The development run could change only five things. Numeric rules decide about the batching, the wording of the answer prompt, the requested length of the notes and the number format. The batch size may change if a model runs out of memory.
 
-The development run changed the requested length. With 40 words per message, $49.6\%$ of Qwen 4B's joint summaries reached their token limit, and our rule allowed $10\%$. That settled the matter, so we stopped this run early, asked all models for 30 words and repeated it. Before the repeated run, we also added secondary results: passages with a fixed budget, the two parts of the colleague's difference and the comparisons without summaries at their limit. From then on, identical prompts within a batch of questions were scored once. The repeated run started on a Mac Studio. When we could rent a faster GPU for the main run, we started it again from nothing on that GPU, with the same script.
+The development run changed the requested length. With 40 words per message, $49.6\%$ of Qwen 4B's joint summaries reached their token limit, and our rule allowed $10\%$. That settled the matter, so we stopped this run early, asked all models for 30 words and repeated it. In the repeated run, $53.1\%$ of Granite's joint summaries still reached the limit, but the rule allowed only one change. Before the repeated run, we also added secondary results: passages with a fixed budget, the two parts of the colleague's difference and the comparisons without summaries at their limit. From then on, identical prompts within a batch of questions were scored once. The repeated run started on a Mac Studio. When we could rent a faster GPU for the main run, we started it again from nothing on that GPU, with the same script.
 
-We fixed the decision rules and drafted the sentences for every outcome before the main run. After seeing the results and a review of the draft, we changed some of these sentences: those on threads and their dependence on the budget, on possible reasons for the owner's gain, on the two budgets, on wrong answers and on the length limit. Section~11 of the plan lists these changes with their dates.
+We fixed the decision rules and drafted the sentences for every outcome before the main run. After seeing the results and a review of the draft by an LLM agent, we changed some of these sentences: those on threads and their dependence on the budget, on possible reasons for the owner's gain, on the two budgets, on wrong answers and on the length limit. Later, we shortened the abstract, the introduction and the conclusion, which now give the colleague's result only for the fixed budget, the lower of the two. After further reviews, also by LLM agents, we added the scores of per-message and same-audience summaries to the introduction or the conclusion, although the drafts kept them in Section~\ref{sec:mail}. We also named the inconclusive thread tests in the abstract and the introduction, and gave the shares without the option to decline and without notes in Section~\ref{sec:mailresults}. Section~11 of the plan lists these changes with their dates.
 
 \paragraph{Sample.}
 We use the test split of EnronQA and the cleaned mailboxes of Appendix~\ref{app:email}. A question stays if its three answers are distinct and not empty once case and punctuation are removed, and if none of them matches a fixed list of refusal phrases, because a refusal would clash with the fourth option. This list also removes ordinary answers that contain ``did not''. A set of five messages is usable if one of them has such a question and the lengths of the five messages add up to at most 20,000 characters. The same limit holds for the messages behind the same-audience summary. We draw the sets, the asked message, the question and the colleague at random.
@@ -548,7 +555,7 @@ After it come the notes, the question and the options A to D. We compare the sco
 We cut the text at line breaks into passages of at most 60 words. BM25 ranks each passage together with the From, Date and Subject lines of its message. We go through them in that order and add each passage with which everything shown, including those lines, still fits into the token count of the joint summary of the same five messages. A passage that does not fit is skipped. The model sees the chosen passages in their original order, and no notes if none fits. On recent mail, this happened for $\mqFourBOwnNoFit$, $\mqGranOwnNoFit$ and $\mqNineBOwnNoFit$ of the owner's questions and $\mqFourBColNoFit$, $\mqGranColNoFit$ and $\mqNineBColNoFit$ of the colleague's (Qwen 4B, Granite 8B and Qwen 9B). Table~\ref{tab:mailthreads} gives the numbers for threads.
 
 \paragraph{Statistics.}
-We average over the questions of a mailbox first. Intervals are 95\% bootstraps over mailboxes with 10,000 draws. A $p$-value comes from flipping the signs of whole mailboxes 10,000 times. A difference counts as a loss or a gain if its interval excludes zero and its $p$-value stays below 0.05 after Holm's correction for the tests of that model, three on recent mail and two on threads. For a difference that is neither, we check whether the interval lies entirely above $-5$ points. This check uses the 95\% interval of each comparison on its own, without a correction for several comparisons.
+We average over the questions of a mailbox first. Intervals are 95\% bootstraps over mailboxes with 10,000 draws. A $p$-value comes from flipping the signs of whole mailboxes 10,000 times. A difference counts as a loss or a gain if its interval excludes zero and its $p$-value stays below 0.05 after Holm's correction for the tests of that model, three on recent mail and two on threads. If we corrected over all three models at once, no verdict on recent mail would change. On threads, two of the three losses would remain: passages with Qwen 9B and per-message summaries with Granite 8B. Eight of the nine tests on recent mail have an adjusted $p\mqFourBTTwoPHolm$, the smallest value that 10,000 flips and three tests allow. The ninth, Granite's same-audience summary, has $p\mqGranTFourPHolm$. For a difference that is neither, we check whether the interval lies entirely above $-5$ points. This check uses the 95\% interval of each comparison on its own, without a correction for several comparisons.
 
 \paragraph{When we would drop a model.}
 The plan drops a model that answers more than 20\% of the questions right without notes, or fewer than 70\% with the owner's full text. No model was dropped: without notes they get $\mqMinNoneRight$ to $\mqMaxNoneRight\%$ right, and with the full text the owner gets $\mqMinOwnFullRight$ to $\mqMaxOwnFullRight\%$.
@@ -560,10 +567,10 @@ We ran the models on a rented NVIDIA A100 with 80 GB of memory, with greedy deco
 All three models ran in \texttt{float16}. The weights are published in \texttt{bfloat16}. Numbers in \texttt{float16} take the same space, but the largest is 65,504. We chose the format while the main run was still planned for a Mac Studio, whose GPU can be faster with it, and kept the choice on the rented card. Before the development run, each model therefore did the same small job in both formats. The plan allows \texttt{float16} only if the largest number that we observe going into or out of a part of the model, in \texttt{bfloat16} on the prompts of that job, stays below a quarter of that limit, both formats pick the same letter for at least 95\% of the prompts, and the job takes at least 15\% less time. We logged what the other programs on the computer used during these jobs, and a time counted only if they had left most of the GPU and the processor free. For Qwen3.5-4B, Granite-4.2-8B and Qwen3.5-9B, the largest observed number was 172, 13,888 and 362, and the letters agreed on 90, 90 and 90 of 90 prompts. The summaries in these prompts were written with 40 words per message. In \texttt{float16} the time changed by $-22\%$, $-24\%$ and $-21\%$.
 
 \paragraph{Results.}
-Table~\ref{tab:mail} gives all outcomes. The next four tables cover recent mail only. Table~\ref{tab:maildetail} splits the outcomes by how much the colleague may read and by the position of the asked message, and Table~\ref{tab:mailsize} splits the same-audience result by the size of the entry. Table~\ref{tab:mailcap} leaves out summaries that reached their limit, and Table~\ref{tab:maillength} gives the length of the notes. The released files \nolinkurl{exp4_email_qa_*_summary.json} hold more: intervals for wrong, declined and forced answers, further comparisons with the fixed budget, and the threads split by length limit.
+Table~\ref{tab:mail} gives all outcomes. On recent mail, the owner gets \mqFourBOwnPassWrongN{}, \mqGranOwnPassWrongN{} and \mqNineBOwnPassWrongN{} wrong answers from passages and \mqFourBOwnJointWrongN{}, \mqGranOwnJointWrongN{} and \mqNineBOwnJointWrongN{} from the joint summary, out of \mqSets{} each (Qwen 4B, Granite 8B and Qwen 9B). The next four tables cover recent mail only. Table~\ref{tab:maildetail} splits the outcomes by how much the colleague may read and by the position of the asked message, and Table~\ref{tab:mailsize} splits the same-audience result by the size of the entry. Table~\ref{tab:mailcap} leaves out summaries that reached their limit, and Table~\ref{tab:maillength} gives the length of the notes. The released files \nolinkurl{exp4_email_qa_*_summary.json} hold more: intervals for wrong, declined and forced answers, further comparisons with the fixed budget, and the threads split by length limit.
 
 \paragraph{Threads.}
-We repeat the study on two email threads from each of the \mqThrBoxes{} mailboxes, with the same limits and prompts. A thread has \mqThrPerSet{} messages on average, and the colleague may read the joint entry in $\mqThrColReadsJoint\%$ of them. The threads are drawn with the same random numbers as the sets of recent messages, so they are not an independent repeat. There is no same-audience summary, and Holm's correction covers two tests. Table~\ref{tab:mailthreads} gives them. Per-message summaries score below the joint summary with Granite 8B and Qwen 9B, and the test stays open with Qwen 4B.
+We repeat the study on two email threads from each of the \mqThrBoxes{} mailboxes, with the same limits and prompts. A thread has \mqThrPerSet{} messages on average, and the colleague may read the joint entry in $\mqThrColReadsJoint\%$ of them. The threads are drawn with the same random numbers as the sets of recent messages, so they are not an independent repeat. There is no same-audience summary, and Holm's correction covers two tests. Table~\ref{tab:mailthreads} gives them. The joint summaries average $\mqFourBThrOwnJointTok$, $\mqGranThrOwnJointTok$ and $\mqNineBThrOwnJointTok$ tokens (Qwen 4B, Granite 8B and Qwen 9B). Per-message summaries score below the joint summary with Granite 8B and Qwen 9B, and the test is inconclusive with Qwen 4B.
 
 \begin{table}[t]
   \centering
@@ -592,7 +599,7 @@ We repeat the study on two email threads from each of the \mqThrBoxes{} mailboxe
     Changed & $\mqFourBThrOwnFixOther\%$ & $\mqGranThrOwnFixOther\%$ & $\mqNineBThrOwnFixOther\%$ \\
     \bottomrule
   \end{tabular}
-  \caption{\textbf{Threads: difference to the joint summary in the share of questions answered right, in points.} Brackets give 95\% bootstrap intervals over \mqThrBoxes{} mailboxes. \emph{Fixed budget} means passages of at most \mqFixedRoom{} tokens. The two rows with adjusted $p$-values are planned tests, and a star marks $p$ below 0.05. \emph{At the limit} is the share of joint summaries that reached their length limit. \emph{Nothing fits} counts the owner's and the colleague's questions, out of \mqThrSets{} each, for which not one passage fits into the length of the joint summary. \emph{Changed} is the share of the owner's questions for which the fixed budget selects other passages.}
+  \caption{\textbf{Threads: difference to the joint summary in the share of questions answered right, in points.} Brackets give 95\% bootstrap intervals over \mqThrBoxes{} mailboxes, not adjusted for several tests. \emph{Fixed budget} means passages of at most \mqFixedRoom{} tokens. The two rows with adjusted $p$-values are planned tests, and a star marks $p$ below 0.05. \emph{At the limit} is the share of joint summaries that reached their length limit. \emph{Nothing fits} counts the owner's and the colleague's questions, out of \mqThrSets{} each, for which not one passage fits into the length of the joint summary. \emph{Changed} is the share of the owner's questions for which the fixed budget selects other passages.}
   \label{tab:mailthreads}
 \end{table}
 
@@ -791,13 +798,16 @@ In threads, the two parts are $\mqFourBThrTOneClosed$, $\mqGranThrTOneClosed$ an
 A message that the colleague may not read can change the length of the joint summary, and with it the passages that fit and the answer. We therefore repeat the passages with a fixed budget of \mqFixedRoom{} tokens, which depends on no message. It is enough for about 30 words from each of five messages. On sets of five recent messages, the colleague then sees other passages in $\mqFourBColFixOther$, $\mqGranColFixOther$ and $\mqNineBColFixOther$\% of the questions, and the share answered right changes by $\mqFourBColFixMatched$, $\mqGranColFixMatched$ and $\mqNineBColFixMatched$ points. For the owner it changes by $\mqFourBOwnFixMatched$, $\mqGranOwnFixMatched$ and $\mqNineBOwnFixMatched$ points, which puts passages $\mqFourBOwnFixJoint$, $\mqGranOwnFixJoint$ and $\mqNineBOwnFixJoint$ points from the joint summary. No passage fits for $\mqFourBColFixNoFit$, $\mqGranColFixNoFit$ and $\mqNineBColFixNoFit$ of the colleague's questions and $\mqFourBOwnFixNoFit$, $\mqGranOwnFixNoFit$ and $\mqNineBOwnFixNoFit$ of the owner's.
 
 \paragraph{Without the option to decline.}
-The planned share right counts ``The notes do not say'' as not right. If we ignore that option and take the best of the three answers, the colleague gets, on sets of five recent messages, $\mqFourBColPassForced$, $\mqGranColPassForced$ and $\mqNineBColPassForced$\% right from passages and $\mqFourBColJointForced$, $\mqGranColJointForced$ and $\mqNineBColJointForced$\% from the joint summary (Qwen 4B, Granite 8B and Qwen 9B). A colleague who may not read the entry then guesses without notes, and guessing at random gives 33\%.
+The planned share right counts ``The notes do not say'' as not right. If we ignore that option and take the best of the three answers, the colleague gets, on sets of five recent messages, $\mqFourBColPassForced$, $\mqGranColPassForced$ and $\mqNineBColPassForced$\% right from passages at the matched length, $\mqFourBColFixForced$, $\mqGranColFixForced$ and $\mqNineBColFixForced$\% from passages with the fixed budget, and $\mqFourBColJointForced$, $\mqGranColJointForced$ and $\mqNineBColJointForced$\% from the joint summary (Qwen 4B, Granite 8B and Qwen 9B). A colleague who may not read the entry then guesses without notes, and guessing at random gives 33\%.
 
 \paragraph{Summaries that reached their limit.}
-On sets of five recent messages, the joint summary reached its limit in $\mqFourBCutJoint$, $\mqGranCutJoint$ and $\mqNineBCutJoint$\% of the cases, and $\mqFourBCutEach$, $\mqGranCutEach$ and $\mqNineBCutEach$\% of the per-message summaries reached theirs. Whatever the model would have written after that point is missing, and passages at the matched length still get only the length of the summary that resulted. Table~\ref{tab:mailcap} repeats the owner's comparisons for the sets in which no compared summary reached its limit. A summary that stops earlier can still leave out a fact. In the sets where the joint summary did reach it, passages differ from it by $\mqFourBHitTTwo$ [$\mqFourBHitTTwoLo$, $\mqFourBHitTTwoHi$] points with Qwen 4B (\mqFourBHitTTwoN{} sets), $\mqGranHitTTwo$ [$\mqGranHitTTwoLo$, $\mqGranHitTTwoHi$] with Granite 8B (\mqGranHitTTwoN{} sets) and $\mqNineBHitTTwo$ [$\mqNineBHitTTwoLo$, $\mqNineBHitTTwoHi$] with Qwen 9B (\mqNineBHitTTwoN{} sets).
+On sets of five recent messages, the joint summary reached its limit in $\mqFourBCutJoint$, $\mqGranCutJoint$ and $\mqNineBCutJoint$\% of the cases, and $\mqFourBCutEach$, $\mqGranCutEach$ and $\mqNineBCutEach$\% of the per-message summaries reached theirs. Whatever the model would have written after that point is missing, and passages at the matched length still get only the length of the summary that resulted. Table~\ref{tab:mailcap} repeats the owner's comparisons for the sets in which no compared summary reached its limit. There, Granite's interval for same-audience summaries, [$\mqGranFreeTFourLo$, $\mqGranFreeTFourHi$], no longer excludes a loss of five points. A summary that stops earlier can still leave out a fact. In the sets where the joint summary did reach it, passages differ from it by $\mqFourBHitTTwo$ [$\mqFourBHitTTwoLo$, $\mqFourBHitTTwoHi$] points with Qwen 4B (\mqFourBHitTTwoN{} sets), $\mqGranHitTTwo$ [$\mqGranHitTTwoLo$, $\mqGranHitTTwoHi$] with Granite 8B (\mqGranHitTTwoN{} sets) and $\mqNineBHitTTwo$ [$\mqNineBHitTTwoLo$, $\mqNineBHitTTwoHi$] with Qwen 9B (\mqNineBHitTTwoN{} sets).
+
+\paragraph{Length of the notes.}
+On sets of five recent messages, the five per-message summaries together are shorter than the joint summary, and same-audience summaries are shorter still (Table~\ref{tab:maillength}). We did not test how much of their lower scores this explains.
 
 \paragraph{Limits.}
-Every store is handed the entry that covers the asked message, so errors of a search over a whole mailbox are left out. Each question needs one message, which favors storage per message, and many questions name the sender or the subject, which helps keyword search. The recorded recipients are not an access list, and the colleague who asks is simulated.
+The mailbox is not searched. The asker gets notes on a set that holds the asked message, so errors of a search over a whole mailbox are left out. Each question needs one message, which favors storage per message, and many questions name the sender or the subject, which helps keyword search. The recorded recipients are not an access list, and the colleague who asks is simulated.
 
 \paragraph{Privacy and license.}
 No message, name, address, question, answer or note is saved in the repository or printed. The file with one result per question stays outside it as well, because a mailbox number could be traced back to a name. The page of EnronQA names no license, so we redistribute none of it.
@@ -829,9 +839,9 @@ If each file appears in two distinct sets on average, for example, joining must 
 \paragraph{Derivation.}
 For the distinct sets $\mathcal T$, let $D_{\mathrm{uniq}}=\bigcup_{T\in\mathcal T}T$ and $V_{\mathcal T}=\sum_{T\in\mathcal T}|T|$, so that $\overline m_{\mathrm{doc}}=V_{\mathcal T}/|D_{\mathrm{uniq}}|$. Let $P_{\mathrm{doc}}$ contain the distinct pairs of a user and a file that the user asked for. Building once per set, once per user and file, or once per file costs
 \begin{align*}
-W_{\mathrm{Mono}}&=c_{\mathrm{doc}}V_{\mathcal T},\\
-W_{\mathrm{Iso}}&=c_{\mathrm{doc}}|P_{\mathrm{doc}}|,\\
-W_{\mathrm{LMF}}&=c_{\mathrm{doc}}\bigl(|D_{\mathrm{uniq}}|+\rho V_{\mathcal T}\bigr).
+W_{\mathrm{set}}&=c_{\mathrm{doc}}V_{\mathcal T},\\
+W_{\mathrm{user}}&=c_{\mathrm{doc}}|P_{\mathrm{doc}}|,\\
+W_{\mathrm{file}}&=c_{\mathrm{doc}}\bigl(|D_{\mathrm{uniq}}|+\rho V_{\mathcal T}\bigr).
 \end{align*}
 Dividing the last line by the first gives $1/\overline m_{\mathrm{doc}}+\rho$, which equals one at $\rho^*$. Dividing it by the second compares per-file storage with separate caches for every user.
 
@@ -847,7 +857,7 @@ The observation leaves out the cost of writing each answer. A BM25 or syntax ind
 \label{app:sample31}
 
 \paragraph{Choosing repositories.}
-The plan, \nolinkurl{experiments/PREREG_REPOSITORY_SAMPLE.md}, is a local file like the email plan. We wrote it after the analysis of the six repositories and before fetching any pull request of this sample. On 22 December 2026, we took the \rsFrame{} repositories with the most stars on GitHub, all with at least \rsFewestStars. We dropped \rsArchived{} archived ones. Of the rest, \rsWithFile{} have a \texttt{CODEOWNERS} file, and in \rsNoPerson{} of these the file names no person. We kept the \rsEligible{} whose file names at least five people and in which at least 80\% of the rules with an owner name only people.
+The plan, \nolinkurl{experiments/PREREG_REPOSITORY_SAMPLE.md}, is a local file like the email plan. We wrote it after the analysis of the six repositories and before fetching any pull request of this sample. On 22 December 2026, we took the \rsFrame{} repositories with the most stars on GitHub, all with at least \rsFewestStars. We dropped \rsArchived{} archived ones. Of the rest, \rsWithFile{} have a \texttt{CODEOWNERS} file, and in \rsNoPerson{} of these the file names no person. We kept the \rsEligible{} whose file names at least five people and in which at least 80\% of the rules that assign reviewers name only people.
 
 \paragraph{Choosing pull requests.}
 From each we fetched the 300 merged pull requests opened most recently, with up to 40 files each. One repository has only 270, which leaves \rsFetched{} in total. We dropped those opened by bots or by accounts that no longer exist. A file stays if its deciding rule names only people and at least one of them is not the author. We keep the first 15 such files by path, and a pull request needs two. Another \rsTooFew{} have fewer than 30 such pull requests and drop out. The other \rsMainN{} contribute \rsUsable{} pull requests (Table~\ref{tab:sample}).
@@ -881,7 +891,7 @@ From each we fetched the 300 merged pull requests opened most recently, with up 
     Main analysis & \rsMainN & $\rsMainMean$ [$\rsMainLo$, $\rsMainHi$] & $\rsMainMed$ & \rsMainZero & \rsMainTen & \rsMainTwentyFive \\
     Without \texttt{vllm} and \texttt{airflow} & \rsNewN & $\rsNewMean$ [$\rsNewLo$, $\rsNewHi$] & $\rsNewMed$ & \rsNewZero & \rsNewTen & \rsNewTwentyFive \\
     Also files only the author reviews & \rsSoleN & $\rsSoleMean$ [$\rsSoleLo$, $\rsSoleHi$] & $\rsSoleMed$ & \rsSoleZero & \rsSoleTen & \rsSoleTwentyFive \\
-    Only owners that GitHub accepts & \rsValidN & $\rsValidMean$ [$\rsValidLo$, $\rsValidHi$] & $\rsValidMed$ & \rsValidZero & \rsValidTen & \rsValidTwentyFive \\
+    Only reviewers GitHub accepts & \rsValidN & $\rsValidMean$ [$\rsValidLo$, $\rsValidHi$] & $\rsValidMed$ & \rsValidZero & \rsValidTen & \rsValidTwentyFive \\
     At least ten people named & \rsTenPeopleN & $\rsTenPeopleMean$ [$\rsTenPeopleLo$, $\rsTenPeopleHi$] & $\rsTenPeopleMed$ & \rsTenPeopleZero & \rsTenPeopleTen & \rsTenPeopleTwentyFive \\
     Pull requests with different rosters & \rsMixedN & $\rsMixedMean$ [$\rsMixedLo$, $\rsMixedHi$] & $\rsMixedMed$ & \rsMixedZero & \rsMixedTen & \rsMixedTwentyFive \\
     Any two files & \rsTwoN & $\rsTwoMean$ [$\rsTwoLo$, $\rsTwoHi$] & $\rsTwoMed$ & \rsTwoZero & \rsTwoTen & \rsTwoTwentyFive \\
@@ -889,14 +899,14 @@ From each we fetched the 300 merged pull requests opened most recently, with up 
     Any five files & \rsFiveN & $\rsFiveMean$ [$\rsFiveLo$, $\rsFiveHi$] & $\rsFiveMed$ & \rsFiveZero & \rsFiveTen & \rsFiveTwentyFive \\
     \bottomrule
   \end{tabular}
-  \caption{\textbf{Checks on the sample.} Each repository counts once, and intervals are bootstraps over repositories. The third row puts back the files that nobody but the author reviews. A repository enters a row if at least 30 of its pull requests qualify, or at least 10 in the row on different rosters. GitHub ignores owners whose account does not exist or cannot write to the repository. The rows for two, three and five files average over subsets of that many files, as in Table~\ref{tab:fixedk}.}
+  \caption{\textbf{Checks on the sample.} Each repository counts once, and intervals are bootstraps over repositories. The third row puts back the files that nobody but the author reviews. A repository enters a row if at least 30 of its pull requests qualify, or at least 10 in the row on different rosters. GitHub ignores reviewers whose account does not exist or cannot write to the repository. The rows for two, three and five files average over subsets of that many files, as in Table~\ref{tab:fixedk}.}
   \label{tab:checks}
 \end{table*}
 
 \paragraph{Checks.}
 The plan named the checks in Table~\ref{tab:checks} in advance. It also said that we would call \texttt{vllm} an isolated case only if the mean without \texttt{vllm} and \texttt{airflow} stayed below 10\%. It is $\rsNewMean\%$. All \rsMainN{} files contain at least two different rosters, so the check that requires this changes nothing. On average, a joint entry keeps $\rsRetMean\%$ [$\rsRetLo$, $\rsRetHi$] of the readers of the file that has the fewest.
 
-Reading the six repositories of the next section in the same way gives $\rsOldVllm\%$ in \texttt{vllm} (\rsOldVllmN{} pull requests), $\rsOldEnv\%$ in \texttt{envoy} (\rsOldEnvN), $\rsOldAir\%$ in \texttt{airflow} (\rsOldAirN), $\rsOldKube\%$ in \texttt{kubernetes} (\rsOldKubeN) and zero in \texttt{cluster-api} (\rsOldCapiN) and \texttt{knative/serving} (\rsOldKnatN).
+Reading the six repositories of the next section in the same way gives $\rsOldVllm\%$ in \texttt{vllm} (\rsOldVllmN{} pull requests), $\rsOldEnv\%$ in \texttt{envoy} (\rsOldEnvN), $\rsOldAir\%$ in \texttt{airflow} (\rsOldAirN), $\rsOldKube\%$ in \texttt{kubernetes} (\rsOldKubeN) and zero in \texttt{cluster-api} (\rsOldCapiN) and \texttt{knative/serving} (\rsOldKnatN). The shares in Section~\ref{sec:exp1} are lower for the first three. There, files without a rule get the list of maintainers, files that only the author reviews stay in, pull requests by bots count, and each pull request is cut to 15 files before any file is left out. In the sample itself, with other pull requests, \texttt{vllm} has $\rsVllm\%$ and \texttt{airflow} $\rsAir\%$ (Table~\ref{tab:sample}).
 
 \subsection{The Six Repositories}
 \label{app:six}
@@ -1000,7 +1010,7 @@ GitHub's \texttt{CODEOWNERS} uses the last matching pattern, so an earlier rule 
 Three teams review the API, documentation and OpenSSL files of \texttt{envoy}, and the repository does not list their members. We leave out their files: \csEnvLeftOut{} files in \csEnvLeftOutPrs{} pull requests. The share depends heavily on who is in these teams. If we guess the members from the areas that maintainers list, it is $\csEnvGuess\%$. If the documentation team consisted of all maintainers it would be $\csEnvDocsAll\%$, with only one of the guessed members $\csEnvDocsOne\%$, and if all three teams consisted of all maintainers $\csEnvTeamsAll\%$.
 
 \paragraph{Overlap between rosters.}
-Merging only files with the same roster would leave one entry per roster, so Table~\ref{tab:rosters} also gives the number of entries per pull request under that rule. The maintainer list overlaps with nearly every roster, so Table~\ref{tab:rosters} makes rosters look more alike than the rules do. Section~\ref{sec:why} therefore compares only rosters that a rule spells out. Averaged over pull requests, such pairs share a person in $\csVllmWrittenShare\%$ of cases in \texttt{vllm} (\csVllmWrittenN{} pull requests), $\csEnvWrittenShare\%$ in \texttt{envoy} (\csEnvWrittenN) and $\csAirWrittenShare\%$ in \texttt{airflow} (\csAirWrittenN). If every pair counts equally, the shares are $\csVllmWrittenAll\%$, $\csEnvWrittenAll\%$ and $\csAirWrittenAll\%$.
+Merging only files with the same roster would leave one entry per roster, so Table~\ref{tab:rosters} also gives the number of entries per pull request under that rule. The maintainer list overlaps with nearly every roster, so Table~\ref{tab:rosters} makes rosters look more alike than the rules do. Section~\ref{sec:why} therefore compares only rosters that a rule spells out. Averaged over pull requests, such pairs share a person in $\csVllmWrittenShare\%$ of cases in \texttt{vllm} (\csVllmWrittenN{} pull requests), $\csEnvWrittenShare\%$ in \texttt{envoy} (\csEnvWrittenN) and $\csAirWrittenShare\%$ in \texttt{airflow} (\csAirWrittenN). If every pair counts equally, the shares are $\csVllmWrittenAll\%$, $\csEnvWrittenAll\%$ and $\csAirWrittenAll\%$, so the gap between \texttt{airflow} and \texttt{vllm} is smaller. The number for \texttt{airflow} also rests on few pull requests.
 
 \paragraph{Sampling.}
 We take merged pull requests with at least two files, starting from the latest update, and keep the first 15 paths of each after sorting. Each query returns at most 40 paths and 15 reviews per pull request. Of the \tracePRs{} pull requests, 35 reach that limit of 40 paths and 100 have more than 15.
@@ -1023,7 +1033,7 @@ The rosters of the five largest subtrees have \kEightCommonSubtree{} people in c
 Only $\kEightRootSlots$ of $\kEightTotalSlots$ slots, or $\kEightRootPct\%$, reach the root file \texttt{/OWNERS}, and they cover three paths: \texttt{go.mod}, \texttt{go.sum} and \texttt{go.work.sum}. The setting \texttt{no\_parent\_owners: true} stops $\kEightPkgStops$ walks at \texttt{pkg/OWNERS}, $\kEightStgStops$ at \texttt{staging/OWNERS} and $\kEightTestStops$ at \texttt{test/OWNERS}. Emptying the root roster changes $\kEightEmptyRootChanged$ pull requests, and all of them then lose every common reviewer.
 
 \paragraph{Other rules.}
-Table~\ref{tab:exp1_cf} changes the inheritance rule. With only the most specific roster, retention in \texttt{kubernetes} falls from $\rpKubeRMin\%$ to $\rpKubeLeafRMin\%$, and the owner-only share rises to $\cfKubeNearAO\%$. In \texttt{cluster-api} that share rises to $\cfCapiNearAO\%$. Taking the union of all matching \texttt{CODEOWNERS} patterns retains $\rpVllmPatRMin\%$ of the smallest roster in \texttt{vllm} and $\rpEnvPatRMin\%$ in \texttt{envoy}, close to the $\rpVllmRMin\%$ and $\rpEnvRMin\%$ under the last match.
+Table~\ref{tab:exp1_cf} changes the inheritance rule. With only the most specific roster, retention in \texttt{kubernetes} falls from $\rpKubeRMin\%$ to $\rpKubeLeafRMin\%$, and the owner-only share rises to $\cfKubeNearAO\%$. In \texttt{cluster-api} that share rises to $\cfCapiNearAO\%$. Taking the union of all matching \texttt{CODEOWNERS} patterns retains $\rpVllmPatRMin\%$ of the smallest roster in \texttt{vllm} and $\rpEnvPatRMin\%$ in \texttt{envoy}, against $\rpVllmRMin\%$ and $\rpEnvRMin\%$ under the last match.
 
 \paragraph{Do rosters track the people involved?}
 Across repositories, the author belongs to the joint roster in $\rpVllmAuthInMeet\%$ to $\rpCapiAuthInMeet\%$ of pull requests, and at least one actual reviewer does in $\rpKnatRevInMeet\%$ to $\rpEnvRevInMeet\%$. A review roster can therefore be much narrower than the set of people who work on the files. Under the rules each repository uses, leaving out bot authors changes retention by at most $\rpMaxBotDeltaRMin$ points.
@@ -1061,7 +1071,7 @@ Across repositories, the author belongs to the joint roster in $\rpVllmAuthInMee
     \texttt{knative/serving} & $\rpKnatLeafEvalFiles$ / $\rpKnatLeafRawFiles$ & $\rpKnatLeafMedDoc$ / $\rpKnatLeafMedMeet$ & $\rpKnatLeafRMin$ & $\rpKnatLeafEmptyMeet$ / $\rpKnatLeafEmptyW$ & $\rpKnatLeafAuthInMeet$ / $\rpKnatLeafRevInMeet$ & $\rpKnatLeafBots$ ($\rpKnatLeafHumRMin$) \\
     \bottomrule
   \end{tabular}
-  \caption{\textbf{Other ownership rules.} \emph{Files used} counts the distinct files left after we keep 15 per pull request, out of those we fetched. The share without a common reader is given by pull request and by slot. \emph{On the joint roster} gives the share of pull requests in which the author, or at least one actual reviewer, belongs to it. The last column counts pull requests by bots and gives retention without them. Other columns are as in Table~\ref{tab:exp1}.}
+  \caption{\textbf{Other ownership rules.} \emph{Files used} counts the distinct files left after we keep 15 per pull request, out of those we fetched. The share without a common reader is given by pull request and by slot. \emph{On the joint roster} gives the share of pull requests in which the author, or at least one actual reviewer, belongs to it. The last column counts pull requests by bots and gives retention without them. Other columns are as in Table~\ref{tab:exp1}. The author counts as a reader here too, so the shares without a common reader can be lower than the owner-only shares in the text.}
   \label{tab:exp1_cf}
 \end{table*}
 
@@ -1069,7 +1079,7 @@ Across repositories, the author belongs to the joint roster in $\rpVllmAuthInMee
 \label{app:micro}
 
 \textbf{Tables~\ref{tab:suitea_full} and~\ref{tab:multihop_full} give every method in the main runs, with intervals and token counts.}
-Tables~\ref{tab:suitea_cats} and~\ref{tab:multihop_cats} split the results by question type. Table~\ref{tab:gate_reasons} shows why the verifier accepted or rejected answers. Table~\ref{tab:v4_controls} covers the long and compact summaries, and Table~\ref{tab:forest} lists every difference in Figure~\ref{fig:forest}. Figure~\ref{fig:exp2} plots accuracy against tokens.
+Tables~\ref{tab:suitea_cats} and~\ref{tab:multihop_cats} split the results by question type. Table~\ref{tab:gate_reasons} shows why the verifier accepted or rejected answers. Table~\ref{tab:v4_controls} covers the long and compact summaries, and Table~\ref{tab:forest} lists every difference in Figure~\ref{fig:forest}. Figure~\ref{fig:exp2} plots accuracy against tokens. In these tables, the \emph{reader} is the model that answers.
 
 \begin{table*}[t]
   \centering
@@ -1342,7 +1352,7 @@ When access is approved, the store issues a lease that records one counter for t
 We simulated 10,000 users and 500 documents, with 1,000 active leases expiring after 200 user revocations and 50 changes to document access lists within 30 seconds. A single global counter would force a full check of every lease. With separate counters, $\chScopedRenewals$ of $\chScopedEntitled$ eligible leases ($\chScopedPct\%$) renew in constant time, and none is renewed wrongly. That share mostly reflects the setup, in which the changes touch about a tenth of the documents.
 
 \paragraph{Sharing preparation across users.}
-With the stale filter on, each file must be prepared. Doing so once for all users, and not once per user, cuts preparation tokens on 9B by a factor of $\SaNineBClpIngSpeedupX$ on specifications and $\MhNineBClpIngSpeedupX$ on news. Both factors depend on how many of our simulated users ask for the same file.
+With the stale filter on (Appendix~\ref{app:stale}), each file must be prepared. Doing so once for all users, and not once per user, cuts preparation tokens on 9B by a factor of $\SaNineBClpIngSpeedupX$ on specifications and $\MhNineBClpIngSpeedupX$ on news. Both factors depend on how many of our simulated users ask for the same file.
 
 \paragraph{Timing of refusals.}
 Cache hits are hidden by default. We ran 3,000 randomized probes in one Python process. Each pairs a readable file with a cached restricted file, an uncached restricted file or a name that does not exist. A refusal performs no cache lookup.
@@ -1354,7 +1364,7 @@ Names that do not exist take $\rtMissUs\,\mu\mathrm{s}$, which is $\rtMissDiffNs
 \section{Protocol for Specifications and News}
 \label{app:audit}
 
-\textbf{This section records how we built the questions, what each method sends to the reader, and which results depend on those choices.}
+\textbf{This section records how we built the questions, what each method sends to the \emph{reader}, the model that answers, and which results depend on those choices.}
 Section~\ref{sec:exp2} rests on two rounds. The \emph{main runs} used \texttt{bfloat16} models on an H100 GPU, and the \emph{summary controls} then added long and compact summaries on news. A \emph{pilot} with 4-bit models in MLX \citep{hannun2023mlx} and four earlier rounds came before them (Appendix~\ref{app:history}). We designed each round after seeing the results of the ones before it.
 
 \subsection{Questions and Grading}
@@ -1374,7 +1384,7 @@ Each of five seeds, 101 to 105, gives 32 files and 30 questions. Of the 150 ques
 The other six templates, \texttt{T25}--\texttt{T30}, ask about settings that the files never mention.
 
 \paragraph{Weak spots of the specifications.}
-Eleven answerable templates need only one file. On 80 questions, \texttt{limits.py} and \texttt{policy.yaml} together average about 857 characters, or 913 with formatting, and fit the retrieval budget of 1,400. Two templates mix units: \texttt{T05} subtracts minutes from seconds, and \texttt{T06} compares seconds with hours. Their expected answers use the bare numbers (Appendix~\ref{app:lenient}).
+Eleven answerable templates need only one file. On 80 questions, \texttt{limits.py} and \texttt{policy.yaml} together average about 857 characters, or 913 with formatting, less than the retrieval budget of 1,400. Chunks then show both files in full. Spans carry one heading each, which uses up the budget, and leave out up to half of the lines. Two templates mix units: \texttt{T05} subtracts minutes from seconds, and \texttt{T06} compares seconds with hours. Their expected answers use the bare numbers (Appendix~\ref{app:lenient}).
 
 Templates \texttt{T04}, \texttt{T12}--\texttt{T14}, \texttt{T16}, \texttt{T23} and \texttt{T24} add or compare quantities of different kinds, such as a timeout and a rate cap. \texttt{T21} asks for an ``updated'' setting, but the edited file shows only the new value. With chunks or spans, 9B declines all five of these questions.
 
@@ -1391,7 +1401,7 @@ We read the last \texttt{FINAL:} answer or, if there is none, the last nonempty 
 For yes/no questions we grade the first yes or no, and for numbers the last number. Otherwise the reply must contain the expected phrase, or all of its words if there are at least two. This rule can miss aliases. It also credits a contradiction on question \texttt{mh\_043} and a reply that names both options on \texttt{mh\_086}.
 
 \paragraph{Names in the code.}
-The result files use short names for the methods.
+The result files use short names for the methods. \texttt{LMF} stands for Lazy-Meet Factoring, our working name for per-file storage, because it puts off the intersection of audiences, or lattice meet, until a question arrives.
 
 \smallskip\noindent\begin{minipage}{\linewidth}
 \footnotesize
@@ -1444,7 +1454,9 @@ Together these rules turn \gcFixed{} of the \gcWrong{} replies marked wrong into
     \multicolumn{3}{@{}l}{\emph{Accuracy, retrieval minus joint summary, \frTotal{} comparisons}} \\
     Retrieval ahead & \gAAhead & \gLAhead \\
     Ahead, $p<0.05$ by question & \gAItemSig & \gLItemSig \\
+    \quad after Holm's correction & \gAItemHolm & \gLItemHolm \\
     Ahead, $p<0.05$ by group & \gAGroupSig & \gLGroupSig \\
+    \quad after Holm's correction & \gAGroupHolm & \gLGroupHolm \\
     Ahead whichever group we leave out & \gAStay & \gLStay \\
     Smallest difference, points & $\gAMin$ & $\gLMin$ \\
     Largest difference, points & $\gAMax$ & $\gLMax$ \\
@@ -1452,6 +1464,7 @@ Together these rules turn \gcFixed{} of the \gcWrong{} replies marked wrong into
     \multicolumn{3}{@{}l}{\emph{Wrong answers on news, \wrTotal{} comparisons}} \\
     Retrieval gives more & \gAWrongMore & \gLWrongMore \\
     Significant by question & \gAWrongItemSig & \gLWrongItemSig \\
+    Significant by group & \gAWrongGroupSig & \gLWrongGroupSig \\
     Smallest difference, points & $\gAWrongMin$ & $\gLWrongMin$ \\
     Largest difference, points & $\gAWrongMax$ & $\gLWrongMax$ \\
     Right minus wrong, retrieval ahead & \gANetAhead & \gLNetAhead \\
@@ -1467,11 +1480,11 @@ Together these rules turn \gcFixed{} of the \gcWrong{} replies marked wrong into
     9B: chunks / spans & \gASaNineBBm{} / \gASaNineBNs & \gLSaNineBBm{} / \gLSaNineBNs \\
     \bottomrule
   \end{tabular}
-  \caption{\textbf{The main counts under both gradings.} Tests are those of Section~\ref{sec:arch}, without adjustment for multiple tests.}
+  \caption{\textbf{The main counts under both gradings.} Tests are those of Section~\ref{sec:arch}. Only the two rows that say so are corrected for the \frTotal{} comparisons.}
   \label{tab:gradings}
 \end{table}
 
-Table~\ref{tab:gradings} compares the two gradings. On 9B specifications, five of the eight errors of the initial joint summary are answers in converted units. It gains these five, and retrieval gains none. On news, the aliases mostly help retrieval, which gives ``Alameda'' more often.
+Table~\ref{tab:gradings} compares the two gradings. On 9B specifications, five of the eight errors of the initial joint summary are answers in converted units. It gains these five, and retrieval gains none. On news, the aliases mostly help retrieval, which gives ``Alameda'' more often. With them, spans on 9B get \gLMhNineBNs{} of 120 questions right, as many as the closed-book model that must answer (\gLMhNineBNoCtx).
 
 The row on right minus wrong answers supposes that a wrong answer costs as much as a right one earns. As graded, retrieval then trails the long joint summary on 4B by one or two questions and leads in the other \gANetAhead{} comparisons. We made this count after seeing the accuracies.
 
@@ -1625,7 +1638,7 @@ Once written, compact summaries save $33\%$ to $49\%$ of the tokens per question
 The postmortems revise earlier statements, so we added a pass in which the model marks statements that later ones replace. It had no room to help, because both models already answer all 30 questions about revised statements with spans alone. It also returned nothing usable for most postmortems (Appendix~\ref{app:stale}).
 
 \paragraph{Verifying answers by rule.}
-A verifier requires verbatim quotes and recomputes arithmetic. After a failure, the reader gets one more try. Then it declines, or flags its guess if it has to answer. We count wrong answers that carry no such flag. On specifications with forced answers, none of the four reductions in this count is significant after Holm correction \citep{holm1979simple}. On news, wrong answers fall from \vnFourBFullWA{}--\vnNineBNsWA{} to \vnFourBFullWB{}--\vnNineBNsWB{} of 120, but right ones fall from \vnFourBNsRA{}--\vnFourBFullRA{} to \vnFourBFullRB{}--\vnNineBNsRB{}. The verifier mostly makes the reader decline.
+A verifier requires verbatim quotes and recomputes arithmetic. After a failure, the reader gets one more try. Then it declines, or flags its guess if it has to answer. We count wrong answers that carry no such flag. On the 120 answerable specifications with forced answers, none of the four reductions in this count is significant after Holm correction \citep{holm1979simple}. Over all 150 questions three are, but not once we count the reply ``not mentioned'' as declining (Appendix~\ref{app:refusals}). On news, wrong answers fall from \vnFourBFullWA{}--\vnNineBNsWA{} to \vnFourBFullWB{}--\vnNineBNsWB{} of 120, but right ones fall from \vnFourBNsRA{}--\vnFourBFullRA{} to \vnFourBFullRB{}--\vnNineBNsRB{}. The verifier mostly makes the reader decline.
 
 A real quote can also support a wrong answer. Asked for a Kafka setting that the documents never mention, the 9B reader quoted another one, \texttt{SOCKET\_KEEPALIVE\_MS = 3125}, and the verifier accepted it (Appendix~\ref{app:refusals}).
 
@@ -1709,7 +1722,7 @@ Reader & No verifier & Verifier & Adjusted $p$\\
 If we also accept ``not found'', ``not specified'' and ``not configured'', the rule covers 358 of the 374 errors above. Errors for 9B with spans then rise from $\SaNineBSFourErrAClpNg$ to $\SaNineBSFourErrBClpNg$ (adjusted $p\SaNineBSFourPHolmClpNg$). Adding five longer refusals, such as ``the provided documents do not contain information about'', gives $\SaNineBLongErrAClpNg$ and $\SaNineBLongErrBClpNg$ ($p\SaNineBLongPHolmClpNg$).
 
 \paragraph{False acceptances and false alarms.}
-The Kafka example in Section~\ref{sec:nohelp} is question \texttt{s101\_T25}. On the 30 unanswerable questions with a forced answer, the verifier accepts $\SaNineBFullGUnansCertF$ replies from 9B with full text. All of them quote the value of another setting. With spans it accepts $\SaNineBClpUnansCertF$: $\SaNineBClpUnansConcF$ such values and $\SaNineBClpUnansDenF$ denials. An operation called \texttt{lookup} can cite an unrelated setting and pass.
+The Kafka example in Appendix~\ref{sec:nohelp} is question \texttt{s101\_T25}. On the 30 unanswerable questions with a forced answer, the verifier accepts $\SaNineBFullGUnansCertF$ replies from 9B with full text. All of them quote the value of another setting. With spans it accepts $\SaNineBClpUnansCertF$: $\SaNineBClpUnansConcF$ such values and $\SaNineBClpUnansDenF$ denials. An operation called \texttt{lookup} can cite an unrelated setting and pass.
 
 The verifier also flags correct answers. With full text and forced answers, $\SaFourBFullGFlagCorrF$ of the $\SaFourBFullGLabFAns$ answers it flagged on 4B were right, and $\SaNineBFullGFlagCorrF$ of $\SaNineBFullGLabFAns$ on 9B.
 
@@ -1876,6 +1889,11 @@ The release keeps these 35 JSON files in \nolinkurl{experiments/results/}. A scr
 \endgroup
 
 \paragraph{Use of AI.}
-LLM agents helped to write code, plan and run analyses, audit the results, draw figures and draft and revise this paper. The authors directed the work and are responsible for its content.
+LLM agents helped to write code, plan and run analyses, audit the results, draw figures and draft and revise this paper.
+\ifdefined\BuildAnonymous
+The authors directed the work and are responsible for its content.
+\else
+The author directed the work and is responsible for its content.
+\fi
 
 \end{document}

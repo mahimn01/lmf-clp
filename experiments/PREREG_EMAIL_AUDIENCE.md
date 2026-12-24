@@ -117,3 +117,13 @@ Memory systems usually merge items whose content is similar. So far we merge by 
 - **Measures:** owner-only share, retention and access kept, with the same bootstrap and the same minimum of ten groups per mailbox.
 - **One check, for groups of five:** only the quarter of a mailbox's groups with the highest mean similarity to the message that opened them. It shows what happens if a system merges only when the match is close.
 - **Report:** the number for groups of five goes next to threads and folders in the text, whatever it is, and all sizes go into the table. Groups can span years, so this is a stand-in for a system that reorganizes a finished archive. TF-IDF is a stand-in for the embeddings that most systems use.
+
+## 13. Topic folders and consecutive mail in the same mailboxes
+
+**Written:** 2026-12-24 15:52 EST, after every result above was known and before the numbers below, or the code for them, existed. Exploratory.
+
+The folder rows cover fewer mailboxes than the rows for consecutive mail (65 against 144 at five messages), because many owners made few folders. So the gap between the two rows could come from the mailboxes and not from the folders.
+
+- **Rule.** For every group size, take the mailboxes of the folder row and compute the consecutive-mail row for exactly these mailboxes, with the same measures and bootstrap. We also report the mean difference per mailbox (folder minus consecutive) in the owner-only share, with a 95% bootstrap over mailboxes.
+- **If the interval of the difference at five messages lies below zero,** the text says that folders lose readers less often within the same mailboxes and gives the consecutive share for them.
+- **If it does not,** the text says that the lower folder share may only reflect which mailboxes have folders, and no longer says that merging by topic helps.
