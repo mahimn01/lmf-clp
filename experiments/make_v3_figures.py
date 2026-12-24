@@ -110,18 +110,18 @@ def make_token_fig(root: Path, out_pdf: Path) -> None:
     controls = json.loads((res / "exp2_v4_controls_h100_bf16.json").read_text(encoding="utf-8"))["arms"]
     # result name: family color, marker, label, then where the label goes (x, y, alignment) for 4B and for 9B
     arms = {
-        "No-Context": (GRAY, "o", "closed-book,\nmust answer", (0.0, 78.5, "left"), (0.0, 85.5, "left")),
-        "No-Context-AllowAbstain": (GRAY, "o", "closed-book,\nmay abstain", (0.08, 38, "left"), (0.0, 30, "left")),
+        "No-Context": (GRAY, "o", "closed-book,\nmust answer", (0.0, 82.5, "left"), (0.0, 85.5, "left")),
+        "No-Context-AllowAbstain": (GRAY, "o", "closed-book,\nmay abstain", (0.08, 38, "left"), (0.0, 28, "left")),
         "Isolated-Full": (INK, "s", "full text", (1.06, 80, "left"), (1.06, 78.5, "left")),
         "Isolated-Full+Gate": (INK, "s", "full text + verifier", (1.72, 22.5, "right"), (1.9, 16, "right")),
-        "Mono-Lattice": (ORANGE, "^", "joint, initial", (1.39, 57, "left"), (1.28, 31, "right")),
+        "Mono-Lattice": (ORANGE, "^", "joint, initial", (1.39, 57, "left"), (1.42, 36.5, "left")),
         "LMF-Summary": (ORANGE, "v", "per file,\ninitial, long", (0.63, 56, "left"), (0.62, 52.5, "left")),
         "LMF-BM25-NoOverlap": (BLUE, "D", "chunks, spans", (0.4, 70.5, "left"), (0.4, 69.5, "left")),
         "LMF-CLP-NoSup": (BLUE, "o", "", (0, 0, "left"), (0, 0, "left")),
         "LMF-CLP": (BLUE, "o", "spans + filter + verifier", (0.6, 26, "center"), (0.55, 17, "center")),
         "LMF-Summary-Untrunc": (ORANGE, "v", "", (0, 0, "left"), (0, 0, "left")),
         "Mono-Lattice-Untrunc": (ORANGE, "^", "joint, long", (1.37, 66.5, "left"), (1.17, 49.5, "left")),
-        "Mono-Lattice-Short": (ORANGE, "^", "joint, compact", (1.08, 39.5, "left"), (1.15, 40.5, "left")),
+        "Mono-Lattice-Short": (ORANGE, "^", "joint,\ncompact", (1.08, 39.5, "left"), (1.04, 39, "right")),
     }
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.75), dpi=300, sharey=True)
     for ax, model, title, spot in ((axes[0], "Qwen/Qwen3.5-4B", "(a) 4B", 3), (axes[1], "Qwen/Qwen3.5-9B", "(b) 9B", 4)):
